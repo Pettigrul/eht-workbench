@@ -1,6 +1,15 @@
-# Third-party reference clones & external harness (NEVER commit)
+# Third-party reference clones, external harness & local design system source (NEVER commit)
 Referencias/
 Harness/
+design-system/
+
+# Keep ONLY compiled plugin packages ready for Windows offline testing
+spikes/eht-spike/dist/*
+!spikes/eht-spike/dist/plugin_package.zip
+plugin/dist/*
+!plugin/dist/plugin_package.zip
+plugin/packages/*/dist/
+plugin/out/
 
 # Secrets & local runtime state
 .env

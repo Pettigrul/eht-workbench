@@ -1,0 +1,21 @@
+{
+  "name": "eht-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "caido-dev build",
+    "typecheck": "npm --workspace=packages/backend run typecheck && npm --workspace=packages/frontend run typecheck",
+    "verify": "node scripts/verify-plugin.mjs"
+  },
+  "devDependencies": {
+    "@caido-community/dev": "0.1.7",
+    "@caido/tokens": "0.1.0",
+    "@tailwindcss/vite": "4.3.3",
+    "@vitejs/plugin-vue": "5.2.1",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.8.3"
+  }
+}

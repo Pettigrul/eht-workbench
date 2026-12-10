@@ -1,0 +1,200 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import {
+  DEFAULT_CATALOG,
+  deriveSpreadsheetStatus,
+  type CatalogItem,
+  type ChecklistExecution,
+  type Engagement,
+  type WorkspaceSnapshot,
+} from "@eht/shared";
+import TabChecklist from "../components/TabChecklist.vue";
+import TabEngagement from "../components/TabEngagement.vue";
+import TabExport from "../components/TabExport.vue";
+import TabFindings from "../components/TabFindings.vue";
+import TabSurfaceQueue from "../components/TabSurfaceQueue.vue";
+import { useSDK } from "../plugins/sdk.ts";
+
+type ActiveTab = "engagement" | "surface" | "checklist" | "findings" | "export";
+
+const sdk = useSDK();
+const activeTab = ref<ActiveTab>("engagement");
+const snapshot = ref<WorkspaceSnapshot | null>(null);
+const loading = ref(true);
+const findingSeed = ref<{ title: string; testId: string } | null>(null);
+
+async function loadWorkspace(): Promise<void> {
+  loading.value = true;
+  try {
+    const res = await sdk.backend.getWorkspace();
+    if (res.kind === "Ok") {
+      snapshot.value = res.value;
+    } else {
+      sdk.window.showToast(res.error, { variant: "error" });
+    }
+  } finally {
+    loading.value = false;
+  }
+}
+
+const evaluatedChecklistCount = computed(() => {
+  if (!snapshot.value) return 0;
+  return snapshot.value.executions.filter((ex) => deriveSpreadsheetStatus(ex) !== "Pendente").length;
+});
+
+const activeFindingsCount = computed(() => {
+  if (!snapshot.value) return 0;
+  return snapshot.value.findings.filter((f) => f.status !== "Falso positivo" && f.status !== "Rejeitada").length;
+});
+
+const functionalEndpointsCount = computed(() => {
+  if (!snapshot.value) return 0;
+  return snapshot.value.endpoints.filter((e) => !e.isStaticNoise && e.scopeClass !== "excluded").length;
+});
+
+const profileNames = computed(() =>
+  (snapshot.value?.engagement?.profiles ?? []).map((p) => p.role.trim()).filter(Boolean),
+);
+
+function onEngagementSaved(eng: Engagement): void {
+  if (snapshot.value) snapshot.value.engagement = eng;
+}
+
+function onChecklistSaved(exec: ChecklistExecution): void {
+  if (!snapshot.value) return;
+  const idx = snapshot.value.executions.findIndex((e) => e.catalogItemId === exec.catalogItemId);
+  if (idx >= 0) snapshot.value.executions[idx] = exec;
+  else snapshot.value.executions.push(exec);
+}
+
+function onCreateFindingFromTest(item: CatalogItem): void {
+  findingSeed.value = { title: `${item.code}: ${item.title}`, testId: item.id };
+  activeTab.value = "findings";
+}
+
+function onImported(snap: WorkspaceSnapshot): void {
+  snapshot.value = snap;
+}
+
+let stopProj: (() => void) | undefined;
+let stopUpd: (() => void) | undefined;
+
+onMounted(async () => {
+  await loadWorkspace();
+  stopProj = sdk.backend.onEvent("eht:project-changed", async () => {
+    await loadWorkspace();
+  }).stop;
+  stopUpd = sdk.backend.onEvent("eht:workspace-updated", async () => {
+    await loadWorkspace();
+  }).stop;
+});
+
+onUnmounted(() => {
+  stopProj?.();
+  stopUpd?.();
+});
+</script>
+
+<template>
+  <div style="display: flex; flex-direction: column; height: 100%; width: 100%;">
+    <header class="eht-topbar">
+      <div class="eht-title-row">
+        <div>
+          <h1 class="eht-title">
+            {{ snapshot?.engagement?.workName || "EHT Workbench" }}
+          </h1>
+          <p class="eht-subtitle">
+            <span v-if="snapshot?.activeProjectName">Projeto Caido: {{ snapshot.activeProjectName }}</span>
+            <span v-else>Nenhum projeto selecionado no Caido</span>
+            <span v-if="snapshot?.engagement?.systemName"> · {{ snapshot.engagement.systemName }}</span>
+          </p>
+        </div>
+
+        <div v-if="snapshot?.activeProjectId" class="eht-metrics">
+          <div class="eht-metric-pill">
+            <span>Checklist</span>
+            <strong>{{ evaluatedChecklistCount }}/{{ DEFAULT_CATALOG.items.length }}</strong>
+          </div>
+          <div class="eht-metric-pill">
+            <span>Endpoints</span>
+            <strong>{{ functionalEndpointsCount }}</strong>
+          </div>
+          <div class="eht-metric-pill">
+            <span>Vulnerabilidades</span>
+            <strong>{{ activeFindingsCount }}</strong>
+          </div>
+          <button class="eht-btn eht-btn--primary eht-btn--sm" @click="activeTab = 'export'">Exportar</button>
+        </div>
+      </div>
+
+      <nav class="eht-tabs">
+        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'engagement' }" @click="activeTab = 'engagement'">
+          Alvo e escopo
+        </button>
+        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'surface' }" @click="activeTab = 'surface'">
+          Endpoints e fila
+        </button>
+        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'checklist' }" @click="activeTab = 'checklist'">
+          Checklist OWASP
+        </button>
+        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'findings' }" @click="activeTab = 'findings'">
+          Vulnerabilidades
+        </button>
+        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'export' }" @click="activeTab = 'export'">
+          Exportar
+        </button>
+      </nav>
+    </header>
+
+    <main class="eht-body">
+      <div v-if="loading && !snapshot" class="eht-note">Carregando dados do trabalho…</div>
+
+      <div v-else-if="!snapshot || !snapshot.activeProjectId || !snapshot.engagement" class="eht-section">
+        <h3 class="eht-section-title" style="margin-bottom: 6px;">Selecione um projeto no Caido</h3>
+        <p class="eht-note" style="margin: 0;">
+          Abra ou crie um projeto no menu lateral do Caido para vincular o cadastro do alvo, a checklist OWASP e as evidências deste trabalho.
+        </p>
+      </div>
+
+      <TabEngagement
+        v-else-if="activeTab === 'engagement'"
+        :engagement="snapshot.engagement"
+        @saved="onEngagementSaved"
+      />
+
+      <TabSurfaceQueue
+        v-else-if="activeTab === 'surface'"
+        :endpoints="snapshot.endpoints"
+        :queue="snapshot.queue"
+        :evidences="snapshot.evidences"
+        :profile-names="profileNames"
+        @refresh="loadWorkspace"
+      />
+
+      <TabChecklist
+        v-else-if="activeTab === 'checklist'"
+        :executions="snapshot.executions"
+        :evidences="snapshot.evidences"
+        @saved="onChecklistSaved"
+        @create-finding-from-test="onCreateFindingFromTest"
+      />
+
+      <TabFindings
+        v-else-if="activeTab === 'findings'"
+        :project-id="snapshot.activeProjectId"
+        :findings="snapshot.findings"
+        :evidences="snapshot.evidences"
+        :endpoints="snapshot.endpoints"
+        :draft-seed="findingSeed"
+        @refresh="loadWorkspace"
+        @clear-seed="findingSeed = null"
+      />
+
+      <TabExport
+        v-else-if="activeTab === 'export'"
+        :snapshot="snapshot"
+        @imported="onImported"
+      />
+    </main>
+  </div>
+</template>
