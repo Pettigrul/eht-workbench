@@ -1,7 +1,7 @@
 # Research Index — EHT Workbench (Research & Architecture)
 
 **Última atualização:** 2026-12-10  
-**Estado da Fase:** `CONCLUÍDA (Aguardando Revisão e Aprovação do Usuário para Fase F0 — Technical Spikes)`  
+**Estado da Fase:** `R&A CONCLUÍDA · F0 VALIDADA NO WINDOWS · F1 MVP v0.1.0 CONSTRUÍDA` (ver [`PROJECT_STATE.md`](../../PROJECT_STATE.md) e [`SPIKE_F0_RESULTS.md`](../validation/SPIKE_F0_RESULTS.md))  
 **Mandato vigente:** [`Prompt_Mestre_EHT_v2.md`](../../Prompt_Mestre_EHT_v2.md) (Revisão 2 — Caido-native, autossuficiente, Windows corporativo)  
 **Estudo consolidado:** [`EHT_Workbench_Estudo_Consolidado_v2.pdf`](../../Documentos/EHT_Workbench_Estudo_Consolidado_v2.pdf) (25 páginas, lido integralmente)
 
