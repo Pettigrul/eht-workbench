@@ -1,0 +1,27 @@
+# Third-party reference clones & external harness (NEVER commit)
+Referencias/
+Harness/
+
+# Secrets & local runtime state
+.env
+.env.*
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.caidobak
+
+# Node / Build artifacts
+node_modules/
+**/node_modules/
+spikes/eht-spike/packages/*/dist/
+spikes/eht-spike/out/
+*.log
+npm-debug.log*
+
+# Keep ONLY the Spike F0 compiled plugin_package.zip ready for Windows offline testing
+spikes/eht-spike/dist/*
+!spikes/eht-spike/dist/plugin_package.zip
+
+# OS / Editor
+.DS_Store
+Thumbs.db

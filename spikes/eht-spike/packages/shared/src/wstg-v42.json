@@ -1,0 +1,1061 @@
+{
+  "catalogId": "owasp-wstg-4.2",
+  "standard": "OWASP WSTG",
+  "version": "4.2",
+  "platform": "web",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "OWASP Web Security Testing Guide v4.2 (https://owasp.org/www-project-web-security-testing-guide/)",
+  "categoriesCount": 12,
+  "itemsCount": 97,
+  "items": [
+    {
+      "id": "WSTG-v42-INFO-01",
+      "owaspId": "WSTG-INFO-01",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Conduct Search Engine Discovery Reconnaissance for Information Leakage",
+      "objectives": [
+        "Identify what sensitive design and configuration information of the application, system, or organization is exposed directly (on the organization's website) or indirectly (via third-party services)."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INFO-02",
+      "owaspId": "WSTG-INFO-02",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Fingerprint Web Server",
+      "objectives": [
+        "Determine the version and type of a running web server to enable further discovery of any known vulnerabilities."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INFO-03",
+      "owaspId": "WSTG-INFO-03",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Review Webserver Metafiles for Information Leakage",
+      "objectives": [
+        "Identify hidden or obfuscated paths and functionality through the analysis of metadata files.",
+        "Extract and map other information that could lead to better understanding of the systems at hand."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INFO-04",
+      "owaspId": "WSTG-INFO-04",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Enumerate Applications on Webserver",
+      "objectives": [
+        "Enumerate the applications within scope that exist on a web server."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INFO-05",
+      "owaspId": "WSTG-INFO-05",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Review Webpage Content for Information Leakage",
+      "objectives": [
+        "Review webpage comments and metadata to find any information leakage.",
+        "Gather JavaScript files and review the JS code to better understand the application and to find any information leakage.",
+        "Identify if source map files or other front-end debug files exist."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INFO-06",
+      "owaspId": "WSTG-INFO-06",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Identify application entry points",
+      "objectives": [
+        "Identify possible entry and injection points through request and response analysis."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INFO-07",
+      "owaspId": "WSTG-INFO-07",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Map execution paths through application",
+      "objectives": [
+        "Map the target application and understand the principal workflows."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INFO-08",
+      "owaspId": "WSTG-INFO-08",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Fingerprint Web Application Framework",
+      "objectives": [
+        "Fingerprint the components being used by the web applications."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INFO-09",
+      "owaspId": "WSTG-INFO-09",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Fingerprint Web Application",
+      "objectives": []
+    },
+    {
+      "id": "WSTG-v42-INFO-10",
+      "owaspId": "WSTG-INFO-10",
+      "categoryCode": "INFO",
+      "categoryName": "Information Gathering",
+      "title": "Map Application Architecture",
+      "objectives": [
+        "Generate a map of the application at hand based on the research conducted."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-01",
+      "owaspId": "WSTG-CONF-01",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Test Network Infrastructure Configuration",
+      "objectives": [
+        "Review the applications' configurations set across the network and validate that they are not vulnerable.",
+        "Validate that used frameworks and systems are secure and not susceptible to known vulnerabilities due to unmaintained software or default settings and credentials."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-02",
+      "owaspId": "WSTG-CONF-02",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Test Application Platform Configuration",
+      "objectives": [
+        "Ensure that defaults and known files have been removed.",
+        "Validate that no debugging code or extensions are left in the production environments.",
+        "Review the logging mechanisms set in place for the application."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-03",
+      "owaspId": "WSTG-CONF-03",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Test File Extensions Handling for Sensitive Information",
+      "objectives": [
+        "Dirbust sensitive file extensions, or extensions that might contain raw data (*e.g.* scripts, raw data, credentials, etc.).",
+        "Validate that no system framework bypasses exist on the rules set."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-04",
+      "owaspId": "WSTG-CONF-04",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Review Old Backup and Unreferenced Files for Sensitive Information",
+      "objectives": [
+        "Find and analyse unreferenced files that might contain sensitive information."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-05",
+      "owaspId": "WSTG-CONF-05",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Enumerate Infrastructure and Application Admin Interfaces",
+      "objectives": [
+        "Identify hidden administrator interfaces and functionality."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-06",
+      "owaspId": "WSTG-CONF-06",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Test HTTP Methods",
+      "objectives": [
+        "Enumerate supported HTTP methods.",
+        "Test for access control bypass.",
+        "Test XST vulnerabilities.",
+        "Test HTTP method overriding techniques."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-07",
+      "owaspId": "WSTG-CONF-07",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Test HTTP Strict Transport Security",
+      "objectives": [
+        "Review the HSTS header and its validity."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-08",
+      "owaspId": "WSTG-CONF-08",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Test RIA cross domain policy",
+      "objectives": [
+        "Review and validate the policy files."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-09",
+      "owaspId": "WSTG-CONF-09",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Test File Permission",
+      "objectives": [
+        "Review and identify any rogue file permissions."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-10",
+      "owaspId": "WSTG-CONF-10",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Test for Subdomain Takeover",
+      "objectives": [
+        "Enumerate all possible domains (previous and current).",
+        "Identify forgotten or misconfigured domains."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CONF-11",
+      "owaspId": "WSTG-CONF-11",
+      "categoryCode": "CONF",
+      "categoryName": "Configuration and Deploy Management Testing",
+      "title": "Test Cloud Storage",
+      "objectives": [
+        "Assess that the access control configuration for the storage services is properly in place."
+      ]
+    },
+    {
+      "id": "WSTG-v42-IDNT-01",
+      "owaspId": "WSTG-IDNT-01",
+      "categoryCode": "IDNT",
+      "categoryName": "Identity Management Testing",
+      "title": "Test Role Definitions",
+      "objectives": [
+        "Identify and document roles used by the application.",
+        "Attempt to switch, change, or access another role.",
+        "Review the granularity of the roles and the needs behind the permissions given."
+      ]
+    },
+    {
+      "id": "WSTG-v42-IDNT-02",
+      "owaspId": "WSTG-IDNT-02",
+      "categoryCode": "IDNT",
+      "categoryName": "Identity Management Testing",
+      "title": "Test User Registration Process",
+      "objectives": [
+        "Verify that the identity requirements for user registration are aligned with business and security requirements.",
+        "Validate the registration process."
+      ]
+    },
+    {
+      "id": "WSTG-v42-IDNT-03",
+      "owaspId": "WSTG-IDNT-03",
+      "categoryCode": "IDNT",
+      "categoryName": "Identity Management Testing",
+      "title": "Test Account Provisioning Process",
+      "objectives": [
+        "Verify which accounts may provision other accounts and of what type."
+      ]
+    },
+    {
+      "id": "WSTG-v42-IDNT-04",
+      "owaspId": "WSTG-IDNT-04",
+      "categoryCode": "IDNT",
+      "categoryName": "Identity Management Testing",
+      "title": "Testing for Account Enumeration and Guessable User Account",
+      "objectives": [
+        "Review processes that pertain to user identification (*e.g.* registration, login, etc.).",
+        "Enumerate users where possible through response analysis."
+      ]
+    },
+    {
+      "id": "WSTG-v42-IDNT-05",
+      "owaspId": "WSTG-IDNT-05",
+      "categoryCode": "IDNT",
+      "categoryName": "Identity Management Testing",
+      "title": "Testing for Weak or unenforced username policy",
+      "objectives": [
+        "Determine whether a consistent account name structure renders the application vulnerable to account enumeration.",
+        "Determine whether the application's error messages permit account enumeration."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-01",
+      "owaspId": "WSTG-ATHN-01",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Credentials Transported over an Encrypted Channel",
+      "objectives": [
+        "Assess whether any use case of the web site or application causes the server or the client to exchange credentials without encryption."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-02",
+      "owaspId": "WSTG-ATHN-02",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Default Credentials",
+      "objectives": [
+        "Enumerate the applications for default credentials and validate if they still exist.",
+        "Review and assess new user accounts and if they are created with any defaults or identifiable patterns."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-03",
+      "owaspId": "WSTG-ATHN-03",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Weak Lock Out Mechanism",
+      "objectives": [
+        "Evaluate the account lockout mechanism's ability to mitigate brute force password guessing.- Evaluate the unlock mechanism's resistance to unauthorized account unlocking."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-04",
+      "owaspId": "WSTG-ATHN-04",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Bypassing Authentication Schema",
+      "objectives": [
+        "Ensure that authentication is applied across all services that require it."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-05",
+      "owaspId": "WSTG-ATHN-05",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Vulnerable Remember Password",
+      "objectives": [
+        "Validate that the generated session is managed securely and do not put the user's credentials in danger."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-06",
+      "owaspId": "WSTG-ATHN-06",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Browser Cache Weaknesses",
+      "objectives": [
+        "Review if the application stores sensitive information on the client side.",
+        "Review if access can occur without authorization."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-07",
+      "owaspId": "WSTG-ATHN-07",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Weak Password Policy",
+      "objectives": [
+        "Determine the resistance of the application against brute force password guessing using available password dictionaries by evaluating the length, complexity, reuse, and aging requirements of passwords."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-08",
+      "owaspId": "WSTG-ATHN-08",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Weak Security Question Answer",
+      "objectives": [
+        "Determine the complexity and how straight-forward the questions are.",
+        "Assess possible user answers and brute force capabilities."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-09",
+      "owaspId": "WSTG-ATHN-09",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Weak Password Change or Reset Functionalities",
+      "objectives": [
+        "Determine the resistance of the application to subversion of the account change process allowing someone to change the password of an account.",
+        "Determine the resistance of the passwords reset functionality against guessing or bypassing."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHN-10",
+      "owaspId": "WSTG-ATHN-10",
+      "categoryCode": "ATHN",
+      "categoryName": "Authentication Testing",
+      "title": "Testing for Weaker Authentication in Alternative Channel",
+      "objectives": [
+        "Identify alternative authentication channels.",
+        "Assess the security measures used and if any bypasses exists on the alternative channels."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHZ-01",
+      "owaspId": "WSTG-ATHZ-01",
+      "categoryCode": "ATHZ",
+      "categoryName": "Authorization Testing",
+      "title": "Testing Directory Traversal File Include",
+      "objectives": [
+        "Identify injection points that pertain to path traversal.",
+        "Assess bypassing techniques and identify the extent of path traversal."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHZ-02",
+      "owaspId": "WSTG-ATHZ-02",
+      "categoryCode": "ATHZ",
+      "categoryName": "Authorization Testing",
+      "title": "Testing for Bypassing Authorization Schema",
+      "objectives": [
+        "Assess if horizontal or vertical access is possible."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHZ-03",
+      "owaspId": "WSTG-ATHZ-03",
+      "categoryCode": "ATHZ",
+      "categoryName": "Authorization Testing",
+      "title": "Testing for Privilege Escalation",
+      "objectives": [
+        "Identify injection points related to privilege manipulation.",
+        "Fuzz or otherwise attempt to bypass security measures."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ATHZ-04",
+      "owaspId": "WSTG-ATHZ-04",
+      "categoryCode": "ATHZ",
+      "categoryName": "Authorization Testing",
+      "title": "Testing for Insecure Direct Object References",
+      "objectives": [
+        "Identify points where object references may occur.",
+        "Assess the access control measures and if they're vulnerable to IDOR."
+      ]
+    },
+    {
+      "id": "WSTG-v42-SESS-01",
+      "owaspId": "WSTG-SESS-01",
+      "categoryCode": "SESS",
+      "categoryName": "Session Management Testing",
+      "title": "Testing for Session Management Schema",
+      "objectives": [
+        "Gather session tokens, for the same user and for different users where possible.",
+        "Analyze and ensure that enough randomness exists to stop session forging attacks.",
+        "Modify cookies that are not signed and contain information that can be manipulated."
+      ]
+    },
+    {
+      "id": "WSTG-v42-SESS-02",
+      "owaspId": "WSTG-SESS-02",
+      "categoryCode": "SESS",
+      "categoryName": "Session Management Testing",
+      "title": "Testing for Cookies Attributes",
+      "objectives": [
+        "Ensure that the proper security configuration is set for cookies."
+      ]
+    },
+    {
+      "id": "WSTG-v42-SESS-03",
+      "owaspId": "WSTG-SESS-03",
+      "categoryCode": "SESS",
+      "categoryName": "Session Management Testing",
+      "title": "Testing for Session Fixation",
+      "objectives": [
+        "Analyze the authentication mechanism and its flow.",
+        "Force cookies and assess the impact."
+      ]
+    },
+    {
+      "id": "WSTG-v42-SESS-04",
+      "owaspId": "WSTG-SESS-04",
+      "categoryCode": "SESS",
+      "categoryName": "Session Management Testing",
+      "title": "Testing for Exposed Session Variables",
+      "objectives": [
+        "Ensure that proper encryption is implemented.",
+        "Review the caching configuration.",
+        "Assess the channel and methods' security."
+      ]
+    },
+    {
+      "id": "WSTG-v42-SESS-05",
+      "owaspId": "WSTG-SESS-05",
+      "categoryCode": "SESS",
+      "categoryName": "Session Management Testing",
+      "title": "Testing for Cross Site Request Forgery",
+      "objectives": [
+        "Determine whether it is possible to initiate requests on a user's behalf that are not initiated by the user."
+      ]
+    },
+    {
+      "id": "WSTG-v42-SESS-06",
+      "owaspId": "WSTG-SESS-06",
+      "categoryCode": "SESS",
+      "categoryName": "Session Management Testing",
+      "title": "Testing for Logout Functionality",
+      "objectives": [
+        "Assess the logout UI.",
+        "Analyze the session timeout and if the session is properly killed after logout."
+      ]
+    },
+    {
+      "id": "WSTG-v42-SESS-07",
+      "owaspId": "WSTG-SESS-07",
+      "categoryCode": "SESS",
+      "categoryName": "Session Management Testing",
+      "title": "Testing Session Timeout",
+      "objectives": [
+        "Validate that a hard session timeout exists."
+      ]
+    },
+    {
+      "id": "WSTG-v42-SESS-08",
+      "owaspId": "WSTG-SESS-08",
+      "categoryCode": "SESS",
+      "categoryName": "Session Management Testing",
+      "title": "Testing for Session Puzzling",
+      "objectives": [
+        "Identify all session variables.",
+        "Break the logical flow of session generation."
+      ]
+    },
+    {
+      "id": "WSTG-v42-SESS-09",
+      "owaspId": "WSTG-SESS-09",
+      "categoryCode": "SESS",
+      "categoryName": "Session Management Testing",
+      "title": "Testing for Session Hijacking",
+      "objectives": [
+        "Identify vulnerable session cookies.",
+        "Hijack vulnerable cookies and assess the risk level."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-01",
+      "owaspId": "WSTG-INPV-01",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for Reflected Cross Site Scripting",
+      "objectives": [
+        "Identify variables that are reflected in responses.",
+        "Assess the input they accept and the encoding that gets applied on return (if any)."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-02",
+      "owaspId": "WSTG-INPV-02",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for Stored Cross Site Scripting",
+      "objectives": [
+        "Identify stored input that is reflected on the client-side.",
+        "Assess the input they accept and the encoding that gets applied on return (if any)."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-03",
+      "owaspId": "WSTG-INPV-03",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for HTTP Verb Tampering",
+      "objectives": []
+    },
+    {
+      "id": "WSTG-v42-INPV-04",
+      "owaspId": "WSTG-INPV-04",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for HTTP Parameter Pollution",
+      "objectives": [
+        "Identify the backend and the parsing method used.",
+        "Assess injection points and try bypassing input filters using HPP."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-05",
+      "owaspId": "WSTG-INPV-05",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for SQL Injection",
+      "objectives": [
+        "Identify SQL injection points.",
+        "Assess the severity of the injection and the level of access that can be achieved through it."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-06",
+      "owaspId": "WSTG-INPV-06",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for LDAP Injection",
+      "objectives": [
+        "Identify LDAP injection points.",
+        "Assess the severity of the injection."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-07",
+      "owaspId": "WSTG-INPV-07",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for XML Injection",
+      "objectives": [
+        "Identify XML injection points.",
+        "Assess the types of exploits that can be attained and their severities."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-08",
+      "owaspId": "WSTG-INPV-08",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for SSI Injection",
+      "objectives": [
+        "Identify SSI injection points.",
+        "Assess the severity of the injection."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-09",
+      "owaspId": "WSTG-INPV-09",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for XPath Injection",
+      "objectives": [
+        "Identify XPATH injection points."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-10",
+      "owaspId": "WSTG-INPV-10",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for IMAP SMTP Injection",
+      "objectives": [
+        "Identify IMAP/SMTP injection points.",
+        "Understand the data flow and deployment structure of the system.",
+        "Assess the injection impacts."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-11",
+      "owaspId": "WSTG-INPV-11",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for Code Injection",
+      "objectives": [
+        "Identify injection points where you can inject code into the application.",
+        "Assess the injection severity."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-12",
+      "owaspId": "WSTG-INPV-12",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for Command Injection",
+      "objectives": [
+        "Identify and assess the command injection points."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-13",
+      "owaspId": "WSTG-INPV-13",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for Format String Injection",
+      "objectives": [
+        "Assess whether injecting format string conversion specifiers into user-controlled fields causes undesired behaviour from the application."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-14",
+      "owaspId": "WSTG-INPV-14",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for Incubated Vulnerability",
+      "objectives": [
+        "Identify injections that are stored and require a recall step to the stored injection.",
+        "Understand how a recall step could occur.",
+        "Set listeners or activate the recall step if possible."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-15",
+      "owaspId": "WSTG-INPV-15",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for HTTP Splitting Smuggling",
+      "objectives": [
+        "Assess if the application is vulnerable to splitting, identifying what possible attacks are achievable.",
+        "Assess if the chain of communication is vulnerable to smuggling, identifying what possible attacks are achievable."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-16",
+      "owaspId": "WSTG-INPV-16",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for HTTP Incoming Requests",
+      "objectives": [
+        "Monitor all incoming and outgoing HTTP requests to the Web Server to inspect any suspicious requests.",
+        "Monitor HTTP traffic without changes of end user Browser proxy or client-side application."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-17",
+      "owaspId": "WSTG-INPV-17",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for Host Header Injection",
+      "objectives": [
+        "Assess if the Host header is being parsed dynamically in the application.",
+        "Bypass security controls that rely on the header."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-18",
+      "owaspId": "WSTG-INPV-18",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for Server-side Template Injection",
+      "objectives": [
+        "Detect template injection vulnerability points.",
+        "Identify the templating engine.",
+        "Build the exploit."
+      ]
+    },
+    {
+      "id": "WSTG-v42-INPV-19",
+      "owaspId": "WSTG-INPV-19",
+      "categoryCode": "INPV",
+      "categoryName": "Data Validation Testing",
+      "title": "Testing for Server-Side Request Forgery",
+      "objectives": [
+        "Identify SSRF injection points.",
+        "Test if the injection points are exploitable.",
+        "Assess the severity of the vulnerability."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ERRH-01",
+      "owaspId": "WSTG-ERRH-01",
+      "categoryCode": "ERRH",
+      "categoryName": "Error Handling",
+      "title": "Testing for Improper Error Handling",
+      "objectives": [
+        "Identify existing error output.",
+        "Analyze the different output returned."
+      ]
+    },
+    {
+      "id": "WSTG-v42-ERRH-02",
+      "owaspId": "WSTG-ERRH-02",
+      "categoryCode": "ERRH",
+      "categoryName": "Error Handling",
+      "title": "Testing for Stack Traces",
+      "objectives": []
+    },
+    {
+      "id": "WSTG-v42-CRYP-01",
+      "owaspId": "WSTG-CRYP-01",
+      "categoryCode": "CRYP",
+      "categoryName": "Cryptography",
+      "title": "Testing for Weak Transport Layer Security",
+      "objectives": [
+        "Validate the service configuration.",
+        "Review the digital certificate's cryptographic strength and validity.",
+        "Ensure that the TLS security is not bypassable and is properly implemented across the application."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CRYP-02",
+      "owaspId": "WSTG-CRYP-02",
+      "categoryCode": "CRYP",
+      "categoryName": "Cryptography",
+      "title": "Testing for Padding Oracle",
+      "objectives": [
+        "Identify encrypted messages that rely on padding.- Attempt to break the padding of the encrypted messages and analyze the returned error messages for further analysis."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CRYP-03",
+      "owaspId": "WSTG-CRYP-03",
+      "categoryCode": "CRYP",
+      "categoryName": "Cryptography",
+      "title": "Testing for Sensitive Information Sent via Unencrypted Channels",
+      "objectives": [
+        "Identify sensitive information transmitted through the various channels.",
+        "Assess the privacy and security of the channels used."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CRYP-04",
+      "owaspId": "WSTG-CRYP-04",
+      "categoryCode": "CRYP",
+      "categoryName": "Cryptography",
+      "title": "Testing for Weak Encryption",
+      "objectives": [
+        "Provide a guideline for the identification weak encryption or hashing uses and implementations."
+      ]
+    },
+    {
+      "id": "WSTG-v42-BUSL-01",
+      "owaspId": "WSTG-BUSL-01",
+      "categoryCode": "BUSL",
+      "categoryName": "Business logic Testing",
+      "title": "Test Business Logic Data Validation",
+      "objectives": [
+        "Identify data injection points.",
+        "Validate that all checks are occurring on the back end and can't be bypassed.",
+        "Attempt to break the format of the expected data and analyze how the application is handling it."
+      ]
+    },
+    {
+      "id": "WSTG-v42-BUSL-02",
+      "owaspId": "WSTG-BUSL-02",
+      "categoryCode": "BUSL",
+      "categoryName": "Business logic Testing",
+      "title": "Test Ability to Forge Requests",
+      "objectives": [
+        "Review the project documentation looking for guessable, predictable, or hidden functionality of fields.",
+        "Insert logically valid data in order to bypass normal business logic workflow."
+      ]
+    },
+    {
+      "id": "WSTG-v42-BUSL-03",
+      "owaspId": "WSTG-BUSL-03",
+      "categoryCode": "BUSL",
+      "categoryName": "Business logic Testing",
+      "title": "Test Integrity Checks",
+      "objectives": [
+        "Review the project documentation for components of the system that move, store, or handle data.",
+        "Determine what type of data is logically acceptable by the component and what types the system should guard against.",
+        "Determine who should be allowed to modify or read that data in each component.",
+        "Attempt to insert, update, or delete data values used by each component that should not be allowed per the business logic workflow."
+      ]
+    },
+    {
+      "id": "WSTG-v42-BUSL-04",
+      "owaspId": "WSTG-BUSL-04",
+      "categoryCode": "BUSL",
+      "categoryName": "Business logic Testing",
+      "title": "Test for Process Timing",
+      "objectives": [
+        "Review the project documentation for system functionality that may be impacted by time.",
+        "Develop and execute misuse cases."
+      ]
+    },
+    {
+      "id": "WSTG-v42-BUSL-05",
+      "owaspId": "WSTG-BUSL-05",
+      "categoryCode": "BUSL",
+      "categoryName": "Business logic Testing",
+      "title": "Test Number of Times a Function Can be Used Limits",
+      "objectives": [
+        "Identify functions that must set limits to the times they can be called.",
+        "Assess if there is a logical limit set on the functions and if it is properly validated."
+      ]
+    },
+    {
+      "id": "WSTG-v42-BUSL-06",
+      "owaspId": "WSTG-BUSL-06",
+      "categoryCode": "BUSL",
+      "categoryName": "Business logic Testing",
+      "title": "Testing for the Circumvention of Work Flows",
+      "objectives": [
+        "Review the project documentation for methods to skip or go through steps in the application process in a different order from the intended business logic flow.",
+        "Develop a misuse case and try to circumvent every logic flow identified."
+      ]
+    },
+    {
+      "id": "WSTG-v42-BUSL-07",
+      "owaspId": "WSTG-BUSL-07",
+      "categoryCode": "BUSL",
+      "categoryName": "Business logic Testing",
+      "title": "Test Defenses Against Application Mis-use",
+      "objectives": [
+        "Generate notes from all tests conducted against the system.",
+        "Review which tests had a different functionality based on aggressive input.",
+        "Understand the defenses in place and verify if they are enough to protect the system against bypassing techniques."
+      ]
+    },
+    {
+      "id": "WSTG-v42-BUSL-08",
+      "owaspId": "WSTG-BUSL-08",
+      "categoryCode": "BUSL",
+      "categoryName": "Business logic Testing",
+      "title": "Test Upload of Unexpected File Types",
+      "objectives": [
+        "Review the project documentation for file types that are rejected by the system.",
+        "Verify that the unwelcomed file types are rejected and handled safely.",
+        "Verify that file batch uploads are secure and do not allow any bypass against the set security measures."
+      ]
+    },
+    {
+      "id": "WSTG-v42-BUSL-09",
+      "owaspId": "WSTG-BUSL-09",
+      "categoryCode": "BUSL",
+      "categoryName": "Business logic Testing",
+      "title": "Test Upload of Malicious Files",
+      "objectives": [
+        "Identify the file upload functionality.",
+        "Review the project documentation to identify what file types are considered acceptable, and what types would be considered dangerous or malicious.",
+        "Determine how the uploaded files are processed.",
+        "Obtain or create a set of malicious files for testing.",
+        "Try to upload the malicious files to the application and determine whether it is accepted and processed."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-01",
+      "owaspId": "WSTG-CLNT-01",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing for DOM-Based Cross Site Scripting",
+      "objectives": [
+        "Identify DOM sinks.",
+        "Build payloads that pertain to every sink type."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-02",
+      "owaspId": "WSTG-CLNT-02",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing for JavaScript Execution",
+      "objectives": [
+        "Identify sinks and possible JavaScript injection points."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-03",
+      "owaspId": "WSTG-CLNT-03",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing for HTML Injection",
+      "objectives": [
+        "Identify HTML injection points and assess the severity of the injected content."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-04",
+      "owaspId": "WSTG-CLNT-04",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing for Client Side URL Redirect",
+      "objectives": [
+        "Identify injection points that handle URLs or paths.",
+        "Assess the locations that the system could redirect to."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-05",
+      "owaspId": "WSTG-CLNT-05",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing for CSS Injection",
+      "objectives": [
+        "Identify CSS injection points.",
+        "Assess the impact of the injection."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-06",
+      "owaspId": "WSTG-CLNT-06",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing for Client Side Resource Manipulation",
+      "objectives": [
+        "Identify sinks with weak input validation.",
+        "Assess the impact of the resource manipulation."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-07",
+      "owaspId": "WSTG-CLNT-07",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Test Cross Origin Resource Sharing",
+      "objectives": [
+        "Identify endpoints that implement CORS.",
+        "Ensure that the CORS configuration is secure or harmless."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-08",
+      "owaspId": "WSTG-CLNT-08",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing for Cross Site Flashing",
+      "objectives": [
+        "Decompile and analyze the application's code.",
+        "Assess sinks inputs and unsafe method usages."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-09",
+      "owaspId": "WSTG-CLNT-09",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing for Clickjacking",
+      "objectives": [
+        "Understand security measures in place.",
+        "Assess how strict the security measures are and if they are bypassable."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-10",
+      "owaspId": "WSTG-CLNT-10",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing WebSockets",
+      "objectives": [
+        "Identify the usage of WebSockets.",
+        "Assess its implementation by using the same tests on normal HTTP channels."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-11",
+      "owaspId": "WSTG-CLNT-11",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Test Web Messaging",
+      "objectives": [
+        "Assess the security of the message's origin.",
+        "Validate that it's using safe methods and validating its input."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-12",
+      "owaspId": "WSTG-CLNT-12",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing Browser Storage",
+      "objectives": [
+        "Determine whether the website is storing sensitive data in client-side storage.",
+        "The code handling of the storage objects should be examined for possibilities of injection attacks, such as utilizing unvalidated input or vulnerable libraries."
+      ]
+    },
+    {
+      "id": "WSTG-v42-CLNT-13",
+      "owaspId": "WSTG-CLNT-13",
+      "categoryCode": "CLNT",
+      "categoryName": "Client Side Testing",
+      "title": "Testing for Cross Site Script Inclusion",
+      "objectives": [
+        "Locate sensitive data across the system.",
+        "Assess the leakage of sensitive data through various techniques."
+      ]
+    },
+    {
+      "id": "WSTG-v42-APIT-01",
+      "owaspId": "WSTG-APIT-01",
+      "categoryCode": "APIT",
+      "categoryName": "API Testing",
+      "title": "Testing GraphQL",
+      "objectives": [
+        "Assess that a secure and production-ready configuration is deployed.",
+        "Validate all input fields against generic attacks.",
+        "Ensure that proper access controls are applied."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@eht-spike/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@eht-spike/shared": "*"
+  },
+  "devDependencies": {
+    "@caido/sdk-backend": "0.60.0"
+  }
+}
