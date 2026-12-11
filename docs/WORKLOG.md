@@ -47,6 +47,40 @@ Uma revisão independente do código, feita por subagente, apontou oito problema
 
 Limitação conhecida: a importação não reconhece um backup já importado. Fica para decisão futura.
 
+## Segunda leva (11/12): ajustes de uso, OpenAPI e JavaScript
+
+Pedidos do responsável depois de usar o plugin:
+
+| Pedido | O que mudou |
+|---|---|
+| Vincular evidência à vulnerabilidade | Cada evidência mostra a que vulnerabilidades está ligada e avisa quando não sai no relatório. Tem seletor para vincular, botão para remover o vínculo e botão para criar vulnerabilidade a partir dela. O vínculo pela tela da vulnerabilidade continua. |
+| Domínio do escopo entra como Autorizado | Hosts declarados no cadastro do alvo e superfícies aplicáveis valem como escopo. Endpoint Pendente desses hosts passa a Autorizado na sincronização, no cadastro manual, ao salvar o alvo e nas importações. Regra: host exato, ou `*.dominio` para subdomínios. O escopo do Caido continua sem classificar nada. Classificação feita à mão nunca é rebaixada. |
+| Dropdowns ilegíveis | As opções abertas passam a ter texto escuro sobre fundo claro. |
+| Fila mais integrada | A fila virou lista com painel ao lado. Clicar abre o conteúdo sanitizado da requisição, as anotações e as ações: transformar em evidência e criar vulnerabilidade já vinculada à evidência capturada. A situação passa a Analisada. |
+| Importar OpenAPI | Aceita OpenAPI 3 e Swagger 2.0, em JSON ou YAML. Mostra o resumo antes de gravar e pede host quando a especificação só tem caminho relativo. Rotas entram com zero ocorrências, marcadas como "Não visto no tráfego". |
+| JavaScript no estilo do jxscout | Detecção passiva no gancho de interceptação (só caminho, status e Content-Type) e leitura em segundo plano. Extrai rotas, hosts citados, indícios de segredo mascarados e referência a source map. Rotas do mesmo host ou do escopo declarado entram no inventário com origem JavaScript. Tem opção de ligar ou desligar e varredura do histórico. Código escrito do zero. |
+
+Dependência nova: `yaml` 2.9.1 (licença ISC, sem dependências), embutida no pacote para ler especificações em YAML.
+
+Banco: migração 3 cria a tabela `js_assets`. Segredos ficam só como tipo, máscara e impressão; o valor nunca é gravado.
+
+Uma revisão independente desta leva apontou nove problemas. Todos foram corrigidos antes do pacote:
+- segredo curto mascarado podia ser adivinhado pelo trecho visível e pela impressão; agora valor curto não mostra nenhum caractere e não há impressão gravada;
+- token dentro de caminho de URL ia para o inventário; agora vira `{segredo}`;
+- cadastro manual sem escolha podia mudar classificação feita à mão; agora só mexe em Pendente;
+- dois vínculos rápidos de evidência podiam perder um;
+- rota de JavaScript sem método duplicava a mesma rota vista no tráfego ou no OpenAPI; agora a rota sem método some e a classificação passa adiante;
+- "Ler de novo desde o início" inflava a contagem de rotas vindas de OpenAPI ou JavaScript;
+- servidor OpenAPI sem esquema ou com usuário e senha na URL gerava host errado; as credenciais agora são descartadas;
+- anotações da fila ainda não salvas sumiam quando a leitura de JavaScript recarregava a tela;
+- vários hosts no mesmo campo do cadastro não eram reconhecidos, e um host citado depois de "exceto" em texto livre virava escopo.
+
+Contrato com o SYNAPSE: `docs/integration/SYNAPSE_CONTRATO.md` (proposta, nada implementado). Os pedidos de mudança para quem mantém o SYNAPSE ficam fora do Git, em `Harness/EHT_INTEGRACAO/PEDIDOS_SYNAPSE.md`. A seção 10 do contrato lista as decisões pendentes do responsável.
+
+Limitações desta leva:
+- O plugin não baixa source map nem arquivo que não passou pelo Caido.
+- Para JavaScript, o método da rota fica "?" quando não aparece perto dela no código.
+
 ### Conferir no Windows (Caido 0.60.0)
 
 1. Importar `plugin/dist/plugin_package.zip` sobre a versão anterior, com um projeto que já tenha dados. O plugin deve abrir sem erro e manter os dados (migração do banco).
@@ -56,10 +90,15 @@ Limitação conhecida: a importação não reconhece um backup já importado. Fi
 5. Sincronizar histórico duas vezes: a segunda rodada continua de onde parou e a contagem de requisições lidas aumenta.
 6. Editar um campo na aba Alvo, ir para outra aba e voltar: a edição continua lá.
 7. Exportar um backup em um projeto e importar em outro: a tela pede confirmação e o projeto de origem fica igual.
+8. Declarar um host no cadastro do alvo e sincronizar: os endpoints desse host entram como Autorizado.
+9. Abrir um dropdown: as opções aparecem legíveis.
+10. Na fila, clicar numa requisição: o conteúdo aparece ao lado; criar vulnerabilidade a partir dela e conferir o vínculo da evidência.
+11. Importar uma especificação OpenAPI sintética, em JSON e em YAML.
+12. Navegar numa aplicação de teste com o Caido e abrir a sub-aba JavaScript: os arquivos .js aparecem lidos, sem travar o Caido.
 
 ## Testes executados (somente locais, dados sintéticos)
 
-- Estabilização (11/12): `npm run typecheck`, `npm test` (19 testes), `npm run build` e `npm run verify` passaram.
+- Estabilização (11/12): `npm run typecheck`, `npm test` (27 testes na segunda leva), `npm run build` e `npm run verify` passaram.
 - `npm test` cobre importação entre projetos, transação com falha no meio, migração de banco 0.1.0 (incluindo o cursor antigo), numeração na importação, sanitização, idempotência, regras de coerência e conferências.
 - Revisão anterior: `npm run typecheck` e `npm run verify` passaram.
 - Varredura do `plugin_package.zip`: sem rede, subprocesso nem `eval`.
