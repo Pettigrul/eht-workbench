@@ -313,6 +313,32 @@ export type JsAnalysisState = {
   assets: JsAssetRecord[];
 };
 
+// Exportação para o SYNAPSE (docs/integration/SYNAPSE_CONTRATO.md).
+export type SynapseExportInput = { evidenceIds: string[]; internalScopeConfirmed: boolean };
+export type SynapseBundleCounts = { endpoints: number; endpointsOmittedStaticNoise: number; checklistItems: number; evidences: number };
+export type SynapseExportState = {
+  engagementDir: string;
+  dirProblem: string; // vazio quando a pasta salva passa na conferência
+  lastBundle: { bundleId: string; bundleHash: string; createdAt: string; location: string; fallback: boolean } | null;
+};
+export type SynapseBundlePreview = {
+  counts: SynapseBundleCounts;
+  allowHosts: string[];
+  internalHosts: string[];
+  allowPrivate: boolean;
+  warnings: string[];
+};
+export type SynapseExportOutcome = {
+  allowHosts: string[];
+  bundleId: string;
+  bundleHash: string;
+  location: string;
+  fallback: boolean;
+  fallbackReason: string;
+  counts: SynapseBundleCounts;
+  warnings: string[];
+};
+
 // Rascunho de vulnerabilidade aberto a partir de outra tela (checklist, fila ou evidência).
 export type FindingSeed = {
   title: string;
@@ -531,6 +557,10 @@ export type API = {
   getJsAnalysisState: () => Promise<Result<JsAnalysisState>>;
   setJsAutoAnalysis: (enabled: boolean) => Promise<Result<boolean>>;
   analyzeJsFromHistory: () => Promise<Result<{ scanned: number; enqueued: number }>>;
+  getSynapseExportState: () => Promise<Result<SynapseExportState>>;
+  setSynapseEngagementDir: (dir: string) => Promise<Result<{ dir: string }>>;
+  previewSynapseBundle: (input: SynapseExportInput) => Promise<Result<SynapseBundlePreview>>;
+  exportSynapseBundle: (input: SynapseExportInput) => Promise<Result<SynapseExportOutcome>>;
   linkEvidenceToFinding: (evidenceId: string, findingId: string, linked: boolean) => Promise<Result<FindingRecord>>;
   inspectImportJson: (jsonText: string) => Promise<Result<ImportInspection>>;
   importWorkspaceJson: (jsonText: string, confirmCrossProject?: boolean) => Promise<Result<WorkspaceSnapshot>>;

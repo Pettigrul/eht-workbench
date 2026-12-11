@@ -41,6 +41,16 @@ import {
   withTransaction,
 } from "./db.ts";
 import { writeImportedSnapshot, type MiniDb } from "./importer.ts";
+import {
+  BundleRefusal,
+  ExportFailure,
+  buildBundle,
+  checkEngagementDir,
+  exportBundle,
+  getEngagementDir,
+  lastBundle,
+  saveEngagementDir,
+} from "./synapseExport.ts";
 import { considerForJs, initJsWorker, isJsAutoEnabled, loadJsState, scanHistoryForJs, setJsAuto } from "./jsWorker.ts";
 import type { BackendSDK } from "./types.ts";
 
@@ -470,6 +480,51 @@ export async function init(sdk: BackendSDK): Promise<void> {
       }),
     );
     return ok({ received: list.length, added, alreadyKnown, authorizedByScope });
+  });
+
+  sdk.api.register("getSynapseExportState", async () => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const dir = await getEngagementDir(sdk, activeProjectId);
+    let dirProblem = "";
+    if (dir) {
+      const check = await checkEngagementDir(dir, activeProjectId);
+      if (!check.ok) dirProblem = check.reason;
+    }
+    return ok({ engagementDir: dir, dirProblem, lastBundle: await lastBundle(sdk, activeProjectId) });
+  });
+
+  sdk.api.register("setSynapseEngagementDir", async (_sdk, dir: string) => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const check = await saveEngagementDir(sdk, activeProjectId, String(dir ?? ""));
+    return check.ok ? ok({ dir: check.dir }) : err(check.reason);
+  });
+
+  const synapseInput = (input: { evidenceIds?: unknown; internalScopeConfirmed?: unknown }) => ({
+    evidenceIds: Array.isArray(input?.evidenceIds) ? input.evidenceIds.map(String).slice(0, 1000) : [],
+    internalScopeConfirmed: input?.internalScopeConfirmed === true,
+  });
+
+  sdk.api.register("previewSynapseBundle", async (_sdk, input) => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    try {
+      const snap = await loadWorkspaceSnapshot(sdk, activeProjectId, activeProjectName);
+      const b = buildBundle(snap, synapseInput(input), null);
+      return ok({ counts: b.counts, allowHosts: b.allowHosts, internalHosts: b.internalHosts, allowPrivate: b.allowPrivate, warnings: b.warnings });
+    } catch (e) {
+      return err(e instanceof BundleRefusal ? e.message : `Não foi possível montar o bundle: ${String(e)}`);
+    }
+  });
+
+  sdk.api.register("exportSynapseBundle", async (_sdk, input) => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const projectId = activeProjectId;
+    try {
+      const snap = await loadWorkspaceSnapshot(sdk, projectId, activeProjectName);
+      return ok(await exportBundle(sdk, projectId, snap, synapseInput(input)));
+    } catch (e) {
+      if (e instanceof BundleRefusal || e instanceof ExportFailure) return err(e.message);
+      return err(`A exportação falhou antes de gravar o bundle: ${String(e)}`);
+    }
   });
 
   sdk.api.register("getJsAnalysisState", async () => {

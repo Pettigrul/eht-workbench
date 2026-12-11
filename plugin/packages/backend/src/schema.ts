@@ -74,6 +74,22 @@ export const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX IF NOT EXISTS idx_js_assets_request ON js_assets (caido_project_id, caido_request_id);
     `,
   },
+  {
+    version: 4,
+    sql: `
+      -- Registro das exportações para o SYNAPSE. Só inclusão; usado para encadear o previousBundleHash.
+      CREATE TABLE IF NOT EXISTS synapse_bundles (
+        bundle_id TEXT PRIMARY KEY,
+        caido_project_id TEXT NOT NULL,
+        bundle_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        location TEXT NOT NULL,
+        fallback INTEGER NOT NULL DEFAULT 0,
+        counts_json TEXT NOT NULL DEFAULT '{}'
+      );
+      CREATE INDEX IF NOT EXISTS idx_synapse_bundles_project ON synapse_bundles (caido_project_id, created_at);
+    `,
+  },
 ];
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
 

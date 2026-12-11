@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { evaluateQualityGates, type Engagement, type ImportInspection, type WorkspaceSnapshot } from "@eht/shared";
 import { useSDK } from "../plugins/sdk.ts";
+import SynapseExportPanel from "./SynapseExportPanel.vue";
 import { generateAuditReportDocx } from "../renderer/docx.ts";
 import { renderAuditHtmlReport } from "../renderer/html.ts";
 import { generateReviewPackageZip, slugifyWorkName, verifyReviewPackageZip } from "../renderer/package.ts";
@@ -276,6 +277,8 @@ async function onVerifyZip(event: Event): Promise<void> {
         {{ statusMessage }}
       </div>
     </div>
+
+    <SynapseExportPanel :evidences="props.snapshot.evidences" />
 
     <div class="eht-section">
       <div class="eht-section-head">

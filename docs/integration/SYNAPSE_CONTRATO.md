@@ -239,7 +239,7 @@ O plugin nunca grava o restante do Execution Context: capacidades, aprovações,
 | `items[].normalizedPath` | string | Caminho normalizado do plugin, sem query |
 | `items[].operationDiscriminator` | string | Operação GraphQL, quando houver |
 | `items[].scopeClass` | enum `authorized`, `dependency`, `excluded`, `pending` | Classe decidida no plugin |
-| `items[].originSource` | enum `history`, `manual` | |
+| `items[].originSource` | enum `history`, `manual`, `openapi`, `javascript` | `openapi`: veio de especificação importada. `javascript`: rota achada em arquivo JS do tráfego, ainda sem requisição vista |
 | `items[].hitCount` | inteiro ≥ 0 | |
 | `items[].lastSeenAt` | datetime | |
 
@@ -606,8 +606,8 @@ Só depois disso faz sentido avaliar uma função `submitProposals`, como conven
 |---|---|---|---|
 | 1 | Spike curto de gravação fora de `sdk.meta.path()` no Windows, com o pacote atual e dados sintéticos | `spikes/` | Resultado registrado em `docs/validation/`. Define se vale a seção 4.4 |
 | 2 | Constante `SANITIZER_VERSION` e função de sanitização de texto livre reaproveitando `sanitizeHttpText` | `shared/src/sanitize.ts` | Testes com entradas sintéticas |
-| 3 | Construtor puro do bundle: snapshot → mapa de arquivos, conversão de escopo (5.5), `SHA256SUMS.txt` e `bundleHash` | `shared/src/synapse/bundle.ts` | Testes cobrindo curinga com e sem domínio raiz, host interno, endpoint excluído em host autorizado, limites e determinismo do hash |
-| 4 | Configuração "Pasta do engagement no SYNAPSE", com a conferência P1 a P4 | backend + tela Alvo e escopo | Recusa pasta sem `.engagement.json`, com outro projeto ou com `intake` no caminho |
+| 3 | Construtor puro do bundle: snapshot → mapa de arquivos, conversão de escopo (5.5), `SHA256SUMS.txt` e `bundleHash` | `shared/src/synapse.ts` | Testes cobrindo curinga com e sem domínio raiz, host interno, endpoint excluído em host autorizado, limites e determinismo do hash |
+| 4 | Configuração "Pasta do engagement no SYNAPSE", com a conferência P1 a P4 | backend + tela Exportar | Recusa pasta sem `.engagement.json`, com outro projeto ou com `intake` no caminho |
 | 5 | Função `exportSynapseBundle({ evidenceIds, internalScopeConfirmed })`, gravação atômica (4.3) e tabela `synapse_bundles` (`bundleId`, `bundleHash`, `caidoProjectId`, `createdAt`, `counts`) | backend + migração | Bundle conferido por um verificador de teste que segue L1 a L5 |
 | 6 | Tela de exportação: contagens, avisos de escopo, seleção de evidências, caixa de destinos internos | frontend | Texto revisado em pt-BR. Nenhum aviso omitido |
 | 7 | Esquemas zod estritos do arquivo de propostas, chaves proibidas, limites, higiene de texto e mapeamento 6.6 | `shared/src/synapse/proposals.ts` | Testes: chave proibida em nível profundo, arquivo grande, caractere bidirecional, `bundleHash` desconhecido, outro projeto, `runId` repetido, combinação recusada por `normalizeExecution` |
@@ -619,6 +619,8 @@ Só depois disso faz sentido avaliar uma função `submitProposals`, como conven
 | 13 | Spike S07 com o escopo da seção 7.6 | `spikes/` | Resultados em `docs/validation/`, com atualização da seção 7 |
 
 Os itens 1 a 6 entregam a exportação sozinha, útil mesmo antes de o SYNAPSE gravar propostas.
+
+**Situação em 11/12/2026 (versão 0.2.0 do plugin).** Itens 2 a 6 implementados, com os padrões propostos na seção 10: troca em `4-Analysis/eht/`, `allowPrivate` confirmado a cada exportação, curinga sem domínio raiz expandido para os hosts já vistos, vulnerabilidades fora do bundle e todas as evidências marcadas. O item 1 não virou spike separado: a primeira exportação real no Windows faz esse papel. Se a gravação na pasta do engagement falhar, o plugin grava em `<sdk.meta.path()>/exports/synapse/` e mostra o caminho para cópia manual. Itens 7 a 13 ficam para depois de o SYNAPSE gravar propostas.
 
 ---
 

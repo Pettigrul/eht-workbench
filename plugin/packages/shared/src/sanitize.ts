@@ -5,6 +5,9 @@
 // (e-mail, cartão, CNPJ e CPF). Valores já ocultados ("[OCULTADO:...]") não são
 // reprocessados, o que permite sanitizar de novo um texto editado na prévia.
 
+// Sobe a cada mudança nas regras de ocultação. Vai no manifesto do bundle para o SYNAPSE.
+export const SANITIZER_VERSION = "2.1";
+
 const PLACEHOLDER_PREFIX = "[OCULTADO:";
 
 export type SanitizeResult = {

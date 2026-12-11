@@ -75,11 +75,42 @@ Uma revisão independente desta leva apontou nove problemas. Todos foram corrigi
 - anotações da fila ainda não salvas sumiam quando a leitura de JavaScript recarregava a tela;
 - vários hosts no mesmo campo do cadastro não eram reconhecidos, e um host citado depois de "exceto" em texto livre virava escopo.
 
-Contrato com o SYNAPSE: `docs/integration/SYNAPSE_CONTRATO.md` (proposta, nada implementado). Os pedidos de mudança para quem mantém o SYNAPSE ficam fora do Git, em `Harness/EHT_INTEGRACAO/PEDIDOS_SYNAPSE.md`. A seção 10 do contrato lista as decisões pendentes do responsável.
+Contrato com o SYNAPSE: `docs/integration/SYNAPSE_CONTRATO.md`. A exportação foi implementada depois, na versão 0.2.0 (seção abaixo). Os pedidos de mudança para quem mantém o SYNAPSE ficam fora do Git, em `Harness/EHT_INTEGRACAO/PEDIDOS_SYNAPSE.md`. A seção 10 do contrato lista as decisões pendentes do responsável.
 
 Limitações desta leva:
 - O plugin não baixa source map nem arquivo que não passou pelo Caido.
 - Para JavaScript, o método da rota fica "?" quando não aparece perto dela no código.
+
+## Exportação para o SYNAPSE (11/12), versão 0.2.0
+
+Itens 2 a 6 da seção 9 do contrato, com os padrões propostos na seção 10.
+
+- Aba Exportar, seção "Exportar para o SYNAPSE":
+  - pasta do engagement conferida pelas regras P1 a P4: caminho completo, sem `intake`, com `.engagement.json` do mesmo projeto do Caido;
+  - seleção de evidências, todas marcadas;
+  - conferência antes de exportar, com contagens, hosts liberados e avisos de escopo;
+  - caixa de destinos internos.
+- Bundle em `4-Analysis/eht/bundles/<id>/`, gravado em pasta `.parcial` e renomeado no fim. O ponteiro `ultimo-bundle.json` é atualizado por último.
+- Se a pasta do engagement falhar ou não estiver configurada, o bundle vai para `<pasta do plugin>/exports/synapse/` e a tela mostra o caminho para cópia manual.
+- Ficam fora do bundle:
+  - nomes de auditor e revisor;
+  - usuário e origem de credencial dos perfis;
+  - notas livres;
+  - URL de amostra;
+  - vulnerabilidades.
+- Evidências, legendas, perfis e textos da checklist passam pela sanitização de novo.
+- Banco: migração 4 cria `synapse_bundles`. `SANITIZER_VERSION` 2.1.
+
+Uma revisão independente apontou sete problemas. Todos foram corrigidos:
+- falha só no ponteiro gerava segunda cópia na pasta do plugin; agora vira aviso;
+- falha também na pasta do plugin dizia que nada foi publicado mesmo com bundle gravado; agora a mensagem dá as duas causas;
+- falha no registro do banco virava erro; agora vira aviso;
+- identificador de evidência fora do padrão ou repetido só na caixa gerava arquivos com o mesmo nome; agora a exportação é recusada e pede para desmarcar a evidência;
+- a caixa de destinos internos sumia ao ser marcada; os avisos do bundle gravado não apareciam; evidência apagada continuava na contagem;
+- nome do perfil saía sem sanitização;
+- curinga dentro de outro já coberto gerava host extra e aviso falso;
+- a ordem dos endpoints dependia do idioma do runtime;
+- caminho vazio ou relativo passava na conferência da pasta.
 
 ### Conferir no Windows (Caido 0.60.0)
 
@@ -95,10 +126,13 @@ Limitações desta leva:
 10. Na fila, clicar numa requisição: o conteúdo aparece ao lado; criar vulnerabilidade a partir dela e conferir o vínculo da evidência.
 11. Importar uma especificação OpenAPI sintética, em JSON e em YAML.
 12. Navegar numa aplicação de teste com o Caido e abrir a sub-aba JavaScript: os arquivos .js aparecem lidos, sem travar o Caido.
+13. Na aba Exportar, informar a pasta de um engagement de teste do SYNAPSE com o `.engagement.json` associado ao projeto e clicar em "Conferir e salvar".
+14. Conferir e exportar um bundle. Ver se a pasta aparece em `4-Analysis/eht/bundles/` e se `ultimo-bundle.json` aponta para ela. Se a tela disser que gravou na pasta do plugin, anotar a mensagem: ela mostra se o Caido no Windows grava fora da própria pasta.
 
 ## Testes executados (somente locais, dados sintéticos)
 
-- Estabilização (11/12): `npm run typecheck`, `npm test` (27 testes na segunda leva), `npm run build` e `npm run verify` passaram.
+- Estabilização (11/12): `npm run typecheck`, `npm test` (27 testes na segunda leva, 46 com a exportação), `npm run build` e `npm run verify` passaram.
+- Exportação: os testes cobrem conversão de escopo, host interno, integridade do bundle, campos que ficam de fora, nova sanitização, conferência da pasta, gravação atômica e ponteiro, em pastas temporárias.
 - `npm test` cobre importação entre projetos, transação com falha no meio, migração de banco 0.1.0 (incluindo o cursor antigo), numeração na importação, sanitização, idempotência, regras de coerência e conferências.
 - Revisão anterior: `npm run typecheck` e `npm run verify` passaram.
 - Varredura do `plugin_package.zip`: sem rede, subprocesso nem `eval`.
