@@ -111,6 +111,8 @@ export const EngagementSchema = z.object({
   hosts: z.array(TargetHostSchema),
   surfaces: z.array(TargetSurfaceSchema),
   profiles: z.array(AccessProfileSchema),
+  // Situação declarada do relatório. Enquanto for "Rascunho", os entregáveis saem marcados como rascunho.
+  reportStatus: z.enum(["Rascunho", "Final"]).default("Rascunho"),
   updatedAt: z.string(),
 });
 
@@ -188,6 +190,7 @@ export const ChecklistExecutionSchema = z.object({
   evidenceNotes: z.string(),
   linkedEvidenceIds: z.array(z.string()),
   updatedAt: z.string(),
+  updatedBy: z.string().default(""),
 });
 export type ChecklistExecution = z.infer<typeof ChecklistExecutionSchema>;
 
@@ -236,13 +239,26 @@ export const FindingRecordSchema = z.object({
   linkedEvidenceIds: z.array(z.string()),
   caidoFindingId: z.string().nullable(),
   updatedAt: z.string(),
+  updatedBy: z.string().default(""),
 });
 export type FindingRecord = z.infer<typeof FindingRecordSchema>;
+
+export const SyncStatusSchema = z.object({
+  lastSyncedAt: z.string(),
+  requestsScannedTotal: z.number(),
+  historyComplete: z.boolean(),
+});
+export type SyncStatus = z.infer<typeof SyncStatusSchema>;
+
+export const SNAPSHOT_SCHEMA_VERSION = "1.1";
 
 export const WorkspaceSnapshotSchema = z.object({
   schemaVersion: z.string(),
   activeProjectId: z.string().nullable(),
   activeProjectName: z.string().nullable(),
+  // Nome declarado por quem usa o plugin nesta instalação; carimbado nos registros pelo backend.
+  auditorName: z.string().default(""),
+  syncStatus: SyncStatusSchema.nullable().default(null),
   engagement: EngagementSchema.nullable(),
   endpoints: z.array(EndpointRecordSchema),
   queue: z.array(RequestQueueItemSchema),
@@ -255,10 +271,56 @@ export type WorkspaceSnapshot = z.infer<typeof WorkspaceSnapshotSchema>;
 export type SyncSurfaceResult = {
   pagesFetched: number;
   requestsScanned: number;
+  requestsScannedTotal: number;
+  historyComplete: boolean;
+  restarted: boolean;
   endpointsTotal: number;
   newEndpoints: number;
   durationMs: number;
 };
+
+export type EvidencePreview = {
+  suggestedTitle: string;
+  sanitizedText: string;
+  redactionsCount: number;
+  byKind: Record<string, number>;
+  truncated: boolean;
+};
+
+export type ImportInspection = {
+  schemaVersion: string;
+  sourceProjectId: string | null;
+  sourceProjectName: string | null;
+  sameProject: boolean;
+  counts: { executions: number; findings: number; evidences: number };
+};
+
+// Regras de coerência de uma execução da checklist. Devolve a execução normalizada
+// ou a mensagem que explica a contradição. "A avaliar" com execução iniciada passa
+// a "Aplicável", porque o auditor já decidiu testar o item.
+export function normalizeExecution(ex: ChecklistExecution): { ok: true; value: ChecklistExecution } | { ok: false; error: string } {
+  const value: ChecklistExecution = { ...ex };
+  const excluded = value.applicability === "not_applicable" || value.applicability === "out_of_scope";
+  if (excluded) {
+    if (value.outcome !== "none") {
+      return {
+        ok: false,
+        error: "Item não aplicável ou fora de escopo não pode ter resultado de teste. Volte o resultado para Sem veredito ou mude a aplicabilidade.",
+      };
+    }
+    return { ok: true, value };
+  }
+  if (value.applicability === "to_evaluate" && (value.executionStatus !== "not_started" || value.outcome !== "none")) {
+    value.applicability = "applicable";
+  }
+  if (value.executionStatus === "not_started" && value.outcome !== "none") {
+    return { ok: false, error: "Há resultado registrado para um item não iniciado. Informe a execução antes do resultado." };
+  }
+  if (value.executionStatus === "completed" && value.outcome === "none") {
+    return { ok: false, error: "Item concluído precisa de resultado: sem falha observada, falha identificada ou inconclusivo." };
+  }
+  return { ok: true, value };
+}
 
 export type QualityGateWarning = {
   level: "aviso" | "info";
@@ -308,7 +370,87 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     });
   }
 
+  // Falha identificada sem vulnerabilidade registrada.
+  const linkedTests = new Set<string>();
+  for (const f of snapshot.findings) {
+    if (f.status === "Falso positivo" || f.status === "Rejeitada") continue;
+    for (const t of f.linkedTestIds) linkedTests.add(t);
+  }
+  const failNoFinding = snapshot.executions.filter((ex) => ex.outcome === "issue_found" && !linkedTests.has(ex.catalogItemId)).length;
+  if (failNoFinding > 0) {
+    warnings.push({
+      level: "aviso",
+      section: "Checklist OWASP",
+      message: `${failNoFinding} item(ns) com falha identificada sem vulnerabilidade vinculada.`,
+    });
+  }
+
+  // Bloqueio ou execução parcial sem limitação descrita.
+  const blockedNoLimit = snapshot.executions.filter(
+    (ex) => (ex.executionStatus === "blocked" || ex.executionStatus === "partial") && !ex.limitations.trim(),
+  ).length;
+  if (blockedNoLimit > 0) {
+    warnings.push({
+      level: "aviso",
+      section: "Checklist OWASP",
+      message: `${blockedNoLimit} item(ns) bloqueado(s) ou parcial(is) sem a limitação descrita.`,
+    });
+  }
+
+  // Vínculos órfãos: evidência ou teste que não existe mais.
+  const evidenceIds = new Set(snapshot.evidences.map((e) => e.id));
+  const catalogIds = new Set(DEFAULT_CATALOG.items.map((i) => i.id));
+  let orphanLinks = 0;
+  for (const ex of snapshot.executions) orphanLinks += ex.linkedEvidenceIds.filter((id) => !evidenceIds.has(id)).length;
+  for (const f of snapshot.findings) {
+    orphanLinks += f.linkedEvidenceIds.filter((id) => !evidenceIds.has(id)).length;
+    orphanLinks += f.linkedTestIds.filter((id) => !catalogIds.has(id)).length;
+  }
+  if (orphanLinks > 0) {
+    warnings.push({
+      level: "aviso",
+      section: "Vínculos",
+      message: `${orphanLinks} vínculo(s) apontam para evidência ou teste que não existe mais. Revise os itens e salve de novo.`,
+    });
+  }
+
   const activeFindings = snapshot.findings.filter((f) => f.status !== "Falso positivo" && f.status !== "Rejeitada");
+
+  // Vulnerabilidade confirmada sem evidência.
+  const confirmedNoEvidence = activeFindings.filter((f) => f.status === "Confirmada" && f.linkedEvidenceIds.length === 0).length;
+  if (confirmedNoEvidence > 0) {
+    warnings.push({
+      level: "aviso",
+      section: "Vulnerabilidades",
+      message: `${confirmedNoEvidence} vulnerabilidade(s) confirmada(s) sem evidência vinculada.`,
+    });
+  }
+
+  const drafts = activeFindings.filter((f) => f.status === "Rascunho").length;
+  if (drafts > 0) {
+    warnings.push({
+      level: "info",
+      section: "Vulnerabilidades",
+      message: `${drafts} vulnerabilidade(s) ainda em rascunho. Confirme ou descarte antes da versão final.`,
+    });
+  }
+
+  if (!snapshot.auditorName.trim()) {
+    warnings.push({
+      level: "aviso",
+      section: "Autoria",
+      message: "Declare seu nome em Alvo e escopo para que evidências e itens salvos registrem a autoria.",
+    });
+  }
+
+  if (snapshot.syncStatus && !snapshot.syncStatus.historyComplete) {
+    warnings.push({
+      level: "info",
+      section: "Endpoints",
+      message: `A leitura do histórico do Caido ainda não chegou ao fim (${snapshot.syncStatus.requestsScannedTotal} requisição(ões) lidas). Sincronize de novo para continuar.`,
+    });
+  }
+
   const findingsNoAsset = activeFindings.filter((f) => !f.affectedAssets.trim()).length;
   if (findingsNoAsset > 0) {
     warnings.push({
@@ -324,21 +466,31 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
 export type API = {
   getWorkspace: () => Promise<Result<WorkspaceSnapshot>>;
   saveEngagement: (input: Engagement) => Promise<Result<Engagement>>;
-  syncSurfaceFromHistory: (maxPages?: number) => Promise<Result<SyncSurfaceResult>>;
+  syncSurfaceFromHistory: (options?: { maxPages?: number; restart?: boolean }) => Promise<Result<SyncSurfaceResult>>;
   addManualEndpoint: (input: { method: string; host: string; path: string; scheme?: string; scopeClass?: ScopeClass }) => Promise<Result<EndpointRecord>>;
   updateEndpointScope: (endpointId: string, scopeClass: ScopeClass) => Promise<Result<boolean>>;
   deleteEndpoint: (endpointId: string) => Promise<Result<boolean>>;
   addRequestsToQueue: (requestIds: string[]) => Promise<Result<{ added: number }>>;
   updateQueueItem: (input: { id: string; queueStatus: QueueStatus; profileName: string; notes: string }) => Promise<Result<boolean>>;
   deleteQueueItem: (id: string) => Promise<Result<boolean>>;
-  captureEvidenceFromRequest: (input: { requestId: string; title?: string; caption?: string; profileName?: string }) => Promise<Result<EvidenceRecord>>;
+  setAuditorName: (name: string) => Promise<Result<string>>;
+  previewSanitization: (rawText: string) => Promise<Result<EvidencePreview>>;
+  previewEvidenceFromRequest: (requestId: string) => Promise<Result<EvidencePreview>>;
+  captureEvidenceFromRequest: (input: {
+    requestId: string;
+    title?: string;
+    caption?: string;
+    profileName?: string;
+    reviewedText?: string;
+  }) => Promise<Result<EvidenceRecord>>;
   addManualEvidence: (input: { title: string; caption: string; profileName: string; rawText: string }) => Promise<Result<EvidenceRecord>>;
   deleteEvidence: (id: string) => Promise<Result<boolean>>;
   saveChecklistExecution: (input: ChecklistExecution) => Promise<Result<ChecklistExecution>>;
   saveFinding: (input: FindingRecord) => Promise<Result<FindingRecord>>;
   deleteFinding: (id: string) => Promise<Result<boolean>>;
   createNativeCaidoFinding: (findingId: string, requestId: string) => Promise<Result<{ caidoFindingId: string }>>;
-  importWorkspaceJson: (jsonText: string) => Promise<Result<WorkspaceSnapshot>>;
+  inspectImportJson: (jsonText: string) => Promise<Result<ImportInspection>>;
+  importWorkspaceJson: (jsonText: string, confirmCrossProject?: boolean) => Promise<Result<WorkspaceSnapshot>>;
   saveFileFallback: (fileName: string, base64Content: string) => Promise<Result<{ savedPath: string; bytes: number }>>;
 };
 

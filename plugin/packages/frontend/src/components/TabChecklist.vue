@@ -7,6 +7,7 @@ import {
   type ChecklistExecution,
   type EvidenceRecord,
 } from "@eht/shared";
+import { useDirty } from "../composables/useDirty.ts";
 import { useSDK } from "../plugins/sdk.ts";
 
 const props = defineProps<{
@@ -71,23 +72,55 @@ function emptyExecution(catalogItemId: string): ChecklistExecution {
     evidenceNotes: "",
     linkedEvidenceIds: [],
     updatedAt: "",
+    updatedBy: "",
   };
 }
 
 const form = reactive<ChecklistExecution>(emptyExecution(selectedId.value));
+const { isDirty, markClean } = useDirty(form);
+const pendingSelect = ref<string | null>(null);
 
 function loadSelectedIntoForm(id: string): void {
   const existing = execMap.value.get(id);
   const next = existing ? JSON.parse(JSON.stringify(existing)) : emptyExecution(id);
   Object.assign(form, next);
+  markClean();
 }
 
 watch(selectedId, (id) => loadSelectedIntoForm(id), { immediate: true });
+// Recarga vinda do backend não apaga edição em andamento.
 watch(
   () => props.executions,
-  () => loadSelectedIntoForm(selectedId.value),
+  () => {
+    if (!isDirty.value) loadSelectedIntoForm(selectedId.value);
+  },
   { deep: true },
 );
+
+function requestSelect(id: string): void {
+  if (id === selectedId.value) return;
+  if (isDirty.value) {
+    pendingSelect.value = id;
+    return;
+  }
+  selectedId.value = id;
+}
+
+function discardAndContinue(): void {
+  const next = pendingSelect.value;
+  pendingSelect.value = null;
+  loadSelectedIntoForm(selectedId.value);
+  if (next) selectedId.value = next;
+}
+
+async function saveAndContinue(): Promise<void> {
+  const next = pendingSelect.value;
+  const okSaved = await saveCurrent();
+  pendingSelect.value = null;
+  if (okSaved && next) selectedId.value = next;
+}
+
+const pendingCode = computed(() => DEFAULT_CATALOG.items.find((i) => i.id === selectedId.value)?.code ?? "este item");
 
 const derivedStatus = computed(() => deriveSpreadsheetStatus(form));
 
@@ -124,17 +157,20 @@ function toggleEvidenceLink(evId: string): void {
   else form.linkedEvidenceIds.push(evId);
 }
 
-async function saveCurrent(): Promise<void> {
+async function saveCurrent(): Promise<boolean> {
   saving.value = true;
   try {
     const payload: ChecklistExecution = JSON.parse(JSON.stringify(form));
     const res = await sdk.backend.saveChecklistExecution(payload);
     if (res.kind === "Ok") {
+      Object.assign(form, res.value);
+      markClean();
       emit("saved", res.value);
       sdk.window.showToast(`${selectedItem.value?.code ?? "Item"} salvo.`, { variant: "success" });
-    } else {
-      sdk.window.showToast(res.error, { variant: "error" });
+      return true;
     }
+    sdk.window.showToast(res.error, { variant: "error" });
+    return false;
   } finally {
     saving.value = false;
   }
@@ -198,7 +234,7 @@ const coverageRows = computed(() => {
             :key="item.id"
             class="eht-list-item"
             :class="{ 'eht-list-item--active': item.id === selectedId }"
-            @click="selectedId = item.id"
+            @click="requestSelect(item.id)"
           >
             <div style="min-width: 0;">
               <div class="eht-mono" style="font-weight: 700;">{{ item.code }}</div>
@@ -227,7 +263,19 @@ const coverageRows = computed(() => {
             </span>
           </div>
 
+          <div v-if="pendingSelect" class="eht-section" style="border-color: #F4A800; margin-bottom: 12px;">
+            <p class="eht-note" style="margin: 0 0 8px 0;">Há alterações não salvas em {{ pendingCode }}.</p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button class="eht-btn eht-btn--sm eht-btn--primary" :disabled="saving" @click="saveAndContinue">Salvar e continuar</button>
+              <button class="eht-btn eht-btn--sm" @click="discardAndContinue">Descartar alterações</button>
+              <button class="eht-btn eht-btn--sm" @click="pendingSelect = null">Continuar editando</button>
+            </div>
+          </div>
+
           <p style="font-size: 13px; opacity: 0.88; margin: 0 0 12px 0;">{{ selectedItem.description }}</p>
+          <p v-if="form.updatedAt" class="eht-note" style="margin: -6px 0 12px 0;">
+            Última alteração por {{ form.updatedBy || "autor não declarado" }} em {{ new Date(form.updatedAt).toLocaleString("pt-BR") }}.
+          </p>
 
           <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center;">
             <span class="eht-label" style="margin-right: 4px;">Marcação rápida:</span>
@@ -314,7 +362,7 @@ const coverageRows = computed(() => {
               Registrar vulnerabilidade para este teste
             </button>
             <button class="eht-btn eht-btn--primary" :disabled="saving" @click="saveCurrent">
-              {{ saving ? "Salvando..." : "Salvar item" }}
+              {{ saving ? "Salvando..." : isDirty ? "Salvar item (alterado)" : "Salvar item" }}
             </button>
           </div>
         </div>

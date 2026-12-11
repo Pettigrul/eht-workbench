@@ -7,6 +7,7 @@ import {
   type EvidenceRecord,
   type FindingRecord,
 } from "@eht/shared";
+import { useDirty } from "../composables/useDirty.ts";
 import { useSDK } from "../plugins/sdk.ts";
 
 const props = defineProps<{
@@ -48,7 +49,8 @@ function emptyFinding(): FindingRecord {
     criticality: "Média",
     cvssScore: "",
     cvssVector: "",
-    status: "Confirmada",
+    // Toda vulnerabilidade nasce como rascunho; a confirmação é decisão explícita do auditor.
+    status: "Rascunho",
     description: "",
     impact: "",
     recommendation: "",
@@ -57,14 +59,20 @@ function emptyFinding(): FindingRecord {
     linkedEvidenceIds: [],
     caidoFindingId: null,
     updatedAt: "",
+    updatedBy: "",
   };
 }
 
 const form = reactive<FindingRecord>(emptyFinding());
+const { isDirty, markClean } = useDirty(form);
+
+type PendingAction = { kind: "select"; finding: FindingRecord } | { kind: "new"; seed?: { title: string; testId: string } };
+const pending = ref<PendingAction | null>(null);
 
 function selectFinding(f: FindingRecord): void {
   selectedId.value = f.id;
   Object.assign(form, JSON.parse(JSON.stringify(f)));
+  markClean();
 }
 
 function startNewFinding(seed?: { title: string; testId: string }): void {
@@ -75,25 +83,58 @@ function startNewFinding(seed?: { title: string; testId: string }): void {
     fresh.linkedTestIds = [seed.testId];
   }
   Object.assign(form, fresh);
+  markClean();
+}
+
+function runAction(action: PendingAction): void {
+  if (action.kind === "select") selectFinding(action.finding);
+  else startNewFinding(action.seed);
+}
+
+// Troca de vulnerabilidade com edição pendente pede decisão antes.
+function request(action: PendingAction): void {
+  if (isDirty.value) {
+    pending.value = action;
+    return;
+  }
+  runAction(action);
+}
+
+function discardPending(): void {
+  const action = pending.value;
+  pending.value = null;
+  if (action) runAction(action);
+}
+
+async function savePending(): Promise<void> {
+  const action = pending.value;
+  const saved = await save();
+  pending.value = null;
+  if (saved && action) runAction(action);
 }
 
 watch(
   () => props.draftSeed,
   (seed) => {
     if (seed) {
-      startNewFinding(seed);
+      request({ kind: "new", seed });
       emit("clearSeed");
     }
   },
   { immediate: true },
 );
 
+// Recarga vinda do backend não apaga edição em andamento.
 watch(
   () => props.findings,
   (list) => {
+    if (isDirty.value) return;
     if (selectedId.value) {
       const found = list.find((f) => f.id === selectedId.value);
-      if (found) Object.assign(form, JSON.parse(JSON.stringify(found)));
+      if (found) {
+        Object.assign(form, JSON.parse(JSON.stringify(found)));
+        markClean();
+      }
     } else if (list.length > 0 && !form.title) {
       const first = sortedFindings.value[0];
       if (first) selectFinding(first);
@@ -123,10 +164,10 @@ function appendEndpointToAssets(ep: EndpointRecord): void {
   }
 }
 
-async function save(): Promise<void> {
+async function save(): Promise<boolean> {
   if (!form.title.trim()) {
     sdk.window.showToast("Informe o nome da vulnerabilidade.", { variant: "warning" });
-    return;
+    return false;
   }
   saving.value = true;
   try {
@@ -135,11 +176,13 @@ async function save(): Promise<void> {
     if (res.kind === "Ok") {
       selectedId.value = res.value.id;
       Object.assign(form, res.value);
+      markClean();
       sdk.window.showToast("Vulnerabilidade salva.", { variant: "success" });
       emit("refresh");
-    } else {
-      sdk.window.showToast(res.error, { variant: "error" });
+      return true;
     }
+    sdk.window.showToast(res.error, { variant: "error" });
+    return false;
   } finally {
     saving.value = false;
   }
@@ -152,6 +195,8 @@ async function removeCurrent(): Promise<void> {
     startNewFinding();
     sdk.window.showToast("Vulnerabilidade removida.", { variant: "info" });
     emit("refresh");
+  } else {
+    sdk.window.showToast(res.error, { variant: "error" });
   }
 }
 
@@ -186,7 +231,7 @@ async function pushToNativeFindings(): Promise<void> {
     <div class="eht-pane">
       <div style="padding: 10px; border-bottom: 1px solid rgba(140,174,226,0.2); display: flex; justify-content: space-between; align-items: center;">
         <strong style="font-size: 13px;">Apontamentos ({{ sortedFindings.length }})</strong>
-        <button class="eht-btn eht-btn--sm eht-btn--primary" @click="startNewFinding()">Nova vulnerabilidade</button>
+        <button class="eht-btn eht-btn--sm eht-btn--primary" @click="request({ kind: 'new' })">Nova vulnerabilidade</button>
       </div>
       <div class="eht-pane-scroll" style="padding: 0;">
         <div v-if="sortedFindings.length === 0" class="eht-note" style="padding: 12px;">
@@ -197,7 +242,7 @@ async function pushToNativeFindings(): Promise<void> {
           :key="f.id"
           class="eht-list-item"
           :class="{ 'eht-list-item--active': f.id === selectedId }"
-          @click="selectFinding(f)"
+          @click="request({ kind: 'select', finding: f })"
         >
           <div style="min-width: 0;">
             <div style="font-weight: 700; font-size: 13px;">
@@ -213,7 +258,10 @@ async function pushToNativeFindings(): Promise<void> {
     <div class="eht-pane">
       <div class="eht-pane-scroll">
         <div class="eht-section-head">
-          <h3 class="eht-section-title">{{ form.id ? "Editar vulnerabilidade" : "Nova vulnerabilidade" }}</h3>
+          <h3 class="eht-section-title">
+            {{ form.id ? "Editar vulnerabilidade" : "Nova vulnerabilidade" }}
+            <span v-if="isDirty" class="eht-badge eht-badge--parcial" style="margin-left: 8px;">Alterações não salvas</span>
+          </h3>
           <div style="display: flex; gap: 8px;">
             <button
               v-if="form.id && firstLinkedRequestId && !form.caidoFindingId"
@@ -229,6 +277,19 @@ async function pushToNativeFindings(): Promise<void> {
             </button>
           </div>
         </div>
+
+        <div v-if="pending" class="eht-section" style="border-color: #F4A800; margin-bottom: 12px;">
+          <p class="eht-note" style="margin: 0 0 8px 0;">Há alterações não salvas nesta vulnerabilidade.</p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="eht-btn eht-btn--sm eht-btn--primary" :disabled="saving" @click="savePending">Salvar e continuar</button>
+            <button class="eht-btn eht-btn--sm" @click="discardPending">Descartar alterações</button>
+            <button class="eht-btn eht-btn--sm" @click="pending = null">Continuar editando</button>
+          </div>
+        </div>
+
+        <p v-if="form.updatedAt" class="eht-note" style="margin: 0 0 12px 0;">
+          Última alteração por {{ form.updatedBy || "autor não declarado" }} em {{ new Date(form.updatedAt).toLocaleString("pt-BR") }}.
+        </p>
 
         <div class="eht-grid-3" style="margin-bottom: 12px;">
           <div class="eht-field">

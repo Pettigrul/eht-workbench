@@ -1,15 +1,20 @@
 import path from "path";
 import { open, type Database } from "sqlite";
-import type {
-  ChecklistExecution,
-  EndpointRecord,
-  Engagement,
-  EvidenceRecord,
-  FindingRecord,
-  RequestQueueItem,
-  WorkspaceSnapshot,
+import {
+  SNAPSHOT_SCHEMA_VERSION,
+  type ChecklistExecution,
+  type EndpointRecord,
+  type Engagement,
+  type EvidenceRecord,
+  type FindingRecord,
+  type RequestQueueItem,
+  type SyncStatus,
+  type WorkspaceSnapshot,
 } from "@eht/shared";
 import type { BackendSDK } from "./types.ts";
+import { LATEST_SCHEMA_VERSION, runMigrations, setTransactionsEnabled } from "./schema.ts";
+
+export { withTransaction } from "./schema.ts";
 
 let dbInstance: Database | undefined;
 let writeQueue: Promise<unknown> = Promise.resolve();
@@ -23,138 +28,49 @@ export function withSerializedWrite<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+export let dbLocationLabel = "";
+
 export async function getDb(sdk: BackendSDK): Promise<Database> {
   if (dbInstance !== undefined) return dbInstance;
   const dbPath = path.join(sdk.meta.path(), "eht-workbench.sqlite");
+  let opened: Database;
   try {
-    dbInstance = await open({
+    opened = await open({
       filename: dbPath,
       maxConnections: 1,
       foreignKeys: true,
       wal: true,
       busyTimeout: 5000,
     });
-  } catch {
-    dbInstance = await sdk.meta.db();
-    await dbInstance.exec("PRAGMA foreign_keys = ON;");
+    dbLocationLabel = dbPath;
+  } catch (e) {
+    opened = await sdk.meta.db();
+    await opened.exec("PRAGMA foreign_keys = ON;");
+    dbLocationLabel = "banco padrão do plugin (sdk.meta.db)";
+    setTransactionsEnabled(false);
+    sdk.console.warn(
+      `EHT Workbench: não foi possível abrir ${dbPath} (${String(e)}). Usando o banco padrão do plugin, sem transações explícitas; uma falha no meio de uma importação pode deixar gravação parcial.`,
+    );
   }
-
-  await dbInstance.exec(`
-    CREATE TABLE IF NOT EXISTS engagements (
-      caido_project_id TEXT PRIMARY KEY,
-      id TEXT NOT NULL,
-      caido_project_name TEXT NOT NULL,
-      work_name TEXT NOT NULL,
-      system_name TEXT NOT NULL,
-      start_date TEXT NOT NULL,
-      end_date TEXT NOT NULL,
-      lead_auditor TEXT NOT NULL,
-      reviewer TEXT NOT NULL,
-      modality TEXT NOT NULL,
-      authorization_ref TEXT NOT NULL,
-      classification TEXT NOT NULL,
-      methodology_version TEXT NOT NULL,
-      hosts_json TEXT NOT NULL,
-      surfaces_json TEXT NOT NULL,
-      profiles_json TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS endpoints (
-      id TEXT PRIMARY KEY,
-      caido_project_id TEXT NOT NULL,
-      composite_key TEXT NOT NULL,
-      scheme TEXT NOT NULL,
-      host TEXT NOT NULL,
-      port INTEGER NOT NULL,
-      method TEXT NOT NULL,
-      normalized_path TEXT NOT NULL,
-      operation_discriminator TEXT NOT NULL,
-      sample_url TEXT NOT NULL,
-      origin_source TEXT NOT NULL,
-      scope_class TEXT NOT NULL,
-      is_static_noise INTEGER NOT NULL DEFAULT 0,
-      hit_count INTEGER NOT NULL DEFAULT 1,
-      last_seen_at TEXT NOT NULL,
-      UNIQUE (caido_project_id, composite_key)
-    );
-
-    CREATE TABLE IF NOT EXISTS request_queue (
-      id TEXT PRIMARY KEY,
-      caido_project_id TEXT NOT NULL,
-      caido_request_id TEXT NOT NULL,
-      method TEXT NOT NULL,
-      host TEXT NOT NULL,
-      path TEXT NOT NULL,
-      status_code INTEGER,
-      profile_name TEXT NOT NULL,
-      queue_status TEXT NOT NULL,
-      notes TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      UNIQUE (caido_project_id, caido_request_id)
-    );
-
-    CREATE TABLE IF NOT EXISTS evidences (
-      id TEXT PRIMARY KEY,
-      caido_project_id TEXT NOT NULL,
-      title TEXT NOT NULL,
-      caption TEXT NOT NULL,
-      origin_type TEXT NOT NULL,
-      caido_request_id TEXT,
-      profile_name TEXT NOT NULL,
-      raw_text TEXT NOT NULL,
-      sanitized_text TEXT NOT NULL,
-      sanitized_sha256 TEXT NOT NULL,
-      redactions_count INTEGER NOT NULL DEFAULT 0,
-      captured_by TEXT NOT NULL,
-      captured_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS checklist_executions (
-      caido_project_id TEXT NOT NULL,
-      catalog_item_id TEXT NOT NULL,
-      applicability TEXT NOT NULL,
-      execution_status TEXT NOT NULL,
-      outcome TEXT NOT NULL,
-      justification TEXT NOT NULL,
-      limitations TEXT NOT NULL,
-      evidence_notes TEXT NOT NULL,
-      linked_evidence_ids_json TEXT NOT NULL,
-      updated_at TEXT NOT NULL,
-      PRIMARY KEY (caido_project_id, catalog_item_id)
-    );
-
-    CREATE TABLE IF NOT EXISTS findings (
-      id TEXT PRIMARY KEY,
-      caido_project_id TEXT NOT NULL,
-      sequence_no INTEGER NOT NULL,
-      audit_issue_ref TEXT NOT NULL,
-      title TEXT NOT NULL,
-      owasp_classification TEXT NOT NULL,
-      cwe TEXT NOT NULL,
-      criticality TEXT NOT NULL,
-      cvss_score TEXT NOT NULL,
-      cvss_vector TEXT NOT NULL,
-      status TEXT NOT NULL,
-      description TEXT NOT NULL,
-      impact TEXT NOT NULL,
-      recommendation TEXT NOT NULL,
-      affected_assets TEXT NOT NULL,
-      linked_test_ids_json TEXT NOT NULL,
-      linked_evidence_ids_json TEXT NOT NULL,
-      caido_finding_id TEXT,
-      updated_at TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS sync_checkpoints (
-      caido_project_id TEXT PRIMARY KEY,
-      last_cursor TEXT,
-      last_synced_at TEXT NOT NULL
-    );
-  `);
-
+  await runMigrations(opened);
+  sdk.console.log(`EHT Workbench: banco em ${dbLocationLabel}, esquema versão ${LATEST_SCHEMA_VERSION}.`);
+  dbInstance = opened;
   return dbInstance;
 }
+
+export async function getSetting(db: Database, key: string): Promise<string> {
+  const row = await (await db.prepare("SELECT value FROM settings WHERE key = ?;")).get<{ value: string }>(key);
+  return row ? String(row.value) : "";
+}
+
+export async function setSetting(db: Database, key: string, value: string): Promise<void> {
+  const stmt = await db.prepare(
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
+  );
+  await stmt.run(key, value);
+}
+
+export const AUDITOR_SETTING_KEY = "auditor_name";
 
 export function buildDefaultEngagement(projectId: string, projectName: string): Engagement {
   const now = new Date();
@@ -184,6 +100,7 @@ export function buildDefaultEngagement(projectId: string, projectName: string): 
       { id: "surf-ad", surface: "Active Directory", applicable: "Não", specificScope: "", notes: "" },
     ],
     profiles: [{ id: "prof-1", role: "", username: "", credentialOrigin: "", privilegeLevel: "" }],
+    reportStatus: "Rascunho",
     updatedAt: now.toISOString(),
   };
 }
@@ -203,9 +120,11 @@ export async function loadWorkspaceSnapshot(
 ): Promise<WorkspaceSnapshot> {
   if (!projectId) {
     return {
-      schemaVersion: "1.0",
+      schemaVersion: SNAPSHOT_SCHEMA_VERSION,
       activeProjectId: null,
       activeProjectName: null,
+      auditorName: "",
+      syncStatus: null,
       engagement: null,
       endpoints: [],
       queue: [],
@@ -236,6 +155,7 @@ export async function loadWorkspaceSnapshot(
         hosts: safeJsonParse(String(engRow.hosts_json), []),
         surfaces: safeJsonParse(String(engRow.surfaces_json), []),
         profiles: safeJsonParse(String(engRow.profiles_json), []),
+        reportStatus: String(engRow.report_status) === "Final" ? "Final" : "Rascunho",
         updatedAt: String(engRow.updated_at),
       }
     : buildDefaultEngagement(projectId, projectName ?? "");
@@ -314,6 +234,7 @@ export async function loadWorkspaceSnapshot(
     evidenceNotes: String(r.evidence_notes),
     linkedEvidenceIds: safeJsonParse(String(r.linked_evidence_ids_json), []),
     updatedAt: String(r.updated_at),
+    updatedBy: String(r.updated_by ?? ""),
   }));
 
   const fRows = await (
@@ -340,12 +261,27 @@ export async function loadWorkspaceSnapshot(
     linkedEvidenceIds: safeJsonParse(String(r.linked_evidence_ids_json), []),
     caidoFindingId: r.caido_finding_id ? String(r.caido_finding_id) : null,
     updatedAt: String(r.updated_at),
+    updatedBy: String(r.updated_by ?? ""),
   }));
 
+  const cpRow = await (
+    await db.prepare("SELECT last_synced_at, requests_scanned_total, history_complete FROM sync_checkpoints WHERE caido_project_id = ?;")
+  ).get<Record<string, unknown>>(projectId);
+  const syncStatus: SyncStatus | null = cpRow
+    ? {
+        lastSyncedAt: String(cpRow.last_synced_at),
+        requestsScannedTotal: Number(cpRow.requests_scanned_total ?? 0),
+        historyComplete: Number(cpRow.history_complete ?? 0) === 1,
+      }
+    : null;
+  const auditorName = await getSetting(db, AUDITOR_SETTING_KEY);
+
   return {
-    schemaVersion: "1.0",
+    schemaVersion: SNAPSHOT_SCHEMA_VERSION,
     activeProjectId: projectId,
     activeProjectName: projectName,
+    auditorName,
+    syncStatus,
     engagement,
     endpoints,
     queue,

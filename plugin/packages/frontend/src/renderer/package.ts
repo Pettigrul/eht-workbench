@@ -64,6 +64,8 @@ export async function generateReviewPackageZip(snapshot: WorkspaceSnapshot): Pro
     workName: snapshot.engagement?.workName ?? "",
     systemName: snapshot.engagement?.systemName ?? "",
     classification: snapshot.engagement?.classification ?? "CONFIDENCIAL",
+    reportStatus: snapshot.engagement?.reportStatus ?? "Rascunho",
+    historySync: snapshot.syncStatus,
     evidenceVariant: "sanitized",
     rawIncluded: false,
     files: checksums,

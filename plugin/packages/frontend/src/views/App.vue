@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, KeepAlive, onMounted, onUnmounted, ref } from "vue";
 import {
   DEFAULT_CATALOG,
   deriveSpreadsheetStatus,
@@ -72,6 +72,10 @@ function onCreateFindingFromTest(item: CatalogItem): void {
   activeTab.value = "findings";
 }
 
+function onAuditorSaved(name: string): void {
+  if (snapshot.value) snapshot.value.auditorName = name;
+}
+
 function onImported(snap: WorkspaceSnapshot): void {
   snapshot.value = snap;
 }
@@ -99,7 +103,25 @@ onUnmounted(() => {
   <div style="display: flex; flex-direction: column; height: 100%; width: 100%;">
     <header class="eht-topbar">
       <div class="eht-title-row">
-        <div>
+        <div style="display: flex; align-items: center; gap: 12px; min-width: 0;">
+          <svg
+            viewBox="0 0 24 24"
+            width="28"
+            height="28"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            role="img"
+            aria-label="EHT Workbench"
+            style="flex: none; color: var(--eht-atlantic);"
+          >
+            <polygon points="12 2.4 20.31 7.2 20.31 16.8 12 21.6 3.69 16.8 3.69 7.2" />
+            <polygon points="12 2.4 20.31 7.2 12 12 3.69 7.2" fill="currentColor" />
+            <path d="M12 12L12 21.6" />
+          </svg>
+          <div style="min-width: 0;">
           <h1 class="eht-title">
             {{ snapshot?.engagement?.workName || "EHT Workbench" }}
           </h1>
@@ -108,6 +130,7 @@ onUnmounted(() => {
             <span v-else>Nenhum projeto selecionado no Caido</span>
             <span v-if="snapshot?.engagement?.systemName"> · {{ snapshot.engagement.systemName }}</span>
           </p>
+          </div>
         </div>
 
         <div v-if="snapshot?.activeProjectId" class="eht-metrics">
@@ -156,45 +179,54 @@ onUnmounted(() => {
         </p>
       </div>
 
-      <TabEngagement
-        v-else-if="activeTab === 'engagement'"
-        :engagement="snapshot.engagement"
-        @saved="onEngagementSaved"
-      />
+      <div v-else :key="snapshot.activeProjectId" style="display: contents;">
+        <!-- KeepAlive mantém o rascunho de cada aba ao trocar de aba; a chave por projeto descarta tudo ao trocar de projeto. -->
+        <KeepAlive>
+          <TabEngagement
+            v-if="activeTab === 'engagement'"
+            :engagement="snapshot.engagement"
+            :auditor-name="snapshot.auditorName"
+            @saved="onEngagementSaved"
+            @auditor-saved="onAuditorSaved"
+          />
 
-      <TabSurfaceQueue
-        v-else-if="activeTab === 'surface'"
-        :endpoints="snapshot.endpoints"
-        :queue="snapshot.queue"
-        :evidences="snapshot.evidences"
-        :profile-names="profileNames"
-        @refresh="loadWorkspace"
-      />
+          <TabSurfaceQueue
+            v-else-if="activeTab === 'surface'"
+            :endpoints="snapshot.endpoints"
+            :queue="snapshot.queue"
+            :evidences="snapshot.evidences"
+            :profile-names="profileNames"
+            :sync-status="snapshot.syncStatus"
+            @refresh="loadWorkspace"
+          />
 
-      <TabChecklist
-        v-else-if="activeTab === 'checklist'"
-        :executions="snapshot.executions"
-        :evidences="snapshot.evidences"
-        @saved="onChecklistSaved"
-        @create-finding-from-test="onCreateFindingFromTest"
-      />
+          <TabChecklist
+            v-else-if="activeTab === 'checklist'"
+            :executions="snapshot.executions"
+            :evidences="snapshot.evidences"
+            @saved="onChecklistSaved"
+            @create-finding-from-test="onCreateFindingFromTest"
+          />
 
-      <TabFindings
-        v-else-if="activeTab === 'findings'"
-        :project-id="snapshot.activeProjectId"
-        :findings="snapshot.findings"
-        :evidences="snapshot.evidences"
-        :endpoints="snapshot.endpoints"
-        :draft-seed="findingSeed"
-        @refresh="loadWorkspace"
-        @clear-seed="findingSeed = null"
-      />
+          <TabFindings
+            v-else-if="activeTab === 'findings'"
+            :project-id="snapshot.activeProjectId"
+            :findings="snapshot.findings"
+            :evidences="snapshot.evidences"
+            :endpoints="snapshot.endpoints"
+            :draft-seed="findingSeed"
+            @refresh="loadWorkspace"
+            @clear-seed="findingSeed = null"
+          />
 
-      <TabExport
-        v-else-if="activeTab === 'export'"
-        :snapshot="snapshot"
-        @imported="onImported"
-      />
+          <TabExport
+            v-else-if="activeTab === 'export'"
+            :snapshot="snapshot"
+            @imported="onImported"
+            @engagement-saved="onEngagementSaved"
+          />
+        </KeepAlive>
+      </div>
     </main>
   </div>
 </template>

@@ -165,6 +165,7 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
   const classification = eng?.classification ?? "CONFIDENCIAL";
   const workTitle = eng?.workName.trim() || "Relatório técnico de Ethical Hacking Test";
   const systemTitle = eng?.systemName.trim() || "Aplicação avaliada";
+  const isDraft = eng?.reportStatus !== "Final";
 
   const children: Array<Paragraph | Table> = [
     // Faixa superior de título institucional
@@ -204,6 +205,24 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
         }),
       ],
     }),
+    ...(isDraft
+      ? [
+          new Paragraph({
+            spacing: { after: 220 },
+            shading: { type: ShadingType.CLEAR, fill: "FBF3E3" },
+            border: { left: { style: BorderStyle.SINGLE, size: 24, color: "F4A800", space: 8 } },
+            children: [
+              new TextRun({ text: "Rascunho · versão não submetida. ", font: FONT_BODY, bold: true, size: 19, color: "7B4700" }),
+              new TextRun({
+                text: "Este relatório ainda não foi marcado como versão final pelo auditor e pode mudar.",
+                font: FONT_BODY,
+                size: 19,
+                color: "7B4700",
+              }),
+            ],
+          }),
+        ]
+      : []),
 
     // Tabela de identificação do trabalho
     new Table({
@@ -356,7 +375,7 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
           spacing: { before: 260, after: 100 },
           children: [
             new TextRun({
-              text: `${idx + 1}. ${f.auditIssueRef ? `${f.auditIssueRef} — ` : ""}${f.title}`,
+              text: `${idx + 1}. ${f.auditIssueRef ? `${f.auditIssueRef} — ` : ""}${f.title}${f.status === "Rascunho" ? " (rascunho)" : ""}`,
               font: FONT_TITLE,
               bold: true,
               size: 23,
@@ -553,7 +572,7 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
                 alignment: AlignmentType.RIGHT,
                 children: [
                   new TextRun({
-                    text: `${workTitle}  ·  ${systemTitle}`,
+                    text: `${isDraft ? "Rascunho · versão não submetida  ·  " : ""}${workTitle}  ·  ${systemTitle}`,
                     font: FONT_BODY,
                     size: 16,
                     color: BV_TEXTO_MUTED,

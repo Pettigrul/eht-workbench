@@ -1,29 +1,80 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from "vue";
 import type { Engagement } from "@eht/shared";
+import { useDirty } from "../composables/useDirty.ts";
 import { useSDK } from "../plugins/sdk.ts";
 
 const props = defineProps<{
   engagement: Engagement;
+  auditorName: string;
 }>();
 
 const emit = defineEmits<{
   saved: [eng: Engagement];
+  auditorSaved: [name: string];
 }>();
 
 const sdk = useSDK();
 const saving = ref(false);
 const syncingScope = ref(false);
+const externalChange = ref(false);
 
 const form = reactive<Engagement>(JSON.parse(JSON.stringify(props.engagement)));
+const { isDirty, markClean } = useDirty(form);
 
+// Conteúdo comparável dos dados do alvo. Ignora a data de gravação, que muda a cada recarga
+// de um cadastro nunca salvo, e a situação do relatório, que é decidida na aba Exportar.
+function contentKey(eng: Engagement): string {
+  const { updatedAt: _u, reportStatus: _r, ...rest } = eng;
+  return JSON.stringify(rest);
+}
+let lastLoadedKey = contentKey(props.engagement);
+
+function loadFromProps(): void {
+  Object.assign(form, JSON.parse(JSON.stringify(props.engagement)));
+  lastLoadedKey = contentKey(props.engagement);
+  markClean();
+  externalChange.value = false;
+}
+
+// Dados novos do backend só substituem o formulário se não houver edição pendente.
+// O aviso de mudança externa só aparece quando o conteúdo de fato mudou.
 watch(
   () => props.engagement,
   (next) => {
-    Object.assign(form, JSON.parse(JSON.stringify(next)));
+    if (!isDirty.value) {
+      loadFromProps();
+      return;
+    }
+    if (contentKey(next) !== lastLoadedKey) externalChange.value = true;
   },
   { deep: true },
 );
+
+const auditor = ref(props.auditorName);
+const savingAuditor = ref(false);
+watch(
+  () => props.auditorName,
+  (next) => {
+    auditor.value = next;
+  },
+);
+
+async function saveAuditor(): Promise<void> {
+  savingAuditor.value = true;
+  try {
+    const res = await sdk.backend.setAuditorName(auditor.value);
+    if (res.kind === "Ok") {
+      auditor.value = res.value;
+      emit("auditorSaved", res.value);
+      sdk.window.showToast("Nome registrado. Os próximos itens salvos levam essa autoria.", { variant: "success" });
+    } else {
+      sdk.window.showToast(res.error, { variant: "error" });
+    }
+  } finally {
+    savingAuditor.value = false;
+  }
+}
 
 function addHost(): void {
   form.hosts.push({
@@ -71,8 +122,14 @@ async function save(): Promise<void> {
   saving.value = true;
   try {
     const payload: Engagement = JSON.parse(JSON.stringify(form));
+    // A situação do relatório é decidida na aba Exportar; esta aba nunca a sobrescreve.
+    payload.reportStatus = props.engagement.reportStatus;
     const res = await sdk.backend.saveEngagement(payload);
     if (res.kind === "Ok") {
+      Object.assign(form, JSON.parse(JSON.stringify(res.value)));
+      lastLoadedKey = contentKey(res.value);
+      markClean();
+      externalChange.value = false;
       emit("saved", res.value);
       sdk.window.showToast("Dados do alvo salvos.", { variant: "success" });
     } else {
@@ -132,7 +189,36 @@ async function syncScopeToCaido(): Promise<void> {
   <div>
     <div class="eht-section">
       <div class="eht-section-head">
-        <h3 class="eht-section-title">Identificação do engajamento</h3>
+        <h3 class="eht-section-title">Autoria nesta máquina</h3>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;">
+        <div class="eht-field" style="flex: 1 1 320px;">
+          <label class="eht-label">Seu nome</label>
+          <input v-model="auditor" class="eht-input" placeholder="Nome de quem está registrando evidências e itens" />
+        </div>
+        <button class="eht-btn" :disabled="savingAuditor || auditor === props.auditorName" @click="saveAuditor">
+          Registrar nome
+        </button>
+      </div>
+      <p class="eht-note">
+        O nome fica gravado em cada evidência, item da checklist e vulnerabilidade que você salvar a partir de agora.
+      </p>
+    </div>
+
+    <div v-if="externalChange" class="eht-section" style="border-color: #F4A800;">
+      <p class="eht-note" style="margin: 0 0 8px 0;">
+        Os dados do alvo mudaram fora desta tela enquanto você editava. Suas alterações continuam no formulário.
+        Salve para mantê-las ou descarte para carregar a versão gravada.
+      </p>
+      <button class="eht-btn eht-btn--sm" @click="loadFromProps">Descartar minhas alterações</button>
+    </div>
+
+    <div class="eht-section">
+      <div class="eht-section-head">
+        <h3 class="eht-section-title">
+          Identificação do engajamento
+          <span v-if="isDirty" class="eht-badge eht-badge--parcial" style="margin-left: 8px;">Alterações não salvas</span>
+        </h3>
         <div style="display: flex; gap: 8px;">
           <button class="eht-btn" :disabled="syncingScope" @click="syncScopeToCaido">
             Sincronizar escopo no Caido

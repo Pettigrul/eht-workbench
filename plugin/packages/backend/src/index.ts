@@ -9,9 +9,13 @@ import {
   WorkspaceSnapshotSchema,
   buildEndpointKey,
   err,
+  normalizeExecution,
   ok,
   sanitizeHttpText,
+  truncateWithMarker,
   type ChecklistExecution,
+  type EvidencePreview,
+  type ImportInspection,
   type EndpointRecord,
   type Engagement,
   type EvidenceRecord,
@@ -22,7 +26,16 @@ import {
   type SyncSurfaceResult,
   type WorkspaceSnapshot,
 } from "@eht/shared";
-import { getDb, loadWorkspaceSnapshot, withSerializedWrite } from "./db.ts";
+import {
+  AUDITOR_SETTING_KEY,
+  getDb,
+  getSetting,
+  loadWorkspaceSnapshot,
+  setSetting,
+  withSerializedWrite,
+  withTransaction,
+} from "./db.ts";
+import { writeImportedSnapshot, type MiniDb } from "./importer.ts";
 import type { BackendSDK } from "./types.ts";
 
 let activeProjectId: string | null = null;
@@ -37,6 +50,37 @@ function sanitizeFileName(raw: string): string | null {
 
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(4).toString("hex")}`;
+}
+
+const EVIDENCE_MAX_CHARS = 64_000;
+const IMPORT_MAX_CHARS = 50_000_000;
+
+// Monta o texto bruto da evidência (requisição e resposta), já com o marcador de corte.
+function buildEvidenceRaw(pair: { request: { getRaw: () => { toText: () => string } }; response?: { getRaw: () => { toText: () => string } } | null }): {
+  raw: string;
+  truncated: boolean;
+} {
+  const reqRaw = pair.request.getRaw().toText();
+  const respRaw = pair.response ? pair.response.getRaw().toText() : "(Sem resposta registrada)";
+  const combined = `${reqRaw}\r\n\r\n--- Resposta HTTP ---\r\n\r\n${respRaw}`;
+  const t = truncateWithMarker(combined, EVIDENCE_MAX_CHARS);
+  return { raw: t.text, truncated: t.truncated };
+}
+
+// Lista os itens que apontam para uma evidência. Usado para impedir exclusão com vínculo.
+async function evidenceReferences(sdk: BackendSDK, projectId: string, evidenceId: string): Promise<string[]> {
+  const db = await getDb(sdk);
+  const needle = `%${JSON.stringify(evidenceId)}%`;
+  const refs: string[] = [];
+  const exRows = await (
+    await db.prepare("SELECT catalog_item_id FROM checklist_executions WHERE caido_project_id = ? AND linked_evidence_ids_json LIKE ?;")
+  ).all<{ catalog_item_id: string }>(projectId, needle);
+  for (const r of exRows) refs.push(`item ${String(r.catalog_item_id)} da checklist`);
+  const fRows = await (
+    await db.prepare("SELECT title FROM findings WHERE caido_project_id = ? AND linked_evidence_ids_json LIKE ?;")
+  ).all<{ title: string }>(projectId, needle);
+  for (const r of fRows) refs.push(`vulnerabilidade "${String(r.title)}"`);
+  return refs;
 }
 
 export async function init(sdk: BackendSDK): Promise<void> {
@@ -82,8 +126,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
         INSERT INTO engagements (
           caido_project_id, id, caido_project_name, work_name, system_name,
           start_date, end_date, lead_auditor, reviewer, modality, authorization_ref,
-          classification, methodology_version, hosts_json, surfaces_json, profiles_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          classification, methodology_version, hosts_json, surfaces_json, profiles_json, report_status, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(caido_project_id) DO UPDATE SET
           caido_project_name = excluded.caido_project_name,
           work_name = excluded.work_name,
@@ -98,6 +142,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
           hosts_json = excluded.hosts_json,
           surfaces_json = excluded.surfaces_json,
           profiles_json = excluded.profiles_json,
+          report_status = excluded.report_status,
           updated_at = excluded.updated_at;
       `);
       await stmt.run(
@@ -117,150 +162,195 @@ export async function init(sdk: BackendSDK): Promise<void> {
         JSON.stringify(eng.hosts),
         JSON.stringify(eng.surfaces),
         JSON.stringify(eng.profiles),
+        eng.reportStatus,
         eng.updatedAt,
       );
     });
     return ok(eng);
   });
 
-  sdk.api.register("syncSurfaceFromHistory", async (_sdk, maxPages = 10): Promise<Result<SyncSurfaceResult>> => {
-    if (!activeProjectId) return err("Selecione um projeto no Caido antes de sincronizar o histórico.");
-    const started = Date.now();
-    const db = await getDb(sdk);
-    const projectId = activeProjectId;
+  sdk.api.register(
+    "syncSurfaceFromHistory",
+    async (_sdk, options?: { maxPages?: number; restart?: boolean }): Promise<Result<SyncSurfaceResult>> => {
+      if (!activeProjectId) return err("Selecione um projeto no Caido antes de sincronizar o histórico.");
+      const started = Date.now();
+      const db = await getDb(sdk);
+      const projectId = activeProjectId;
+      const boundedMaxPages = Math.max(1, Math.min(options?.maxPages ?? 10, 30));
 
-    const beforeRow = await (
-      await db.prepare("SELECT COUNT(*) as c FROM endpoints WHERE caido_project_id = ?;")
-    ).get<{ c: number }>(projectId);
-    const beforeCount = Number(beforeRow?.c ?? 0);
+      const beforeRow = await (
+        await db.prepare("SELECT COUNT(*) as c FROM endpoints WHERE caido_project_id = ?;")
+      ).get<{ c: number }>(projectId);
+      const beforeCount = Number(beforeRow?.c ?? 0);
 
-    let cursor: string | undefined;
-    let pagesFetched = 0;
-    let requestsScanned = 0;
-    const boundedMaxPages = Math.max(1, Math.min(maxPages, 30));
+      // Retoma do ponto onde a última leitura parou, salvo pedido explícito de recomeçar.
+      const cp = await (
+        await db.prepare("SELECT last_cursor, requests_scanned_total FROM sync_checkpoints WHERE caido_project_id = ?;")
+      ).get<{ last_cursor: string | null; requests_scanned_total: number }>(projectId);
+      let restarted = options?.restart === true || !cp?.last_cursor;
+      let cursor: string | undefined = restarted ? undefined : String(cp?.last_cursor);
+      let previousTotal = restarted ? 0 : Number(cp?.requests_scanned_total ?? 0);
 
-    const aggregated = new Map<
-      string,
-      {
-        scheme: string;
-        host: string;
-        port: number;
-        method: string;
-        normalizedPath: string;
-        operationDiscriminator: string;
-        sampleUrl: string;
-        isStaticNoise: boolean;
-        scopeClass: ScopeClass;
-        hits: number;
-      }
-    >();
+      let pagesFetched = 0;
+      let requestsScanned = 0;
+      let historyComplete = false;
 
-    while (pagesFetched < boundedMaxPages) {
-      let query = sdk.requests.query().ascending("req", "id").first(250);
-      if (cursor !== undefined) query = query.after(cursor);
-      const page = await query.execute();
-      pagesFetched++;
+      const aggregated = new Map<
+        string,
+        {
+          scheme: string;
+          host: string;
+          port: number;
+          method: string;
+          normalizedPath: string;
+          operationDiscriminator: string;
+          sampleUrl: string;
+          isStaticNoise: boolean;
+          hits: number;
+        }
+      >();
 
-      for (const item of page.items) {
-        requestsScanned++;
-        const req = item.request;
-        const bodyObj = req.getBody();
-        const bodyText = bodyObj ? bodyObj.toText() : undefined;
-        const scheme = req.getTls() ? "https" : "http";
-        const host = req.getHost();
-        const port = req.getPort();
-        const rawPath = req.getPath();
-        const rawQuery = req.getQuery();
-        const sampleUrl = `${scheme}://${host}${port === 80 || port === 443 ? "" : `:${port}`}${rawPath}${rawQuery ? `?${rawQuery}` : ""}`;
+      while (pagesFetched < boundedMaxPages) {
+        let query = sdk.requests.query().ascending("req", "id").first(250);
+        if (cursor !== undefined) query = query.after(cursor);
+        let page: Awaited<ReturnType<typeof query.execute>>;
+        try {
+          page = await query.execute();
+        } catch (e) {
+          // Cursor salvo pode deixar de valer (histórico apagado, por exemplo). Recomeça uma vez.
+          if (cursor !== undefined && pagesFetched === 0 && !restarted) {
+            sdk.console.warn(`EHT Workbench: cursor de sincronização inválido (${String(e)}). Recomeçando a leitura.`);
+            cursor = undefined;
+            restarted = true;
+            previousTotal = 0;
+            continue;
+          }
+          throw e;
+        }
+        pagesFetched++;
 
-        const normalized = buildEndpointKey({
-          scheme,
-          host,
-          port,
-          method: req.getMethod(),
-          path: rawPath,
-          requestBody: bodyText && bodyText.length <= 8192 ? bodyText : undefined,
-        });
+        for (const item of page.items) {
+          requestsScanned++;
+          const req = item.request;
+          const bodyObj = req.getBody();
+          const bodyText = bodyObj ? bodyObj.toText() : undefined;
+          const scheme = req.getTls() ? "https" : "http";
+          const host = req.getHost();
+          const port = req.getPort();
+          const rawPath = req.getPath();
+          const rawQuery = req.getQuery();
+          const sampleUrl = `${scheme}://${host}${port === 80 || port === 443 ? "" : `:${port}`}${rawPath}${rawQuery ? `?${rawQuery}` : ""}`;
 
-        const inCaidoScope = sdk.requests.inScope(req);
-        const existing = aggregated.get(normalized.compositeKey);
-        if (existing) {
-          existing.hits++;
-        } else {
-          aggregated.set(normalized.compositeKey, {
-            scheme: normalized.scheme,
-            host: normalized.host,
-            port: normalized.port,
-            method: normalized.method,
-            normalizedPath: normalized.normalizedPath,
-            operationDiscriminator: normalized.operationDiscriminator,
-            sampleUrl,
-            isStaticNoise: normalized.isStaticNoise,
-            scopeClass: inCaidoScope ? "authorized" : "pending",
-            hits: 1,
+          const normalized = buildEndpointKey({
+            scheme,
+            host,
+            port,
+            method: req.getMethod(),
+            path: rawPath,
+            requestBody: bodyText && bodyText.length <= 8192 ? bodyText : undefined,
           });
+
+          const existing = aggregated.get(normalized.compositeKey);
+          if (existing) {
+            existing.hits++;
+          } else {
+            aggregated.set(normalized.compositeKey, {
+              scheme: normalized.scheme,
+              host: normalized.host,
+              port: normalized.port,
+              method: normalized.method,
+              normalizedPath: normalized.normalizedPath,
+              operationDiscriminator: normalized.operationDiscriminator,
+              sampleUrl,
+              isStaticNoise: normalized.isStaticNoise,
+              hits: 1,
+            });
+          }
+        }
+
+        if (page.pageInfo.endCursor) cursor = page.pageInfo.endCursor;
+        if (!page.pageInfo.hasNextPage) {
+          historyComplete = true;
+          break;
         }
       }
 
-      if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) break;
-      cursor = page.pageInfo.endCursor;
-    }
-
-    const nowIso = new Date().toISOString();
-    await withSerializedWrite(async () => {
-      const upsert = await db.prepare(`
-        INSERT INTO endpoints (
-          id, caido_project_id, composite_key, scheme, host, port, method,
-          normalized_path, operation_discriminator, sample_url, origin_source,
-          scope_class, is_static_noise, hit_count, last_seen_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'history', ?, ?, ?, ?)
-        ON CONFLICT(caido_project_id, composite_key) DO UPDATE SET
-          hit_count = excluded.hit_count,
-          last_seen_at = excluded.last_seen_at;
-      `);
-      for (const [compositeKey, ep] of aggregated.entries()) {
-        const id = `ep-${crypto.createHash("sha256").update(`${projectId}:${compositeKey}`).digest("hex").slice(0, 16)}`;
-        await upsert.run(
-          id,
-          projectId,
-          compositeKey,
-          ep.scheme,
-          ep.host,
-          ep.port,
-          ep.method,
-          ep.normalizedPath,
-          ep.operationDiscriminator,
-          ep.sampleUrl,
-          ep.scopeClass,
-          ep.isStaticNoise ? 1 : 0,
-          ep.hits,
-          nowIso,
-        );
+      // Se o usuário trocou de projeto durante a leitura, nada é gravado.
+      if (activeProjectId !== projectId) {
+        return err("O projeto do Caido mudou durante a sincronização. Nada foi gravado; sincronize de novo.");
       }
 
-      const cpStmt = await db.prepare(`
-        INSERT INTO sync_checkpoints (caido_project_id, last_cursor, last_synced_at)
-        VALUES (?, ?, ?)
-        ON CONFLICT(caido_project_id) DO UPDATE SET
-          last_cursor = excluded.last_cursor,
-          last_synced_at = excluded.last_synced_at;
-      `);
-      await cpStmt.run(projectId, cursor ?? null, nowIso);
-    });
+      const nowIso = new Date().toISOString();
+      const requestsScannedTotal = previousTotal + requestsScanned;
+      await withSerializedWrite(() =>
+        withTransaction(db, async () => {
+          // Ao recomeçar do zero, as contagens vindas do histórico voltam a zero antes da soma,
+          // para que endpoints vistos só nas páginas seguintes não fiquem com a contagem antiga.
+          if (restarted) {
+            await (
+              await db.prepare("UPDATE endpoints SET hit_count = 0 WHERE caido_project_id = ? AND origin_source = 'history';")
+            ).run(projectId);
+          }
+          // Endpoint novo nasce "Pendente": a classificação de escopo é decisão do auditor.
+          const upsert = await db.prepare(`
+            INSERT INTO endpoints (
+              id, caido_project_id, composite_key, scheme, host, port, method,
+              normalized_path, operation_discriminator, sample_url, origin_source,
+              scope_class, is_static_noise, hit_count, last_seen_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'history', 'pending', ?, ?, ?)
+            ON CONFLICT(caido_project_id, composite_key) DO UPDATE SET
+              hit_count = endpoints.hit_count + excluded.hit_count,
+              last_seen_at = excluded.last_seen_at;
+          `);
+          for (const [compositeKey, ep] of aggregated.entries()) {
+            const id = `ep-${crypto.createHash("sha256").update(`${projectId}:${compositeKey}`).digest("hex").slice(0, 16)}`;
+            await upsert.run(
+              id,
+              projectId,
+              compositeKey,
+              ep.scheme,
+              ep.host,
+              ep.port,
+              ep.method,
+              ep.normalizedPath,
+              ep.operationDiscriminator,
+              ep.sampleUrl,
+              ep.isStaticNoise ? 1 : 0,
+              ep.hits,
+              nowIso,
+            );
+          }
 
-    const afterRow = await (
-      await db.prepare("SELECT COUNT(*) as c FROM endpoints WHERE caido_project_id = ?;")
-    ).get<{ c: number }>(projectId);
-    const afterCount = Number(afterRow?.c ?? 0);
+          const cpStmt = await db.prepare(`
+            INSERT INTO sync_checkpoints (caido_project_id, last_cursor, last_synced_at, requests_scanned_total, history_complete)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(caido_project_id) DO UPDATE SET
+              last_cursor = excluded.last_cursor,
+              last_synced_at = excluded.last_synced_at,
+              requests_scanned_total = excluded.requests_scanned_total,
+              history_complete = excluded.history_complete;
+          `);
+          await cpStmt.run(projectId, cursor ?? null, nowIso, requestsScannedTotal, historyComplete ? 1 : 0);
+        }),
+      );
 
-    return ok({
-      pagesFetched,
-      requestsScanned,
-      endpointsTotal: afterCount,
-      newEndpoints: Math.max(0, afterCount - beforeCount),
-      durationMs: Date.now() - started,
-    });
-  });
+      const afterRow = await (
+        await db.prepare("SELECT COUNT(*) as c FROM endpoints WHERE caido_project_id = ?;")
+      ).get<{ c: number }>(projectId);
+      const afterCount = Number(afterRow?.c ?? 0);
+
+      return ok({
+        pagesFetched,
+        requestsScanned,
+        requestsScannedTotal,
+        historyComplete,
+        restarted,
+        endpointsTotal: afterCount,
+        newEndpoints: Math.max(0, afterCount - beforeCount),
+        durationMs: Date.now() - started,
+      });
+    },
+  );
 
   sdk.api.register("addManualEndpoint", async (_sdk, input): Promise<Result<EndpointRecord>> => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
@@ -283,7 +373,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
       operationDiscriminator: key.operationDiscriminator,
       sampleUrl: `${key.scheme}://${key.host}${rawPath}`,
       originSource: "manual",
-      scopeClass: input.scopeClass ?? "authorized",
+      scopeClass: input.scopeClass ?? "pending",
       isStaticNoise: key.isStaticNoise,
       hitCount: 1,
       lastSeenAt: nowIso,
@@ -401,22 +491,68 @@ export async function init(sdk: BackendSDK): Promise<void> {
     return ok(true);
   });
 
+  sdk.api.register("setAuditorName", async (_sdk, name: string): Promise<Result<string>> => {
+    const clean = String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+    const db = await getDb(sdk);
+    await withSerializedWrite(() => setSetting(db, AUDITOR_SETTING_KEY, clean));
+    return ok(clean);
+  });
+
+  const auditorName = async (): Promise<string> => getSetting(await getDb(sdk), AUDITOR_SETTING_KEY);
+
+  sdk.api.register("previewSanitization", async (_sdk, rawText: string): Promise<Result<EvidencePreview>> => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const t = truncateWithMarker(String(rawText ?? ""), EVIDENCE_MAX_CHARS);
+    const r = sanitizeHttpText(t.text, activeProjectId);
+    return ok({ suggestedTitle: "", sanitizedText: r.sanitized, redactionsCount: r.redactionsCount, byKind: r.byKind, truncated: t.truncated });
+  });
+
+  sdk.api.register("previewEvidenceFromRequest", async (_sdk, requestId: string): Promise<Result<EvidencePreview>> => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const pair = await sdk.requests.get(requestId);
+    if (!pair) return err("Requisição não encontrada no histórico atual do Caido.");
+    const { raw, truncated } = buildEvidenceRaw(pair);
+    const r = sanitizeHttpText(raw, activeProjectId);
+    const req = pair.request;
+    return ok({
+      suggestedTitle: `${req.getMethod()} ${req.getHost()}${req.getPath()}`,
+      sanitizedText: r.sanitized,
+      redactionsCount: r.redactionsCount,
+      byKind: r.byKind,
+      truncated,
+    });
+  });
+
   sdk.api.register("captureEvidenceFromRequest", async (_sdk, input): Promise<Result<EvidenceRecord>> => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const projectId = activeProjectId;
     const pair = await sdk.requests.get(input.requestId);
     if (!pair) return err("Requisição não encontrada no histórico atual do Caido.");
 
     const req = pair.request;
-    const resp = pair.response;
-    const reqRaw = req.getRaw().toText();
-    const respRaw = resp ? resp.getRaw().toText() : "(Sem resposta registrada)";
-    const combinedRaw = `${reqRaw}\r\n\r\n--- Resposta HTTP ---\r\n\r\n${respRaw}`.slice(0, 64_000);
-    const { sanitized, redactionsCount } = sanitizeHttpText(combinedRaw, activeProjectId);
+    const { raw } = buildEvidenceRaw(pair);
+    const base = sanitizeHttpText(raw, projectId);
+    let sanitized = base.sanitized;
+    let redactionsCount = base.redactionsCount;
+    if (typeof input.reviewedText === "string") {
+      // Texto vazio é engano na prévia, não pedido para usar a captura inteira.
+      if (!input.reviewedText.trim()) {
+        return err("O texto da evidência ficou vazio. Restaure o conteúdo ou cancele a captura.");
+      }
+      // Texto revisado na prévia: passa de novo pelo sanitizador, que não mexe no que já foi ocultado
+      // e pega o que o auditor tenha colado ou deixado à mostra. O limite considera que a
+      // sanitização alonga o texto, para não cortar a captura nem a marca de truncamento.
+      const limit = Math.max(EVIDENCE_MAX_CHARS, base.sanitized.length) + 2_000;
+      const reviewed = truncateWithMarker(input.reviewedText, limit).text;
+      const again = sanitizeHttpText(reviewed, projectId);
+      sanitized = again.sanitized;
+      redactionsCount += again.redactionsCount;
+    }
     const sanitizedSha256 = crypto.createHash("sha256").update(sanitized).digest("hex");
 
     const record: EvidenceRecord = {
       id: makeId("ev"),
-      caidoProjectId: activeProjectId,
+      caidoProjectId: projectId,
       title: input.title?.trim() || `${req.getMethod()} ${req.getHost()}${req.getPath()}`,
       caption: input.caption?.trim() || "",
       originType: "caido_http",
@@ -425,7 +561,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
       sanitizedText: sanitized,
       sanitizedSha256,
       redactionsCount,
-      capturedBy: "",
+      capturedBy: await auditorName(),
       capturedAt: new Date().toISOString(),
     };
 
@@ -446,7 +582,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
         record.originType,
         record.caidoRequestId,
         record.profileName,
-        combinedRaw,
+        raw,
         record.sanitizedText,
         record.sanitizedSha256,
         record.redactionsCount,
@@ -461,7 +597,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
   sdk.api.register("addManualEvidence", async (_sdk, input): Promise<Result<EvidenceRecord>> => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
     if (!input.title.trim() || !input.rawText.trim()) return err("Informe o título e o conteúdo da evidência.");
-    const raw = input.rawText.slice(0, 64_000);
+    const { text: raw } = truncateWithMarker(input.rawText, EVIDENCE_MAX_CHARS);
     const { sanitized, redactionsCount } = sanitizeHttpText(raw, activeProjectId);
     const sanitizedSha256 = crypto.createHash("sha256").update(sanitized).digest("hex");
     const record: EvidenceRecord = {
@@ -475,7 +611,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
       sanitizedText: sanitized,
       sanitizedSha256,
       redactionsCount,
-      capturedBy: "",
+      capturedBy: await auditorName(),
       capturedAt: new Date().toISOString(),
     };
     const db = await getDb(sdk);
@@ -507,10 +643,15 @@ export async function init(sdk: BackendSDK): Promise<void> {
 
   sdk.api.register("deleteEvidence", async (_sdk, id: string): Promise<Result<boolean>> => {
     if (!activeProjectId) return err("Nenhum projeto ativo.");
+    const projectId = activeProjectId;
+    const refs = await evidenceReferences(sdk, projectId, id);
+    if (refs.length > 0) {
+      return err(`A evidência está vinculada a: ${refs.slice(0, 5).join("; ")}${refs.length > 5 ? " e outros" : ""}. Remova os vínculos antes de excluir.`);
+    }
     const db = await getDb(sdk);
     await withSerializedWrite(async () => {
       const stmt = await db.prepare("DELETE FROM evidences WHERE id = ? AND caido_project_id = ?;");
-      await stmt.run(id, activeProjectId!);
+      await stmt.run(id, projectId);
     });
     return ok(true);
   });
@@ -520,16 +661,19 @@ export async function init(sdk: BackendSDK): Promise<void> {
     const parsed = ChecklistExecutionSchema.safeParse({
       ...rawInput,
       updatedAt: new Date().toISOString(),
+      updatedBy: await auditorName(),
     });
     if (!parsed.success) return err(`Dados inválidos na checklist: ${parsed.error.message}`);
-    const ex = parsed.data;
+    const coherent = normalizeExecution(parsed.data);
+    if (!coherent.ok) return err(coherent.error);
+    const ex = coherent.value;
     const db = await getDb(sdk);
     await withSerializedWrite(async () => {
       const stmt = await db.prepare(`
         INSERT INTO checklist_executions (
           caido_project_id, catalog_item_id, applicability, execution_status,
-          outcome, justification, limitations, evidence_notes, linked_evidence_ids_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          outcome, justification, limitations, evidence_notes, linked_evidence_ids_json, updated_at, updated_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(caido_project_id, catalog_item_id) DO UPDATE SET
           applicability = excluded.applicability,
           execution_status = excluded.execution_status,
@@ -538,7 +682,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
           limitations = excluded.limitations,
           evidence_notes = excluded.evidence_notes,
           linked_evidence_ids_json = excluded.linked_evidence_ids_json,
-          updated_at = excluded.updated_at;
+          updated_at = excluded.updated_at,
+          updated_by = excluded.updated_by;
       `);
       await stmt.run(
         activeProjectId!,
@@ -551,6 +696,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
         ex.evidenceNotes,
         JSON.stringify(ex.linkedEvidenceIds),
         ex.updatedAt,
+        ex.updatedBy,
       );
     });
     return ok(ex);
@@ -560,6 +706,10 @@ export async function init(sdk: BackendSDK): Promise<void> {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
     const id = rawInput.id && rawInput.id.trim() ? rawInput.id : makeId("fnd");
     const db = await getDb(sdk);
+    const owner = await (await db.prepare("SELECT caido_project_id AS p FROM findings WHERE id = ?;")).get<{ p: string }>(id);
+    if (owner && String(owner.p) !== activeProjectId) {
+      return err("Esta vulnerabilidade pertence a outro projeto do Caido. Recarregue a tela antes de salvar.");
+    }
 
     let seqNo = rawInput.sequenceNo;
     if (!seqNo || seqNo <= 0) {
@@ -575,6 +725,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
       caidoProjectId: activeProjectId,
       sequenceNo: seqNo,
       updatedAt: new Date().toISOString(),
+      updatedBy: await auditorName(),
     });
     if (!parsed.success) return err(`Dados inválidos na vulnerabilidade: ${parsed.error.message}`);
     const f = parsed.data;
@@ -585,8 +736,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
           id, caido_project_id, sequence_no, audit_issue_ref, title,
           owasp_classification, cwe, criticality, cvss_score, cvss_vector,
           status, description, impact, recommendation, affected_assets,
-          linked_test_ids_json, linked_evidence_ids_json, caido_finding_id, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          linked_test_ids_json, linked_evidence_ids_json, caido_finding_id, updated_at, updated_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           sequence_no = excluded.sequence_no,
           audit_issue_ref = excluded.audit_issue_ref,
@@ -604,7 +755,9 @@ export async function init(sdk: BackendSDK): Promise<void> {
           linked_test_ids_json = excluded.linked_test_ids_json,
           linked_evidence_ids_json = excluded.linked_evidence_ids_json,
           caido_finding_id = excluded.caido_finding_id,
-          updated_at = excluded.updated_at;
+          updated_at = excluded.updated_at,
+          updated_by = excluded.updated_by
+        WHERE findings.caido_project_id = excluded.caido_project_id;
       `);
       await stmt.run(
         f.id,
@@ -626,6 +779,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
         JSON.stringify(f.linkedEvidenceIds),
         f.caidoFindingId,
         f.updatedAt,
+        f.updatedBy,
       );
     });
     return ok(f);
@@ -668,8 +822,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
     return ok({ caidoFindingId: created.getId() });
   });
 
-  sdk.api.register("importWorkspaceJson", async (_sdk, jsonText: string): Promise<Result<WorkspaceSnapshot>> => {
-    if (!activeProjectId) return err("Selecione um projeto no Caido antes de importar.");
+  const parseSnapshot = (jsonText: string): Result<WorkspaceSnapshot> => {
+    if (typeof jsonText !== "string" || jsonText.length > IMPORT_MAX_CHARS) return err("Arquivo de backup grande demais.");
     let parsedRaw: unknown;
     try {
       parsedRaw = JSON.parse(jsonText);
@@ -677,102 +831,60 @@ export async function init(sdk: BackendSDK): Promise<void> {
       return err("Arquivo JSON inválido.");
     }
     const parsed = WorkspaceSnapshotSchema.safeParse(parsedRaw);
-    if (!parsed.success) return err(`Estrutura de snapshot incompatível: ${parsed.error.message}`);
+    if (!parsed.success) return err(`Estrutura de backup incompatível: ${parsed.error.message}`);
+    return ok(parsed.data);
+  };
 
-    const snap = parsed.data;
-    const projectId = activeProjectId;
-    const db = await getDb(sdk);
-    const nowIso = new Date().toISOString();
-
-    await withSerializedWrite(async () => {
-      if (snap.engagement) {
-        const eng = { ...snap.engagement, caidoProjectId: projectId, caidoProjectName: activeProjectName ?? snap.engagement.caidoProjectName, updatedAt: nowIso };
-        const stmt = await db.prepare(`
-          INSERT INTO engagements (
-            caido_project_id, id, caido_project_name, work_name, system_name,
-            start_date, end_date, lead_auditor, reviewer, modality, authorization_ref,
-            classification, methodology_version, hosts_json, surfaces_json, profiles_json, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(caido_project_id) DO UPDATE SET
-            work_name = excluded.work_name, system_name = excluded.system_name,
-            start_date = excluded.start_date, end_date = excluded.end_date,
-            lead_auditor = excluded.lead_auditor, reviewer = excluded.reviewer,
-            modality = excluded.modality, authorization_ref = excluded.authorization_ref,
-            classification = excluded.classification, hosts_json = excluded.hosts_json,
-            surfaces_json = excluded.surfaces_json, profiles_json = excluded.profiles_json,
-            updated_at = excluded.updated_at;
-        `);
-        await stmt.run(
-          projectId, eng.id, eng.caidoProjectName, eng.workName, eng.systemName,
-          eng.startDate, eng.endDate, eng.leadAuditor, eng.reviewer, eng.modality,
-          eng.authorizationRef, eng.classification, eng.methodologyVersion,
-          JSON.stringify(eng.hosts), JSON.stringify(eng.surfaces), JSON.stringify(eng.profiles), eng.updatedAt,
-        );
-      }
-
-      const exStmt = await db.prepare(`
-        INSERT INTO checklist_executions (
-          caido_project_id, catalog_item_id, applicability, execution_status,
-          outcome, justification, limitations, evidence_notes, linked_evidence_ids_json, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(caido_project_id, catalog_item_id) DO UPDATE SET
-          applicability = excluded.applicability, execution_status = excluded.execution_status,
-          outcome = excluded.outcome, justification = excluded.justification,
-          limitations = excluded.limitations, evidence_notes = excluded.evidence_notes,
-          linked_evidence_ids_json = excluded.linked_evidence_ids_json, updated_at = excluded.updated_at;
-      `);
-      for (const ex of snap.executions) {
-        await exStmt.run(
-          projectId, ex.catalogItemId, ex.applicability, ex.executionStatus, ex.outcome,
-          ex.justification, ex.limitations, ex.evidenceNotes, JSON.stringify(ex.linkedEvidenceIds), ex.updatedAt,
-        );
-      }
-
-      const fStmt = await db.prepare(`
-        INSERT INTO findings (
-          id, caido_project_id, sequence_no, audit_issue_ref, title,
-          owasp_classification, cwe, criticality, cvss_score, cvss_vector,
-          status, description, impact, recommendation, affected_assets,
-          linked_test_ids_json, linked_evidence_ids_json, caido_finding_id, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          audit_issue_ref = excluded.audit_issue_ref, title = excluded.title,
-          owasp_classification = excluded.owasp_classification, cwe = excluded.cwe,
-          criticality = excluded.criticality, cvss_score = excluded.cvss_score,
-          cvss_vector = excluded.cvss_vector, status = excluded.status,
-          description = excluded.description, impact = excluded.impact,
-          recommendation = excluded.recommendation, affected_assets = excluded.affected_assets,
-          linked_test_ids_json = excluded.linked_test_ids_json,
-          linked_evidence_ids_json = excluded.linked_evidence_ids_json, updated_at = excluded.updated_at;
-      `);
-      for (const f of snap.findings) {
-        await fStmt.run(
-          f.id, projectId, f.sequenceNo, f.auditIssueRef, f.title, f.owaspClassification,
-          f.cwe, f.criticality, f.cvssScore, f.cvssVector, f.status, f.description,
-          f.impact, f.recommendation, f.affectedAssets, JSON.stringify(f.linkedTestIds),
-          JSON.stringify(f.linkedEvidenceIds), null, f.updatedAt,
-        );
-      }
-
-      const evStmt = await db.prepare(`
-        INSERT OR IGNORE INTO evidences (
-          id, caido_project_id, title, caption, origin_type, caido_request_id,
-          profile_name, raw_text, sanitized_text, sanitized_sha256, redactions_count,
-          captured_by, captured_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-      `);
-      for (const ev of snap.evidences) {
-        await evStmt.run(
-          ev.id, projectId, ev.title, ev.caption, ev.originType, ev.caidoRequestId,
-          ev.profileName, ev.sanitizedText, ev.sanitizedText, ev.sanitizedSha256,
-          ev.redactionsCount, ev.capturedBy, ev.capturedAt,
-        );
-      }
+  sdk.api.register("inspectImportJson", async (_sdk, jsonText: string): Promise<Result<ImportInspection>> => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido antes de importar.");
+    const res = parseSnapshot(jsonText);
+    if (res.kind === "Error") return res;
+    const snap = res.value;
+    return ok({
+      schemaVersion: snap.schemaVersion,
+      sourceProjectId: snap.activeProjectId,
+      sourceProjectName: snap.activeProjectName,
+      sameProject: snap.activeProjectId === activeProjectId,
+      counts: { executions: snap.executions.length, findings: snap.findings.length, evidences: snap.evidences.length },
     });
-
-    const refreshed = await loadWorkspaceSnapshot(sdk, projectId, activeProjectName);
-    return ok(refreshed);
   });
+
+  sdk.api.register(
+    "importWorkspaceJson",
+    async (_sdk, jsonText: string, confirmCrossProject?: boolean): Promise<Result<WorkspaceSnapshot>> => {
+      if (!activeProjectId) return err("Selecione um projeto no Caido antes de importar.");
+      const res = parseSnapshot(jsonText);
+      if (res.kind === "Error") return res;
+      const snap = res.value;
+      const projectId = activeProjectId;
+      const projectName = activeProjectName;
+      if (snap.activeProjectId !== projectId && confirmCrossProject !== true) {
+        return err(
+          `Este backup é de outro projeto do Caido (${snap.activeProjectName ?? "sem nome"}). Confirme a importação para copiar os dados para o projeto atual.`,
+        );
+      }
+      const db = await getDb(sdk);
+      try {
+        const report = await withSerializedWrite(() =>
+          withTransaction(db, () =>
+            writeImportedSnapshot(db, snap, {
+              projectId,
+              projectName,
+              nowIso: new Date().toISOString(),
+              newId: makeId,
+            }),
+          ),
+        );
+        sdk.console.log(
+          `EHT Workbench: importação concluída (${report.executions} item(ns), ${report.findings} vulnerabilidade(s), ${report.evidences} evidência(s), ${report.remappedIds} identificador(es) renovado(s)).`,
+        );
+      } catch (e) {
+        return err(`A importação foi desfeita e nada foi gravado: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      const refreshed = await loadWorkspaceSnapshot(sdk, projectId, projectName);
+      return ok(refreshed);
+    },
+  );
 
   sdk.api.register("saveFileFallback", async (_sdk, fileName: string, base64Content: string): Promise<Result<{ savedPath: string; bytes: number }>> => {
     const safeName = sanitizeFileName(fileName);

@@ -57,6 +57,20 @@ const S_CRIT_LOW = 19;       // Fundo #FBF3E3, texto #7B4700 bold (Baixa)
 const S_CRIT_INFO = 20;      // Fundo #E8EFF9, texto #002BAB bold (Informativa)
 const S_NOTE_FOOTER = 21;    // Itálico discreto #5C5C5C
 
+// Marca de rascunho nos títulos das abas enquanto o relatório não for declarado final.
+function draftSuffix(snapshot: WorkspaceSnapshot): string {
+  return snapshot.engagement?.reportStatus === "Final" ? "" : " · Rascunho, versão não submetida";
+}
+
+function coverageLine(snapshot: WorkspaceSnapshot): string {
+  const st = snapshot.syncStatus;
+  if (!st) return "Cobertura da leitura do histórico: o histórico do Caido não foi lido neste projeto; o inventário contém apenas endpoints incluídos manualmente.";
+  const state = st.historyComplete
+    ? "a leitura chegou ao fim do histórico"
+    : "a leitura não chegou ao fim do histórico; o inventário pode estar incompleto";
+  return `Cobertura da leitura do histórico: ${st.requestsScannedTotal} requisição(ões) lidas, ${state}. Última leitura em ${st.lastSyncedAt.slice(0, 16).replace("T", " ")} (UTC).`;
+}
+
 type CellSpec = { v: string | number; s: number; rawNoSanitize?: boolean };
 type RowSpec = { r: number; cells: Array<CellSpec | null>; ht?: number };
 
@@ -215,7 +229,7 @@ function buildSheet1DadosDoAlvo(snapshot: WorkspaceSnapshot): string {
     r: 1,
     ht: 34,
     cells: [
-      { v: "Ficha de identificação do alvo", s: S_TITLE_BAR, rawNoSanitize: true },
+      { v: `${"Ficha de identificação do alvo"}${draftSuffix(snapshot)}`, s: S_TITLE_BAR, rawNoSanitize: true },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
@@ -259,6 +273,7 @@ function buildSheet1DadosDoAlvo(snapshot: WorkspaceSnapshot): string {
     ["Revisor", e?.reviewer ?? ""],
     ["Modalidade", e?.modality ?? ""],
     ["Referência de autorização", e?.authorizationRef ?? ""],
+    ["Situação do relatório", e?.reportStatus === "Final" ? "Versão final" : "Rascunho, versão não submetida"],
   ];
 
   for (const [label, value] of metaRows) {
@@ -431,7 +446,7 @@ function buildSheet2ChecklistWeb(snapshot: WorkspaceSnapshot): string {
     r: 1,
     ht: 34,
     cells: [
-      { v: "Checklist web — OWASP WSTG v4.2 e API", s: S_TITLE_BAR, rawNoSanitize: true },
+      { v: `${"Checklist web — OWASP WSTG v4.2 e API"}${draftSuffix(snapshot)}`, s: S_TITLE_BAR, rawNoSanitize: true },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
@@ -529,7 +544,7 @@ function buildSheet2ChecklistWeb(snapshot: WorkspaceSnapshot): string {
 function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
   const colWidths = [8, 38, 76, 18];
   const rows: RowSpec[] = [];
-  const merges: string[] = ["A1:D1", "A2:D2"];
+  const merges: string[] = ["A1:D1", "A2:D2", "A3:D3"];
 
   const visibleEndpoints = snapshot.endpoints.filter((ep) => !ep.isStaticNoise && ep.scopeClass !== "excluded");
 
@@ -537,7 +552,7 @@ function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
     r: 1,
     ht: 34,
     cells: [
-      { v: "Inventário de hosts e endpoints", s: S_TITLE_BAR, rawNoSanitize: true },
+      { v: `${"Inventário de hosts e endpoints"}${draftSuffix(snapshot)}`, s: S_TITLE_BAR, rawNoSanitize: true },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
@@ -553,6 +568,11 @@ function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
         rawNoSanitize: true,
       },
     ],
+  });
+  rows.push({
+    r: 3,
+    ht: 20,
+    cells: [{ v: coverageLine(snapshot), s: S_SUBTITLE, rawNoSanitize: true }],
   });
   rows.push({
     r: 4,
@@ -608,7 +628,7 @@ function buildSheet4Vulnerabilidades(snapshot: WorkspaceSnapshot): string {
     r: 1,
     ht: 34,
     cells: [
-      { v: "Vulnerabilidades identificadas", s: S_TITLE_BAR, rawNoSanitize: true },
+      { v: `${"Vulnerabilidades identificadas"}${draftSuffix(snapshot)}`, s: S_TITLE_BAR, rawNoSanitize: true },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
@@ -657,7 +677,8 @@ function buildSheet4Vulnerabilidades(snapshot: WorkspaceSnapshot): string {
               ? S_CRIT_LOW
               : S_CRIT_INFO;
 
-    const fullTitle = f.auditIssueRef.trim() ? `${f.auditIssueRef.trim()}\n${f.title}` : f.title;
+    const baseTitle = f.status === "Rascunho" ? `${f.title} (rascunho)` : f.title;
+    const fullTitle = f.auditIssueRef.trim() ? `${f.auditIssueRef.trim()}\n${baseTitle}` : baseTitle;
     const descParts = [f.description.trim()];
     if (f.impact.trim()) descParts.push(`Impacto: ${f.impact.trim()}`);
     if (f.recommendation.trim()) descParts.push(`Recomendação: ${f.recommendation.trim()}`);

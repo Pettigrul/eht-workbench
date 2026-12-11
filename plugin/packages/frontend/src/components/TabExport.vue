@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { evaluateQualityGates, type WorkspaceSnapshot } from "@eht/shared";
+import { evaluateQualityGates, type Engagement, type ImportInspection, type WorkspaceSnapshot } from "@eht/shared";
 import { useSDK } from "../plugins/sdk.ts";
 import { generateAuditReportDocx } from "../renderer/docx.ts";
 import { renderAuditHtmlReport } from "../renderer/html.ts";
@@ -13,6 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   imported: [snap: WorkspaceSnapshot];
+  engagementSaved: [eng: Engagement];
 }>();
 
 const sdk = useSDK();
@@ -20,6 +21,32 @@ const busy = ref(false);
 const statusMessage = ref("");
 
 const warnings = computed(() => evaluateQualityGates(props.snapshot));
+const blockingWarnings = computed(() => warnings.value.filter((w) => w.level === "aviso").length);
+const isFinal = computed(() => props.snapshot.engagement?.reportStatus === "Final");
+
+const pendingImport = ref<{ fileName: string; text: string; info: ImportInspection } | null>(null);
+
+async function setReportStatus(status: "Rascunho" | "Final"): Promise<void> {
+  const eng = props.snapshot.engagement;
+  if (!eng || eng.reportStatus === status) return;
+  busy.value = true;
+  try {
+    const res = await sdk.backend.saveEngagement({ ...eng, reportStatus: status });
+    if (res.kind === "Ok") {
+      emit("engagementSaved", res.value);
+      sdk.window.showToast(
+        status === "Final"
+          ? "Relatório marcado como versão final. Os arquivos gerados a partir de agora saem sem a marca de rascunho."
+          : "Relatório voltou a rascunho. Os arquivos gerados a partir de agora saem com a marca de rascunho.",
+        { variant: "success" },
+      );
+    } else {
+      sdk.window.showToast(res.error, { variant: "error" });
+    }
+  } finally {
+    busy.value = false;
+  }
+}
 const baseSlug = computed(() =>
   slugifyWorkName(props.snapshot.engagement?.workName || props.snapshot.engagement?.systemName || "EHT"),
 );
@@ -106,16 +133,37 @@ async function onImportJson(event: Event): Promise<void> {
   busy.value = true;
   try {
     const text = await file.text();
-    const res = await sdk.backend.importWorkspaceJson(text);
+    const res = await sdk.backend.inspectImportJson(text);
     if (res.kind === "Ok") {
-      emit("imported", res.value);
-      statusMessage.value = `Dados importados de ${file.name}.`;
-      sdk.window.showToast("Backup importado no projeto atual.", { variant: "success" });
+      pendingImport.value = { fileName: file.name, text, info: res.value };
     } else {
       sdk.window.showToast(res.error, { variant: "error" });
     }
   } finally {
     input.value = "";
+    busy.value = false;
+  }
+}
+
+function cancelImport(): void {
+  pendingImport.value = null;
+}
+
+async function confirmImport(): Promise<void> {
+  const pending = pendingImport.value;
+  if (!pending) return;
+  busy.value = true;
+  try {
+    const res = await sdk.backend.importWorkspaceJson(pending.text, !pending.info.sameProject);
+    if (res.kind === "Ok") {
+      emit("imported", res.value);
+      statusMessage.value = `Dados importados de ${pending.fileName}.`;
+      sdk.window.showToast("Backup importado no projeto atual.", { variant: "success" });
+      pendingImport.value = null;
+    } else {
+      sdk.window.showToast(res.error, { variant: "error" });
+    }
+  } finally {
     busy.value = false;
   }
 }
@@ -162,6 +210,27 @@ async function onVerifyZip(event: Event): Promise<void> {
       <p class="eht-note">
         Os avisos acima não impedem exportar rascunhos intermediários durante a execução do trabalho.
       </p>
+    </div>
+
+    <div class="eht-section">
+      <div class="eht-section-head">
+        <h3 class="eht-section-title">Situação do relatório</h3>
+        <span class="eht-badge" :class="isFinal ? 'eht-badge--ok' : 'eht-badge--parcial'">
+          {{ isFinal ? "Versão final" : "Rascunho" }}
+        </span>
+      </div>
+      <p class="eht-note" style="margin: 0 0 12px 0;">
+        Enquanto o relatório estiver como rascunho, a planilha, o Word, o HTML e o pacote ZIP saem com a marca
+        "Rascunho · versão não submetida". Marque como versão final só quando for enviar ao revisor.
+        Vulnerabilidades com situação Rascunho continuam aparecendo como tal.
+      </p>
+      <p v-if="!isFinal && blockingWarnings > 0" class="eht-note" style="margin: 0 0 12px 0; color: var(--eht-warn-fg);">
+        Há {{ blockingWarnings }} aviso(s) na conferência acima. Revise antes de marcar como versão final.
+      </p>
+      <button v-if="!isFinal" class="eht-btn eht-btn--primary" :disabled="busy" @click="setReportStatus('Final')">
+        Marcar como versão final
+      </button>
+      <button v-else class="eht-btn" :disabled="busy" @click="setReportStatus('Rascunho')">Voltar para rascunho</button>
     </div>
 
     <div class="eht-section">
@@ -222,6 +291,39 @@ async function onVerifyZip(event: Event): Promise<void> {
           Verificar integridade de pacote ZIP
           <input type="file" accept=".zip" style="display: none;" @change="onVerifyZip" />
         </label>
+      </div>
+
+      <div
+        v-if="pendingImport"
+        class="eht-section"
+        style="margin: 14px 0 0 0;"
+        :style="pendingImport.info.sameProject ? '' : 'border-color: var(--eht-warn-strong); background: var(--eht-warn-bg);'"
+      >
+        <strong style="display: block; margin-bottom: 6px;">Confirmar importação de {{ pendingImport.fileName }}</strong>
+        <p class="eht-note" style="margin: 0 0 6px 0;">
+          <template v-if="pendingImport.info.sameProject">
+            O backup é deste mesmo projeto. Dados do alvo, checklist e vulnerabilidades voltam ao conteúdo do arquivo.
+            Evidências que já existem ficam como estão; as que faltam são recriadas.
+          </template>
+          <template v-else>
+            O backup veio de outro projeto
+            <template v-if="pendingImport.info.sourceProjectName">({{ pendingImport.info.sourceProjectName }})</template>.
+            Os dados serão copiados para o projeto atual com novos identificadores. O projeto de origem não é alterado.
+            Importar o mesmo arquivo outra vez cria cópias repetidas.
+          </template>
+        </p>
+        <p class="eht-note" style="margin: 0 0 10px 0; font-variant-numeric: tabular-nums;">
+          Conteúdo: {{ pendingImport.info.counts.executions }} item(ns) da checklist,
+          {{ pendingImport.info.counts.findings }} vulnerabilidade(s) e
+          {{ pendingImport.info.counts.evidences }} evidência(s). Versão do formato: {{ pendingImport.info.schemaVersion }}.
+          Depois da importação, o relatório volta para rascunho.
+        </p>
+        <div style="display: flex; gap: 8px;">
+          <button class="eht-btn eht-btn--primary" :disabled="busy" @click="confirmImport">
+            {{ pendingImport.info.sameProject ? "Restaurar backup" : "Copiar para o projeto atual" }}
+          </button>
+          <button class="eht-btn" :disabled="busy" @click="cancelImport">Cancelar</button>
+        </div>
       </div>
     </div>
   </div>

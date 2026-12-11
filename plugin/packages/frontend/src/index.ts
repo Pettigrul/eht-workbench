@@ -2,6 +2,7 @@ import { Classic } from "@caido/primevue";
 import PrimeVue from "primevue/config";
 import { createApp, markRaw, type Plugin } from "vue";
 import type { CommandContext, ResponseViewModeOptions, ResponseViewModeProps } from "@caido/sdk-frontend";
+import { openEvidencePreview } from "./plugins/evidenceDialog.ts";
 import { SDKPlugin } from "./plugins/sdk.ts";
 import "./styles/index.css";
 import type { FrontendSDK } from "./types.ts";
@@ -41,7 +42,7 @@ export const init = (sdk: FrontendSDK) => {
   root.id = "plugin--eht-workbench";
 
   sdk.navigation.addPage(ROUTE_PATH, { body: root });
-  sdk.sidebar.registerItem("EHT Workbench", ROUTE_PATH, { icon: "fas fa-shield-halved" });
+  sdk.sidebar.registerItem("EHT Workbench", ROUTE_PATH, { icon: "fas fa-cube" });
 
   sdk.commands.register(CMD_QUEUE, {
     name: "EHT: Salvar na fila de análise",
@@ -74,15 +75,8 @@ export const init = (sdk: FrontendSDK) => {
           sdk.window.showToast("Selecione uma requisição para capturar como evidência.", { variant: "warning" });
           return;
         }
-        const res = await sdk.backend.captureEvidenceFromRequest({ requestId: firstId });
-        if (res.kind === "Ok") {
-          sdk.window.showToast(
-            `Evidência salva (${res.value.redactionsCount} dado(s) sensível(is) ocultado(s)).`,
-            { variant: "success" },
-          );
-        } else {
-          sdk.window.showToast(res.error, { variant: "error" });
-        }
+        // Abre a prévia; a evidência só é gravada depois da confirmação do auditor.
+        openEvidencePreview(sdk, { mode: "request", requestId: firstId });
       });
     },
   });

@@ -27,6 +27,7 @@ function critBadgeClass(c: Criticality): string {
 
 export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
   const eng = snapshot.engagement;
+  const isDraft = eng?.reportStatus !== "Final";
   const activeFindings = snapshot.findings.filter((f) => f.status !== "Falso positivo" && f.status !== "Rejeitada");
   const evidenceMap = new Map(snapshot.evidences.map((ev) => [ev.id, ev]));
   const execMap = new Map<string, ChecklistExecution>(snapshot.executions.map((ex) => [ex.catalogItemId, ex]));
@@ -81,7 +82,10 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
             return `<article class="finding-card">
               <div class="finding-head">
                 <h3>${idx + 1}. ${f.auditIssueRef ? `${escapeHtml(f.auditIssueRef)} — ` : ""}${escapeHtml(f.title)}</h3>
-                <span class="badge ${critBadgeClass(f.criticality)}">${escapeHtml(f.criticality)}</span>
+                <span>
+                  ${f.status === "Rascunho" ? `<span class="badge st-warn">Rascunho</span>` : ""}
+                  <span class="badge ${critBadgeClass(f.criticality)}">${escapeHtml(f.criticality)}</span>
+                </span>
               </div>
               <div class="meta-line">
                 <span><strong>OWASP:</strong> ${escapeHtml(f.owaspClassification || "—")}</span>
@@ -103,7 +107,7 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
   <meta charset="UTF-8" />
   <meta name="estado" content="proposta" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:;" />
-  <title>${escapeHtml(workTitle)} — ${escapeHtml(systemTitle)}</title>
+  <title>${isDraft ? "Rascunho · " : ""}${escapeHtml(workTitle)} — ${escapeHtml(systemTitle)}</title>
   <style>
     :root {
       --bv-atlantic: #002BAB;
@@ -195,6 +199,15 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
       margin-bottom: 16px;
       background: #FFFFFF;
     }
+    .draft-banner {
+      margin-bottom: 20px;
+      padding: 10px 14px;
+      border: 1px solid var(--bv-warn-strong);
+      border-radius: 8px;
+      background: var(--bv-warn-bg);
+      color: var(--bv-warn-fg);
+      font-size: 13px;
+    }
     .finding-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
     .meta-line { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: var(--bv-n600); margin-bottom: 10px; }
     .badge {
@@ -273,6 +286,11 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
 </head>
 <body>
   <div class="container">
+    ${
+      isDraft
+        ? `<div class="draft-banner"><strong>Rascunho · versão não submetida.</strong> Este relatório ainda não foi marcado como versão final pelo auditor e pode mudar.</div>`
+        : ""
+    }
     <header>
       <div class="eyebrow">Auditoria Interna · Segurança da Informação e Privacidade</div>
       <h1>${escapeHtml(workTitle)}</h1>
@@ -315,7 +333,7 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
     </table>
 
     <footer>
-      <span>Auditoria Interna · Segurança da Informação</span>
+      <span>Auditoria Interna · Segurança da Informação${isDraft ? " · Rascunho" : ""}</span>
       <span>Uso interno · ${escapeHtml(classification)}</span>
     </footer>
   </div>

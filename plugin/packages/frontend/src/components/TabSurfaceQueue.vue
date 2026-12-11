@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
-import type { EndpointRecord, EvidenceRecord, QueueStatus, RequestQueueItem, ScopeClass } from "@eht/shared";
+import type { EndpointRecord, EvidenceRecord, QueueStatus, RequestQueueItem, ScopeClass, SyncStatus } from "@eht/shared";
+import { openEvidencePreview } from "../plugins/evidenceDialog.ts";
 import { useSDK } from "../plugins/sdk.ts";
 
 const props = defineProps<{
@@ -8,6 +9,7 @@ const props = defineProps<{
   queue: RequestQueueItem[];
   evidences: EvidenceRecord[];
   profileNames: string[];
+  syncStatus: SyncStatus | null;
 }>();
 
 const emit = defineEmits<{
@@ -22,7 +24,7 @@ const hostFilter = ref("");
 const scopeFilter = ref<"" | ScopeClass>("");
 const hideStatic = ref(true);
 
-const manualEp = reactive({ method: "GET", host: "", path: "/", scopeClass: "authorized" as ScopeClass });
+const manualEp = reactive({ method: "GET", host: "", path: "/", scopeClass: "pending" as ScopeClass });
 const manualEv = reactive({ title: "", caption: "", profileName: "", rawText: "" });
 const showManualEv = ref(false);
 
@@ -44,13 +46,25 @@ const filteredEndpoints = computed(() => {
   });
 });
 
-async function syncHistory(): Promise<void> {
+const coverageText = computed(() => {
+  const st = props.syncStatus;
+  if (!st) return "O histórico do Caido ainda não foi lido neste projeto.";
+  const when = new Date(st.lastSyncedAt).toLocaleString("pt-BR");
+  const state = st.historyComplete
+    ? "leitura chegou ao fim do histórico"
+    : "ainda há requisições a ler; clique em Sincronizar histórico para continuar de onde parou";
+  return `${st.requestsScannedTotal} requisição(ões) lidas, ${state}. Última leitura em ${when}.`;
+});
+
+async function syncHistory(restart = false): Promise<void> {
   syncing.value = true;
   try {
-    const res = await sdk.backend.syncSurfaceFromHistory(10);
+    const res = await sdk.backend.syncSurfaceFromHistory({ maxPages: 10, restart });
     if (res.kind === "Ok") {
+      const v = res.value;
+      const tail = v.historyComplete ? "Histórico lido até o fim." : "Ainda há requisições a ler; sincronize de novo para continuar.";
       sdk.window.showToast(
-        `Histórico sincronizado: ${res.value.endpointsTotal} endpoint(s) no inventário (${res.value.newEndpoints} novo(s)).`,
+        `${v.requestsScanned} requisição(ões) lidas nesta rodada; ${v.endpointsTotal} endpoint(s) no inventário (${v.newEndpoints} novo(s)). ${tail}`,
         { variant: "success" },
       );
       emit("refresh");
@@ -101,21 +115,18 @@ async function saveQueueRow(item: RequestQueueItem): Promise<void> {
   }
 }
 
-async function captureFromQueue(item: RequestQueueItem): Promise<void> {
-  const res = await sdk.backend.captureEvidenceFromRequest({
-    requestId: item.caidoRequestId,
-    title: `${item.method} ${item.host}${item.path}`,
-    caption: item.notes,
-    profileName: item.profileName,
-  });
-  if (res.kind === "Ok") {
-    sdk.window.showToast(`Evidência capturada (${res.value.redactionsCount} dado(s) sensível(is) ocultado(s)).`, {
-      variant: "success",
-    });
-    emit("refresh");
-  } else {
-    sdk.window.showToast(res.error, { variant: "error" });
-  }
+function captureFromQueue(item: RequestQueueItem): void {
+  openEvidencePreview(
+    sdk,
+    {
+      mode: "request",
+      requestId: item.caidoRequestId,
+      title: `${item.method} ${item.host}${item.path}`,
+      caption: item.notes,
+      profileName: item.profileName,
+    },
+    () => emit("refresh"),
+  );
 }
 
 async function removeQueueRow(id: string): Promise<void> {
@@ -123,28 +134,34 @@ async function removeQueueRow(id: string): Promise<void> {
   if (res.kind === "Ok") emit("refresh");
 }
 
-async function saveManualEvidence(): Promise<void> {
-  const res = await sdk.backend.addManualEvidence({
-    title: manualEv.title,
-    caption: manualEv.caption,
-    profileName: manualEv.profileName,
-    rawText: manualEv.rawText,
-  });
-  if (res.kind === "Ok") {
-    manualEv.title = "";
-    manualEv.caption = "";
-    manualEv.rawText = "";
-    showManualEv.value = false;
-    sdk.window.showToast("Evidência salva com sanitização aplicada.", { variant: "success" });
-    emit("refresh");
-  } else {
-    sdk.window.showToast(res.error, { variant: "error" });
+function saveManualEvidence(): void {
+  if (!manualEv.title.trim() || !manualEv.rawText.trim()) {
+    sdk.window.showToast("Informe o título e o conteúdo da evidência.", { variant: "warning" });
+    return;
   }
+  openEvidencePreview(
+    sdk,
+    {
+      mode: "manual",
+      title: manualEv.title,
+      caption: manualEv.caption,
+      profileName: manualEv.profileName,
+      rawText: manualEv.rawText,
+    },
+    () => {
+      manualEv.title = "";
+      manualEv.caption = "";
+      manualEv.rawText = "";
+      showManualEv.value = false;
+      emit("refresh");
+    },
+  );
 }
 
 async function removeEvidence(id: string): Promise<void> {
   const res = await sdk.backend.deleteEvidence(id);
   if (res.kind === "Ok") emit("refresh");
+  else sdk.window.showToast(res.error, { variant: "error" });
 }
 </script>
 
@@ -167,10 +184,16 @@ async function removeEvidence(id: string): Promise<void> {
       <div class="eht-section">
         <div class="eht-section-head">
           <h3 class="eht-section-title">Inventário de hosts e endpoints</h3>
-          <button class="eht-btn eht-btn--primary" :disabled="syncing" @click="syncHistory">
-            {{ syncing ? "Sincronizando..." : "Sincronizar histórico" }}
-          </button>
+          <div style="display: flex; gap: 8px;">
+            <button class="eht-btn eht-btn--sm" :disabled="syncing" @click="syncHistory(true)">Ler de novo desde o início</button>
+            <button class="eht-btn eht-btn--primary" :disabled="syncing" @click="syncHistory(false)">
+              {{ syncing ? "Sincronizando..." : "Sincronizar histórico" }}
+            </button>
+          </div>
         </div>
+        <p class="eht-note" style="margin: 0 0 12px 0;">
+          {{ coverageText }} Endpoints novos entram como Pendente até você classificar o escopo.
+        </p>
 
         <div class="eht-grid-4" style="margin-bottom: 12px; align-items: end;">
           <div class="eht-field">
@@ -211,9 +234,9 @@ async function removeEvidence(id: string): Promise<void> {
           <input v-model="manualEp.host" class="eht-input" placeholder="Host (ex.: api.exemplo.com)" />
           <input v-model="manualEp.path" class="eht-input" placeholder="Caminho (ex.: /v1/contratos/{id})" />
           <select v-model="manualEp.scopeClass" class="eht-select">
+            <option value="pending">Pendente</option>
             <option value="authorized">Autorizado</option>
             <option value="dependency">Dependência</option>
-            <option value="pending">Pendente</option>
           </select>
           <button class="eht-btn" @click="addEndpoint">Adicionar</button>
         </div>
