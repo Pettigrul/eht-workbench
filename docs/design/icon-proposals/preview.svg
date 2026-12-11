@@ -1,0 +1,424 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1256" font-family="Inter, sans-serif">
+<rect width="1180" height="1256" fill="#ffffff"/>
+<text x="24" y="36" font-size="20" font-weight="700" fill="#111">EHT Workbench — alternativas de ícone (prévia local, não oficial)</text>
+<rect x="12" y="60" width="1156" height="588" rx="10" fill="#1c1c1f"/>
+<text x="32" y="88" font-size="15" font-weight="700" fill="#d4d4d8">Tema escuro · SVG autoral em 14, 16, 20, 24, 32 e 64 px · simulação de item de barra lateral</text>
+<text x="32" y="144" font-size="14" font-weight="700" fill="#d4d4d8">A</text>
+<text x="52" y="144" font-size="13" fill="#8a8a93">Retícula aberta</text>
+<svg x="230" y="129.0" width="14" height="14" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="282" y="128.0" width="16" height="16" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="334" y="126.0" width="20" height="20" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="386" y="124.0" width="24" height="24" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="438" y="120.0" width="32" height="32" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="498" y="104.0" width="64" height="64" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<rect x="620" y="118" width="220" height="36" rx="6" fill="#d4d4d8" fill-opacity="0.07"/>
+<svg x="632" y="126" width="20" height="20" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<text x="662" y="141" font-size="13" fill="#d4d4d8">EHT Workbench</text>
+<text x="32" y="236" font-size="14" font-weight="700" fill="#d4d4d8">B</text>
+<text x="52" y="236" font-size="13" fill="#8a8a93">Lente de investigação</text>
+<svg x="230" y="221.0" width="14" height="14" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="282" y="220.0" width="16" height="16" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="334" y="218.0" width="20" height="20" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="386" y="216.0" width="24" height="24" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="438" y="212.0" width="32" height="32" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="498" y="196.0" width="64" height="64" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<rect x="620" y="210" width="220" height="36" rx="6" fill="#d4d4d8" fill-opacity="0.07"/>
+<svg x="632" y="218" width="20" height="20" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<text x="662" y="233" font-size="13" fill="#d4d4d8">EHT Workbench</text>
+<text x="32" y="328" font-size="14" font-weight="700" fill="#d4d4d8">C</text>
+<text x="52" y="328" font-size="13" fill="#8a8a93">Superfície mapeada</text>
+<svg x="230" y="313.0" width="14" height="14" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="282" y="312.0" width="16" height="16" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="334" y="310.0" width="20" height="20" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="386" y="308.0" width="24" height="24" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="438" y="304.0" width="32" height="32" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="498" y="288.0" width="64" height="64" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<rect x="620" y="302" width="220" height="36" rx="6" fill="#d4d4d8" fill-opacity="0.07"/>
+<svg x="632" y="310" width="20" height="20" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<text x="662" y="325" font-size="13" fill="#d4d4d8">EHT Workbench</text>
+<text x="32" y="420" font-size="14" font-weight="700" fill="#d4d4d8">D</text>
+<text x="52" y="420" font-size="13" fill="#8a8a93">Enquadramento de alvo</text>
+<svg x="230" y="405.0" width="14" height="14" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="282" y="404.0" width="16" height="16" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="334" y="402.0" width="20" height="20" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="386" y="400.0" width="24" height="24" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="438" y="396.0" width="32" height="32" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="498" y="380.0" width="64" height="64" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<rect x="620" y="394" width="220" height="36" rx="6" fill="#d4d4d8" fill-opacity="0.07"/>
+<svg x="632" y="402" width="20" height="20" viewBox="0 0 24 24" color="#d4d4d8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<text x="662" y="417" font-size="13" fill="#d4d4d8">EHT Workbench</text>
+<text x="32" y="496" font-size="15" font-weight="700" fill="#d4d4d8">FontAwesome (glifos FA 6 Free Solid, mesma família usada pelo Caido) em 16 e 28 px</text>
+<text x="32" y="532" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="60" y="538" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="32" y="562" font-size="12" fill="#8a8a93">atual · shield-halved</text>
+<text x="257" y="532" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="285" y="538" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="257" y="562" font-size="12" fill="#8a8a93">A · crosshairs</text>
+<text x="482" y="532" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="510" y="538" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="482" y="562" font-size="12" fill="#8a8a93">D · location-crosshairs</text>
+<text x="707" y="532" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="735" y="538" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="707" y="562" font-size="12" fill="#8a8a93">B · magnifying-glass</text>
+<text x="932" y="532" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="960" y="538" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="932" y="562" font-size="12" fill="#8a8a93">B · magnifying-glass-chart</text>
+<text x="32" y="602" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="60" y="608" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="32" y="632" font-size="12" fill="#8a8a93">C · diagram-project</text>
+<text x="257" y="602" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="285" y="608" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="257" y="632" font-size="12" fill="#8a8a93">— · bullseye</text>
+<text x="482" y="602" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="510" y="608" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="482" y="632" font-size="12" fill="#8a8a93">— · binoculars</text>
+<text x="707" y="602" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="735" y="608" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="707" y="632" font-size="12" fill="#8a8a93">— · fingerprint</text>
+<text x="932" y="602" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#d4d4d8"></text>
+<text x="960" y="608" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#d4d4d8"></text>
+<text x="932" y="632" font-size="12" fill="#8a8a93">— · satellite-dish</text>
+<rect x="12" y="664" width="1156" height="588" rx="10" fill="#f4f4f5"/>
+<text x="32" y="692" font-size="15" font-weight="700" fill="#3f3f46">Tema claro · SVG autoral em 14, 16, 20, 24, 32 e 64 px · simulação de item de barra lateral</text>
+<text x="32" y="748" font-size="14" font-weight="700" fill="#3f3f46">A</text>
+<text x="52" y="748" font-size="13" fill="#71717a">Retícula aberta</text>
+<svg x="230" y="733.0" width="14" height="14" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="282" y="732.0" width="16" height="16" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="334" y="730.0" width="20" height="20" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="386" y="728.0" width="24" height="24" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="438" y="724.0" width="32" height="32" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="498" y="708.0" width="64" height="64" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<rect x="620" y="722" width="220" height="36" rx="6" fill="#3f3f46" fill-opacity="0.07"/>
+<svg x="632" y="730" width="20" height="20" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
+<text x="662" y="745" font-size="13" fill="#3f3f46">EHT Workbench</text>
+<text x="32" y="840" font-size="14" font-weight="700" fill="#3f3f46">B</text>
+<text x="52" y="840" font-size="13" fill="#71717a">Lente de investigação</text>
+<svg x="230" y="825.0" width="14" height="14" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="282" y="824.0" width="16" height="16" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="334" y="822.0" width="20" height="20" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="386" y="820.0" width="24" height="24" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="438" y="816.0" width="32" height="32" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<svg x="498" y="800.0" width="64" height="64" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<rect x="620" y="814" width="220" height="36" rx="6" fill="#3f3f46" fill-opacity="0.07"/>
+<svg x="632" y="822" width="20" height="20" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="10" cy="10" r="7"/>
+  <path d="M15.2 15.2L21 21" stroke-width="2.6"/>
+  <path d="M10 6.6v1.6M10 11.8v1.6M6.6 10h1.6M11.8 10h1.6" stroke-width="1.8"/>
+</svg>
+<text x="662" y="837" font-size="13" fill="#3f3f46">EHT Workbench</text>
+<text x="32" y="932" font-size="14" font-weight="700" fill="#3f3f46">C</text>
+<text x="52" y="932" font-size="13" fill="#71717a">Superfície mapeada</text>
+<svg x="230" y="917.0" width="14" height="14" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="282" y="916.0" width="16" height="16" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="334" y="914.0" width="20" height="20" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="386" y="912.0" width="24" height="24" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="438" y="908.0" width="32" height="32" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="498" y="892.0" width="64" height="64" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<rect x="620" y="906" width="220" height="36" rx="6" fill="#3f3f46" fill-opacity="0.07"/>
+<svg x="632" y="914" width="20" height="20" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4.5 18.5L10.5 11.5L16.5 18.5M10.5 11.5L15.47 7.82"/>
+  <circle cx="4.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="10.5" cy="11.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="16.5" cy="18.5" r="2.1" fill="currentColor" stroke="none"/>
+  <circle cx="18.2" cy="5.8" r="3.4"/>
+  <circle cx="18.2" cy="5.8" r="1.1" fill="currentColor" stroke="none"/>
+</svg>
+<text x="662" y="929" font-size="13" fill="#3f3f46">EHT Workbench</text>
+<text x="32" y="1024" font-size="14" font-weight="700" fill="#3f3f46">D</text>
+<text x="52" y="1024" font-size="13" fill="#71717a">Enquadramento de alvo</text>
+<svg x="230" y="1009.0" width="14" height="14" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="282" y="1008.0" width="16" height="16" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="334" y="1006.0" width="20" height="20" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="386" y="1004.0" width="24" height="24" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="438" y="1000.0" width="32" height="32" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<svg x="498" y="984.0" width="64" height="64" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<rect x="620" y="998" width="220" height="36" rx="6" fill="#3f3f46" fill-opacity="0.07"/>
+<svg x="632" y="1006" width="20" height="20" viewBox="0 0 24 24" color="#3f3f46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-linejoin="miter"/>
+  <circle cx="12" cy="12" r="4.5"/>
+  <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+</svg>
+<text x="662" y="1021" font-size="13" fill="#3f3f46">EHT Workbench</text>
+<text x="32" y="1100" font-size="15" font-weight="700" fill="#3f3f46">FontAwesome (glifos FA 6 Free Solid, mesma família usada pelo Caido) em 16 e 28 px</text>
+<text x="32" y="1136" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="60" y="1142" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="32" y="1166" font-size="12" fill="#71717a">atual · shield-halved</text>
+<text x="257" y="1136" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="285" y="1142" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="257" y="1166" font-size="12" fill="#71717a">A · crosshairs</text>
+<text x="482" y="1136" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="510" y="1142" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="482" y="1166" font-size="12" fill="#71717a">D · location-crosshairs</text>
+<text x="707" y="1136" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="735" y="1142" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="707" y="1166" font-size="12" fill="#71717a">B · magnifying-glass</text>
+<text x="932" y="1136" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="960" y="1142" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="932" y="1166" font-size="12" fill="#71717a">B · magnifying-glass-chart</text>
+<text x="32" y="1206" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="60" y="1212" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="32" y="1236" font-size="12" fill="#71717a">C · diagram-project</text>
+<text x="257" y="1206" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="285" y="1212" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="257" y="1236" font-size="12" fill="#71717a">— · bullseye</text>
+<text x="482" y="1206" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="510" y="1212" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="482" y="1236" font-size="12" fill="#71717a">— · binoculars</text>
+<text x="707" y="1206" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="735" y="1212" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="707" y="1236" font-size="12" fill="#71717a">— · fingerprint</text>
+<text x="932" y="1206" font-family="Font Awesome 6 Free" font-weight="900" font-size="16" fill="#3f3f46"></text>
+<text x="960" y="1212" font-family="Font Awesome 6 Free" font-weight="900" font-size="28" fill="#3f3f46"></text>
+<text x="932" y="1236" font-size="12" fill="#71717a">— · satellite-dish</text>
+</svg>

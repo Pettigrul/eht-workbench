@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="EHT Workbench">
+  <path d="M4.86 9.59L3.14 11.31"/>
+  <path d="M7.33 9.39L9.83 11.21"/>
+  <path d="M7.22 7.32L8.45 6.19"/>
+  <circle cx="2.11" cy="12.33" r="1.6" fill="currentColor" stroke="none"/>
+  <circle cx="6.01" cy="8.43" r="1.8" fill="currentColor" stroke="none"/>
+  <circle cx="11.01" cy="12.06" r="1.6" fill="currentColor" stroke="none"/>
+  <circle cx="10.55" cy="4.25" r="2.4"/>
+</svg>

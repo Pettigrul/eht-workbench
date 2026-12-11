@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="EHT Workbench">
+  <polygon points="12.05 7.35 16.12 9.7 16.12 14.4 12.05 16.75 7.98 14.4 7.98 9.7"/>
+  <path d="M12.05 7.35L12.05 5.65"/>
+  <path d="M16.12 14.4L17.59 15.25"/>
+  <path d="M7.98 14.4L6.51 15.25"/>
+  <circle cx="12.05" cy="3.45" r="2.2" fill="currentColor" stroke="none"/>
+  <circle cx="19.5" cy="16.35" r="2.2" fill="currentColor" stroke="none"/>
+  <circle cx="4.6" cy="16.35" r="2.2" fill="currentColor" stroke="none"/>
+</svg>

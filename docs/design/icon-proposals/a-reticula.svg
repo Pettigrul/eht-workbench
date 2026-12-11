@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="EHT Workbench">
+  <path d="M19.25 15.38A8 8 0 0 1 15.38 19.25M8.62 19.25A8 8 0 0 1 4.75 15.38M4.75 8.62A8 8 0 0 1 8.62 4.75M15.38 4.75A8 8 0 0 1 19.25 8.62"/>
+  <path d="M12 2v4.5M12 17.5V22M2 12h4.5M17.5 12H22"/>
+  <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+</svg>
