@@ -6,6 +6,7 @@ import {
   type CatalogItem,
   type ChecklistExecution,
   type Engagement,
+  type FindingSeed,
   type WorkspaceSnapshot,
 } from "@eht/shared";
 import TabChecklist from "../components/TabChecklist.vue";
@@ -21,7 +22,7 @@ const sdk = useSDK();
 const activeTab = ref<ActiveTab>("engagement");
 const snapshot = ref<WorkspaceSnapshot | null>(null);
 const loading = ref(true);
-const findingSeed = ref<{ title: string; testId: string } | null>(null);
+const findingSeed = ref<FindingSeed | null>(null);
 
 async function loadWorkspace(): Promise<void> {
   loading.value = true;
@@ -69,6 +70,11 @@ function onChecklistSaved(exec: ChecklistExecution): void {
 
 function onCreateFindingFromTest(item: CatalogItem): void {
   findingSeed.value = { title: `${item.code}: ${item.title}`, testId: item.id };
+  activeTab.value = "findings";
+}
+
+function onCreateFinding(seed: FindingSeed): void {
+  findingSeed.value = seed;
   activeTab.value = "findings";
 }
 
@@ -197,7 +203,9 @@ onUnmounted(() => {
             :evidences="snapshot.evidences"
             :profile-names="profileNames"
             :sync-status="snapshot.syncStatus"
+            :findings="snapshot.findings"
             @refresh="loadWorkspace"
+            @create-finding="onCreateFinding"
           />
 
           <TabChecklist

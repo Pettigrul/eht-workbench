@@ -1,7 +1,19 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
-import type { EndpointRecord, EvidenceRecord, QueueStatus, RequestQueueItem, ScopeClass, SyncStatus } from "@eht/shared";
+import type {
+  EndpointRecord,
+  EvidenceRecord,
+  FindingRecord,
+  FindingSeed,
+  QueueStatus,
+  RequestQueueItem,
+  ScopeClass,
+  SyncStatus,
+} from "@eht/shared";
+import { extractOpenApiOperations, type OpenApiExtraction } from "@eht/shared";
+import { parse as parseYaml } from "yaml";
 import { openEvidencePreview } from "../plugins/evidenceDialog.ts";
+import JsAnalysisPanel from "./JsAnalysisPanel.vue";
 import { useSDK } from "../plugins/sdk.ts";
 
 const props = defineProps<{
@@ -10,21 +22,104 @@ const props = defineProps<{
   evidences: EvidenceRecord[];
   profileNames: string[];
   syncStatus: SyncStatus | null;
+  findings: FindingRecord[];
 }>();
 
 const emit = defineEmits<{
   refresh: [];
+  createFinding: [seed: FindingSeed];
 }>();
 
 const sdk = useSDK();
-const subTab = ref<"endpoints" | "queue" | "evidences">("endpoints");
+const subTab = ref<"endpoints" | "queue" | "evidences" | "javascript">("endpoints");
 const syncing = ref(false);
 const search = ref("");
 const hostFilter = ref("");
 const scopeFilter = ref<"" | ScopeClass>("");
 const hideStatic = ref(true);
+const originFilter = ref<"" | EndpointRecord["originSource"]>("");
 
-const manualEp = reactive({ method: "GET", host: "", path: "/", scopeClass: "pending" as ScopeClass });
+const ORIGIN_LABELS: Record<EndpointRecord["originSource"], string> = {
+  history: "Histórico",
+  manual: "Manual",
+  openapi: "OpenAPI",
+  javascript: "JavaScript",
+};
+
+// Importação de OpenAPI/Swagger: lê o arquivo aqui no navegador, mostra o resumo e só grava após confirmação.
+const openApi = ref<{ fileName: string; data: OpenApiExtraction } | null>(null);
+const openApiHost = ref("");
+const importingOpenApi = ref(false);
+
+async function onOpenApiFile(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  if (file.size > 20 * 1024 * 1024) {
+    sdk.window.showToast("Arquivo grande demais para uma especificação (limite de 20 MB).", { variant: "error" });
+    return;
+  }
+  try {
+    const text = await file.text();
+    let doc: unknown;
+    try {
+      doc = JSON.parse(text);
+    } catch {
+      doc = parseYaml(text, { maxAliasCount: 100 });
+    }
+    const data = extractOpenApiOperations(doc);
+    if (data.operations.length === 0) {
+      sdk.window.showToast("A especificação não tem operações para incluir.", { variant: "warning" });
+      return;
+    }
+    openApi.value = { fileName: file.name, data };
+    openApiHost.value = "";
+  } catch (e) {
+    sdk.window.showToast(`Não foi possível ler a especificação: ${e instanceof Error ? e.message : String(e)}`, { variant: "error" });
+  }
+}
+
+const openApiNeedsHost = computed(() => openApi.value?.data.operations.some((o) => !o.host) ?? false);
+
+async function confirmOpenApiImport(): Promise<void> {
+  const spec = openApi.value;
+  if (!spec) return;
+  const fallback = openApiHost.value.trim();
+  if (openApiNeedsHost.value && !fallback) {
+    sdk.window.showToast("Informe o host para as rotas sem servidor definido na especificação.", { variant: "warning" });
+    return;
+  }
+  const endpoints = spec.data.operations.map((o) => ({
+    method: o.method,
+    scheme: o.host ? o.scheme : "https",
+    host: o.host || fallback,
+    port: o.host ? o.port : 443,
+    path: o.path,
+  }));
+  importingOpenApi.value = true;
+  try {
+    const res = await sdk.backend.importEndpointsBatch({ source: "openapi", endpoints });
+    if (res.kind === "Ok") {
+      const v = res.value;
+      const scopeNote = v.authorizedByScope > 0 ? ` ${v.authorizedByScope} marcado(s) como Autorizado pelo escopo declarado.` : "";
+      sdk.window.showToast(
+        `${v.added} endpoint(s) novo(s) incluído(s) a partir de ${spec.fileName}; ${v.alreadyKnown} já estavam no inventário.${scopeNote}`,
+        { variant: "success" },
+      );
+      openApi.value = null;
+      originFilter.value = "openapi";
+      emit("refresh");
+    } else {
+      sdk.window.showToast(res.error, { variant: "error" });
+    }
+  } finally {
+    importingOpenApi.value = false;
+  }
+}
+
+// "auto": o backend decide pelo escopo declarado no cadastro do alvo (Autorizado ou Pendente).
+const manualEp = reactive({ method: "GET", host: "", path: "/", scopeClass: "auto" as ScopeClass | "auto" });
 const manualEv = reactive({ title: "", caption: "", profileName: "", rawText: "" });
 const showManualEv = ref(false);
 
@@ -36,6 +131,7 @@ const filteredEndpoints = computed(() => {
     if (hideStatic.value && ep.isStaticNoise) return false;
     if (hostFilter.value && ep.host !== hostFilter.value) return false;
     if (scopeFilter.value && ep.scopeClass !== scopeFilter.value) return false;
+    if (originFilter.value && ep.originSource !== originFilter.value) return false;
     if (!q) return true;
     return (
       ep.normalizedPath.toLowerCase().includes(q) ||
@@ -63,8 +159,9 @@ async function syncHistory(restart = false): Promise<void> {
     if (res.kind === "Ok") {
       const v = res.value;
       const tail = v.historyComplete ? "Histórico lido até o fim." : "Ainda há requisições a ler; sincronize de novo para continuar.";
+      const scopeNote = v.authorizedByScope > 0 ? ` ${v.authorizedByScope} endpoint(s) marcados como Autorizado pelo escopo declarado.` : "";
       sdk.window.showToast(
-        `${v.requestsScanned} requisição(ões) lidas nesta rodada; ${v.endpointsTotal} endpoint(s) no inventário (${v.newEndpoints} novo(s)). ${tail}`,
+        `${v.requestsScanned} requisição(ões) lidas nesta rodada; ${v.endpointsTotal} endpoint(s) no inventário (${v.newEndpoints} novo(s)).${scopeNote} ${tail}`,
         { variant: "success" },
       );
       emit("refresh");
@@ -81,7 +178,7 @@ async function addEndpoint(): Promise<void> {
     method: manualEp.method,
     host: manualEp.host,
     path: manualEp.path,
-    scopeClass: manualEp.scopeClass,
+    scopeClass: manualEp.scopeClass === "auto" ? undefined : manualEp.scopeClass,
   });
   if (res.kind === "Ok") {
     manualEp.host = "";
@@ -103,18 +200,6 @@ async function removeEndpoint(id: string): Promise<void> {
   if (res.kind === "Ok") emit("refresh");
 }
 
-async function saveQueueRow(item: RequestQueueItem): Promise<void> {
-  const res = await sdk.backend.updateQueueItem({
-    id: item.id,
-    queueStatus: item.queueStatus as QueueStatus,
-    profileName: item.profileName,
-    notes: item.notes,
-  });
-  if (res.kind === "Ok") {
-    sdk.window.showToast("Item da fila atualizado.", { variant: "success" });
-  }
-}
-
 function captureFromQueue(item: RequestQueueItem): void {
   openEvidencePreview(
     sdk,
@@ -122,8 +207,8 @@ function captureFromQueue(item: RequestQueueItem): void {
       mode: "request",
       requestId: item.caidoRequestId,
       title: `${item.method} ${item.host}${item.path}`,
-      caption: item.notes,
-      profileName: item.profileName,
+      caption: item.id === selectedQueueId.value ? queueForm.notes : item.notes,
+      profileName: item.id === selectedQueueId.value ? queueForm.profileName : item.profileName,
     },
     () => emit("refresh"),
   );
@@ -131,7 +216,140 @@ function captureFromQueue(item: RequestQueueItem): void {
 
 async function removeQueueRow(id: string): Promise<void> {
   const res = await sdk.backend.deleteQueueItem(id);
-  if (res.kind === "Ok") emit("refresh");
+  if (res.kind === "Ok") {
+    if (selectedQueueId.value === id) selectedQueueId.value = "";
+    emit("refresh");
+  }
+}
+
+// Fila: clicar numa requisição abre o conteúdo sanitizado ao lado, com as ações.
+const selectedQueueId = ref("");
+const selectedQueue = computed(() => props.queue.find((q) => q.id === selectedQueueId.value) ?? null);
+// Cópia local das anotações: recargas ao fundo (por exemplo, a leitura de JavaScript)
+// trocam a lista da fila, mas não apagam o que o auditor está digitando.
+const queueForm = reactive({ profileName: "", queueStatus: "queued" as QueueStatus, notes: "" });
+const queueFormBaseline = ref("");
+const queueFormDirty = computed(() => JSON.stringify(queueForm) !== queueFormBaseline.value);
+function loadQueueForm(item: RequestQueueItem): void {
+  queueForm.profileName = item.profileName;
+  queueForm.queueStatus = item.queueStatus as QueueStatus;
+  queueForm.notes = item.notes;
+  queueFormBaseline.value = JSON.stringify(queueForm);
+}
+const viewer = reactive({ loading: false, error: "", text: "", redactions: 0, truncated: false });
+
+async function openQueueItem(item: RequestQueueItem): Promise<void> {
+  if (item.id !== selectedQueueId.value && queueFormDirty.value && selectedQueue.value) {
+    await saveQueueForm(selectedQueue.value);
+  }
+  selectedQueueId.value = item.id;
+  loadQueueForm(item);
+  viewer.loading = true;
+  viewer.error = "";
+  viewer.text = "";
+  const res = await sdk.backend.previewEvidenceFromRequest(item.caidoRequestId);
+  if (selectedQueueId.value !== item.id) return; // outro item foi aberto enquanto carregava
+  if (res.kind === "Ok") {
+    viewer.text = res.value.sanitizedText;
+    viewer.redactions = res.value.redactionsCount;
+    viewer.truncated = res.value.truncated;
+  } else {
+    viewer.error = res.error;
+  }
+  viewer.loading = false;
+}
+
+function requestLabel(item: RequestQueueItem): string {
+  return `${item.method} ${item.host}${item.path}`;
+}
+
+function evidencesOfRequest(requestId: string): EvidenceRecord[] {
+  return props.evidences.filter((e) => e.caidoRequestId === requestId);
+}
+
+async function saveQueueForm(item: RequestQueueItem): Promise<void> {
+  const res = await sdk.backend.updateQueueItem({
+    id: item.id,
+    queueStatus: queueForm.queueStatus,
+    profileName: queueForm.profileName,
+    notes: queueForm.notes,
+  });
+  if (res.kind === "Ok") {
+    queueFormBaseline.value = JSON.stringify(queueForm);
+    sdk.window.showToast("Anotações da fila salvas.", { variant: "success" });
+    emit("refresh");
+  } else {
+    sdk.window.showToast(res.error, { variant: "error" });
+  }
+}
+
+async function markAnalyzed(item: RequestQueueItem): Promise<void> {
+  if (item.id === selectedQueueId.value) {
+    queueForm.queueStatus = "analyzed";
+    await saveQueueForm(item);
+    return;
+  }
+  await sdk.backend.updateQueueItem({ id: item.id, queueStatus: "analyzed", profileName: item.profileName, notes: item.notes });
+  emit("refresh");
+}
+
+// Captura a evidência pela prévia e, ao salvar, abre uma vulnerabilidade nova já vinculada a ela.
+function createFindingFromQueue(item: RequestQueueItem): void {
+  openEvidencePreview(
+    sdk,
+    {
+      mode: "request",
+      requestId: item.caidoRequestId,
+      title: requestLabel(item),
+      caption: queueForm.notes,
+      profileName: queueForm.profileName,
+    },
+    (ev) => {
+      const notes = queueForm.notes.trim();
+      void markAnalyzed(item);
+      emit("createFinding", {
+        title: notes || requestLabel(item),
+        evidenceIds: [ev.id],
+        affectedAssets: requestLabel(item),
+        description: notes,
+      });
+    },
+  );
+}
+
+// Evidências: vínculo com vulnerabilidades, para a evidência sair no relatório.
+function findingsLinkedTo(evId: string): FindingRecord[] {
+  return props.findings.filter((f) => f.linkedEvidenceIds.includes(evId));
+}
+
+function findingLabel(f: FindingRecord): string {
+  return `${f.auditIssueRef ? `${f.auditIssueRef} · ` : ""}${f.title || "Sem título"}`;
+}
+
+async function setLink(evId: string, findingId: string, linked: boolean): Promise<void> {
+  if (!findingId) return;
+  const res = await sdk.backend.linkEvidenceToFinding(evId, findingId, linked);
+  if (res.kind === "Ok") {
+    sdk.window.showToast(linked ? "Evidência vinculada à vulnerabilidade." : "Vínculo removido.", { variant: "success" });
+    emit("refresh");
+  } else {
+    sdk.window.showToast(res.error, { variant: "error" });
+  }
+}
+
+function onLinkSelect(evId: string, event: Event): void {
+  const sel = event.target as HTMLSelectElement;
+  const findingId = sel.value;
+  sel.value = "";
+  void setLink(evId, findingId, true);
+}
+
+function createFindingFromEvidence(ev: EvidenceRecord): void {
+  emit("createFinding", {
+    title: ev.caption.trim() || ev.title,
+    evidenceIds: [ev.id],
+    affectedAssets: ev.originType === "caido_http" ? ev.title : "",
+  });
 }
 
 function saveManualEvidence(): void {
@@ -177,6 +395,9 @@ async function removeEvidence(id: string): Promise<void> {
       <button class="eht-subtab" :class="{ 'eht-subtab--active': subTab === 'evidences' }" @click="subTab = 'evidences'">
         Evidências sanitizadas ({{ props.evidences.length }})
       </button>
+      <button class="eht-subtab" :class="{ 'eht-subtab--active': subTab === 'javascript' }" @click="subTab = 'javascript'">
+        JavaScript
+      </button>
     </div>
 
     <!-- SUB-ABA 1: ENDPOINTS -->
@@ -185,6 +406,10 @@ async function removeEvidence(id: string): Promise<void> {
         <div class="eht-section-head">
           <h3 class="eht-section-title">Inventário de hosts e endpoints</h3>
           <div style="display: flex; gap: 8px;">
+            <label class="eht-btn eht-btn--sm" style="cursor: pointer;">
+              Importar OpenAPI
+              <input type="file" accept=".json,.yaml,.yml" style="display: none;" @change="onOpenApiFile" />
+            </label>
             <button class="eht-btn eht-btn--sm" :disabled="syncing" @click="syncHistory(true)">Ler de novo desde o início</button>
             <button class="eht-btn eht-btn--primary" :disabled="syncing" @click="syncHistory(false)">
               {{ syncing ? "Sincronizando..." : "Sincronizar histórico" }}
@@ -192,10 +417,41 @@ async function removeEvidence(id: string): Promise<void> {
           </div>
         </div>
         <p class="eht-note" style="margin: 0 0 12px 0;">
-          {{ coverageText }} Endpoints novos entram como Pendente até você classificar o escopo.
+          {{ coverageText }} Endpoints de hosts declarados no cadastro do alvo entram como Autorizado; os demais, como Pendente, até você classificar.
         </p>
 
-        <div class="eht-grid-4" style="margin-bottom: 12px; align-items: end;">
+        <div v-if="openApi" class="eht-section" style="margin: 0 0 14px 0;">
+          <strong style="display: block; margin-bottom: 6px;">
+            Importar {{ openApi.fileName }}
+            <span v-if="openApi.data.title"> · {{ openApi.data.title }}</span>
+            <span v-if="openApi.data.version"> {{ openApi.data.version }}</span>
+          </strong>
+          <p class="eht-note" style="margin: 0 0 6px 0; font-variant-numeric: tabular-nums;">
+            {{ openApi.data.specKind === "openapi3" ? "OpenAPI 3" : "Swagger 2.0" }} ·
+            {{ openApi.data.operations.length }} operação(ões)
+            <span v-if="openApi.data.truncated"> (limite atingido; o restante foi ignorado)</span>.
+            Servidores: {{ openApi.data.servers.length > 0 ? openApi.data.servers.join(", ") : "nenhum declarado" }}.
+          </p>
+          <p class="eht-note" style="margin: 0 0 10px 0;">
+            Os endpoints entram com zero ocorrências, como documentados e ainda não vistos no tráfego.
+            Hosts declarados no cadastro do alvo entram como Autorizado; os demais, como Pendente.
+          </p>
+          <div v-if="openApiNeedsHost" class="eht-field" style="margin-bottom: 10px; max-width: 420px;">
+            <label class="eht-label">Host para as rotas sem servidor absoluto</label>
+            <input v-model="openApiHost" class="eht-input" list="eht-known-hosts" placeholder="Ex.: api.exemplo.test" />
+            <datalist id="eht-known-hosts">
+              <option v-for="h in uniqueHosts" :key="h" :value="h" />
+            </datalist>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="eht-btn eht-btn--primary" :disabled="importingOpenApi" @click="confirmOpenApiImport">
+              {{ importingOpenApi ? "Incluindo..." : "Incluir no inventário" }}
+            </button>
+            <button class="eht-btn" :disabled="importingOpenApi" @click="openApi = null">Cancelar</button>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 12px; align-items: end;">
           <div class="eht-field">
             <label class="eht-label">Buscar rota ou host</label>
             <input v-model="search" class="eht-input" placeholder="Ex.: /api/v1, graphql..." />
@@ -217,6 +473,16 @@ async function removeEvidence(id: string): Promise<void> {
               <option value="pending">Pendente</option>
             </select>
           </div>
+          <div class="eht-field">
+            <label class="eht-label">Origem</label>
+            <select v-model="originFilter" class="eht-select">
+              <option value="">Todas</option>
+              <option value="history">Histórico</option>
+              <option value="manual">Manual</option>
+              <option value="openapi">OpenAPI</option>
+              <option value="javascript">JavaScript</option>
+            </select>
+          </div>
           <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; padding-bottom: 6px; cursor: pointer;">
             <input v-model="hideStatic" type="checkbox" />
             Ocultar arquivos estáticos (.png, .css, fontes)
@@ -234,6 +500,7 @@ async function removeEvidence(id: string): Promise<void> {
           <input v-model="manualEp.host" class="eht-input" placeholder="Host (ex.: api.exemplo.com)" />
           <input v-model="manualEp.path" class="eht-input" placeholder="Caminho (ex.: /v1/contratos/{id})" />
           <select v-model="manualEp.scopeClass" class="eht-select">
+            <option value="auto">Pelo escopo declarado</option>
             <option value="pending">Pendente</option>
             <option value="authorized">Autorizado</option>
             <option value="dependency">Dependência</option>
@@ -264,6 +531,17 @@ async function removeEvidence(id: string): Promise<void> {
                 {{ ep.normalizedPath }}
                 <span v-if="ep.operationDiscriminator" class="eht-badge eht-badge--neutral" style="margin-left: 6px;">
                   {{ ep.operationDiscriminator }}
+                </span>
+                <span v-if="ep.originSource !== 'history'" class="eht-badge eht-badge--info" style="margin-left: 6px;">
+                  {{ ORIGIN_LABELS[ep.originSource] }}
+                </span>
+                <span
+                  v-if="ep.hitCount === 0"
+                  class="eht-badge eht-badge--parcial"
+                  style="margin-left: 6px;"
+                  title="Documentado ou encontrado em código, mas ainda não apareceu no tráfego capturado"
+                >
+                  Não visto no tráfego
                 </span>
               </td>
               <td>{{ ep.hitCount }}</td>
@@ -300,50 +578,123 @@ async function removeEvidence(id: string): Promise<void> {
       <div v-if="props.queue.length === 0" class="eht-note">
         Nenhuma requisição na fila. No <strong>HTTP History</strong> ou no <strong>Replay</strong>, clique com o botão direito em uma requisição e escolha <strong>EHT: Salvar na fila de análise</strong>.
       </div>
-      <table v-else class="eht-table">
-        <thead>
-          <tr>
-            <th style="width: 28%;">Requisição</th>
-            <th style="width: 15%;">Perfil</th>
-            <th style="width: 14%;">Situação</th>
-            <th>Anotações</th>
-            <th style="width: 190px;">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="item in props.queue" :key="item.id">
-            <td>
-              <div class="eht-mono"><strong>{{ item.method }}</strong> {{ item.host }}{{ item.path }}</div>
-              <div class="eht-note" style="margin-top: 2px;">Status HTTP: {{ item.statusCode ?? "—" }} · ID {{ item.caidoRequestId }}</div>
-            </td>
-            <td>
-              <input v-model="item.profileName" class="eht-input" list="eht-profiles-list" placeholder="Perfil" />
-            </td>
-            <td>
-              <select v-model="item.queueStatus" class="eht-select">
+      <div v-else style="display: grid; grid-template-columns: minmax(300px, 2fr) minmax(360px, 3fr); gap: 14px; align-items: start;">
+        <table class="eht-table">
+          <thead>
+            <tr>
+              <th>Requisição</th>
+              <th style="width: 110px;">Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="item in props.queue"
+              :key="item.id"
+              class="eht-row--clickable"
+              :class="{ 'eht-row--selected': item.id === selectedQueueId }"
+              @click="openQueueItem(item)"
+            >
+              <td>
+                <div class="eht-mono"><strong>{{ item.method }}</strong> {{ item.host }}{{ item.path }}</div>
+                <div class="eht-note" style="margin-top: 2px;">
+                  Status HTTP {{ item.statusCode ?? "—" }}
+                  <span v-if="item.profileName"> · {{ item.profileName }}</span>
+                  <span v-if="evidencesOfRequest(item.caidoRequestId).length > 0">
+                    · {{ evidencesOfRequest(item.caidoRequestId).length }} evidência(s)
+                  </span>
+                </div>
+              </td>
+              <td>
+                <span
+                  class="eht-badge"
+                  :class="{
+                    'eht-badge--info': item.queueStatus === 'queued',
+                    'eht-badge--parcial': item.queueStatus === 'in_analysis',
+                    'eht-badge--ok': item.queueStatus === 'analyzed',
+                    'eht-badge--neutral': item.queueStatus === 'archived',
+                  }"
+                >
+                  {{ { queued: "Na fila", in_analysis: "Em análise", analyzed: "Analisada", archived: "Arquivada" }[item.queueStatus] }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div v-if="!selectedQueue" class="eht-section" style="margin: 0;">
+          <p class="eht-note" style="margin: 0;">Clique em uma requisição para ler o conteúdo e decidir o que fazer com ela.</p>
+        </div>
+
+        <div v-else class="eht-section" style="margin: 0;">
+          <div class="eht-section-head" style="margin-bottom: 8px;">
+            <div class="eht-mono" style="word-break: break-all;">
+              <strong>{{ selectedQueue.method }}</strong> {{ selectedQueue.host }}{{ selectedQueue.path }}
+            </div>
+            <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeQueueRow(selectedQueue.id)">Remover da fila</button>
+          </div>
+
+          <div class="eht-grid-3" style="margin-bottom: 10px; align-items: end;">
+            <div class="eht-field">
+              <label class="eht-label">Perfil</label>
+              <input v-model="queueForm.profileName" class="eht-input" list="eht-profiles-list" placeholder="Perfil" />
+            </div>
+            <div class="eht-field">
+              <label class="eht-label">Situação</label>
+              <select v-model="queueForm.queueStatus" class="eht-select">
                 <option value="queued">Na fila</option>
                 <option value="in_analysis">Em análise</option>
                 <option value="analyzed">Analisada</option>
                 <option value="archived">Arquivada</option>
               </select>
-            </td>
-            <td>
-              <input v-model="item.notes" class="eht-input" placeholder="Hipótese ou observação" />
-            </td>
-            <td>
-              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                <button class="eht-btn eht-btn--sm" @click="saveQueueRow(item)">Salvar</button>
-                <button class="eht-btn eht-btn--sm eht-btn--primary" @click="captureFromQueue(item)">Capturar</button>
-                <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeQueueRow(item.id)">×</button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+            </div>
+            <div class="eht-field">
+              <button class="eht-btn" :disabled="!queueFormDirty" @click="saveQueueForm(selectedQueue)">
+                {{ queueFormDirty ? "Salvar anotações" : "Anotações salvas" }}
+              </button>
+            </div>
+          </div>
+          <div class="eht-field" style="margin-bottom: 10px;">
+            <label class="eht-label">Anotações</label>
+            <input v-model="queueForm.notes" class="eht-input" placeholder="Hipótese ou observação" />
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+            <button class="eht-btn eht-btn--primary" @click="captureFromQueue(selectedQueue)">Transformar em evidência</button>
+            <button class="eht-btn" @click="createFindingFromQueue(selectedQueue)">Criar vulnerabilidade com esta requisição</button>
+          </div>
+
+          <div v-if="evidencesOfRequest(selectedQueue.caidoRequestId).length > 0" class="eht-note" style="margin: 0 0 10px 0;">
+            Evidências já capturadas desta requisição:
+            <span v-for="ev in evidencesOfRequest(selectedQueue.caidoRequestId)" :key="ev.id" style="margin-right: 8px;">
+              <strong>{{ ev.title }}</strong>
+              <template v-if="findingsLinkedTo(ev.id).length > 0">
+                (vinculada a {{ findingsLinkedTo(ev.id).map(findingLabel).join(", ") }})
+              </template>
+              <template v-else>(sem vulnerabilidade vinculada)</template>
+            </span>
+          </div>
+
+          <div class="eht-note" style="margin: 0 0 6px 0;">
+            Conteúdo com a mesma sanitização das evidências.
+            <span v-if="!viewer.loading && !viewer.error">{{ viewer.redactions }} ocultação(ões).</span>
+            <span v-if="viewer.truncated"> A captura foi cortada por tamanho.</span>
+          </div>
+          <div v-if="viewer.loading" class="eht-note">Carregando a requisição do histórico do Caido…</div>
+          <div v-else-if="viewer.error" class="eht-note" style="color: var(--eht-err-fg);">{{ viewer.error }}</div>
+          <pre v-else class="eht-pre" style="max-height: 520px; overflow: auto;">{{ viewer.text }}</pre>
+        </div>
+      </div>
       <datalist id="eht-profiles-list">
         <option v-for="p in props.profileNames" :key="p" :value="p" />
       </datalist>
     </div>
+
+    <JsAnalysisPanel
+      v-else-if="subTab === 'javascript'"
+      :endpoints="props.endpoints"
+      @refresh="emit('refresh')"
+      @create-finding="(seed) => emit('createFinding', seed)"
+    />
 
     <!-- SUB-ABA 3: EVIDÊNCIAS -->
     <div v-else class="eht-section">
@@ -392,6 +743,35 @@ async function removeEvidence(id: string): Promise<void> {
         <div class="eht-note" style="margin-top: 0;">
           SHA-256: <span class="eht-mono">{{ ev.sanitizedSha256.slice(0, 24) }}…</span>
           <span v-if="ev.caption"> · {{ ev.caption }}</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0;">
+          <span class="eht-label" style="margin: 0;">Vulnerabilidades:</span>
+          <span v-if="findingsLinkedTo(ev.id).length === 0" class="eht-badge eht-badge--parcial">
+            Sem vínculo; não sai no relatório
+          </span>
+          <span v-for="f in findingsLinkedTo(ev.id)" :key="f.id" class="eht-badge eht-badge--info">
+            {{ findingLabel(f) }}
+            <button
+              type="button"
+              title="Remover vínculo"
+              style="margin-left: 4px; border: 0; background: transparent; color: inherit; cursor: pointer; font-weight: 700;"
+              @click="setLink(ev.id, f.id, false)"
+            >
+              ×
+            </button>
+          </span>
+          <select
+            v-if="props.findings.some((f) => !f.linkedEvidenceIds.includes(ev.id))"
+            class="eht-select"
+            style="width: auto; padding: 3px 8px; font-size: 12px;"
+            @change="onLinkSelect(ev.id, $event)"
+          >
+            <option value="">Vincular a uma vulnerabilidade…</option>
+            <option v-for="f in props.findings.filter((x) => !x.linkedEvidenceIds.includes(ev.id))" :key="f.id" :value="f.id">
+              {{ findingLabel(f) }}
+            </option>
+          </select>
+          <button class="eht-btn eht-btn--sm" @click="createFindingFromEvidence(ev)">Criar vulnerabilidade com esta evidência</button>
         </div>
         <pre class="eht-pre">{{ ev.sanitizedText }}</pre>
       </div>

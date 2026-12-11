@@ -8,6 +8,7 @@ import {
   FindingRecordSchema,
   WorkspaceSnapshotSchema,
   buildEndpointKey,
+  hostInDeclaredScope,
   err,
   normalizeExecution,
   ok,
@@ -27,8 +28,12 @@ import {
   type WorkspaceSnapshot,
 } from "@eht/shared";
 import {
+  applyDeclaredScope,
   AUDITOR_SETTING_KEY,
+  collapseJsAnyDuplicates,
+  insertDiscoveredEndpoints,
   getDb,
+  loadDeclaredScope,
   getSetting,
   loadWorkspaceSnapshot,
   setSetting,
@@ -36,6 +41,7 @@ import {
   withTransaction,
 } from "./db.ts";
 import { writeImportedSnapshot, type MiniDb } from "./importer.ts";
+import { considerForJs, initJsWorker, isJsAutoEnabled, loadJsState, scanHistoryForJs, setJsAuto } from "./jsWorker.ts";
 import type { BackendSDK } from "./types.ts";
 
 let activeProjectId: string | null = null;
@@ -89,6 +95,15 @@ export async function init(sdk: BackendSDK): Promise<void> {
   activeProjectName = initialProject ? initialProject.getName() : null;
 
   await getDb(sdk);
+
+  await initJsWorker(sdk, () => activeProjectId);
+
+  // Detecção passiva de JavaScript: só confere caminho, status e Content-Type e guarda o ID.
+  // A leitura do arquivo acontece fora do gancho (ver jsWorker.ts).
+  sdk.events.onInterceptResponse((_sdk, request, response) => {
+    if (!isJsAutoEnabled() || !activeProjectId) return;
+    considerForJs(activeProjectId, request.getId(), request.getPath(), response.getHeader("content-type")?.[0], response.getCode());
+  });
 
   sdk.events.onProjectChange((_sdk, project) => {
     activeProjectId = project ? project.getId() : null;
@@ -166,6 +181,9 @@ export async function init(sdk: BackendSDK): Promise<void> {
         eng.updatedAt,
       );
     });
+    // Hosts declarados no alvo passam a valer para os endpoints que ainda estão Pendentes.
+    const promoted = await withSerializedWrite(() => applyDeclaredScope(db, eng.caidoProjectId));
+    if (promoted > 0) sdk.api.send("eht:workspace-updated", "scope");
     return ok(eng);
   });
 
@@ -232,6 +250,9 @@ export async function init(sdk: BackendSDK): Promise<void> {
         for (const item of page.items) {
           requestsScanned++;
           const req = item.request;
+          if (isJsAutoEnabled() && item.response) {
+            considerForJs(projectId, req.getId(), req.getPath(), item.response.getHeader("content-type")?.[0], item.response.getCode());
+          }
           const bodyObj = req.getBody();
           const bodyText = bodyObj ? bodyObj.toText() : undefined;
           const scheme = req.getTls() ? "https" : "http";
@@ -282,13 +303,14 @@ export async function init(sdk: BackendSDK): Promise<void> {
 
       const nowIso = new Date().toISOString();
       const requestsScannedTotal = previousTotal + requestsScanned;
+      let authorizedByScope = 0;
       await withSerializedWrite(() =>
         withTransaction(db, async () => {
           // Ao recomeçar do zero, as contagens vindas do histórico voltam a zero antes da soma,
           // para que endpoints vistos só nas páginas seguintes não fiquem com a contagem antiga.
           if (restarted) {
             await (
-              await db.prepare("UPDATE endpoints SET hit_count = 0 WHERE caido_project_id = ? AND origin_source = 'history';")
+              await db.prepare("UPDATE endpoints SET hit_count = 0 WHERE caido_project_id = ? AND origin_source <> 'manual';")
             ).run(projectId);
           }
           // Endpoint novo nasce "Pendente": a classificação de escopo é decisão do auditor.
@@ -321,6 +343,11 @@ export async function init(sdk: BackendSDK): Promise<void> {
             );
           }
 
+          // Rota vinda de JavaScript sem método some quando a mesma rota aparece no tráfego.
+          await collapseJsAnyDuplicates(db, projectId);
+          // Endpoint de host declarado no cadastro do alvo entra como Autorizado.
+          authorizedByScope = await applyDeclaredScope(db, projectId);
+
           const cpStmt = await db.prepare(`
             INSERT INTO sync_checkpoints (caido_project_id, last_cursor, last_synced_at, requests_scanned_total, history_complete)
             VALUES (?, ?, ?, ?, ?)
@@ -347,6 +374,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
         restarted,
         endpointsTotal: afterCount,
         newEndpoints: Math.max(0, afterCount - beforeCount),
+        authorizedByScope,
         durationMs: Date.now() - started,
       });
     },
@@ -362,6 +390,11 @@ export async function init(sdk: BackendSDK): Promise<void> {
     const key = buildEndpointKey({ scheme, host: hostClean, port, method: input.method || "GET", path: rawPath });
     const nowIso = new Date().toISOString();
     const id = `ep-${crypto.createHash("sha256").update(`${activeProjectId}:${key.compositeKey}`).digest("hex").slice(0, 16)}`;
+    const dbForScope = await getDb(sdk);
+    // Sem classificação escolhida, vale o escopo declarado no cadastro do alvo.
+    const autoScope: ScopeClass = hostInDeclaredScope(key.host, await loadDeclaredScope(dbForScope, activeProjectId))
+      ? "authorized"
+      : "pending";
     const record: EndpointRecord = {
       id,
       caidoProjectId: activeProjectId,
@@ -373,7 +406,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
       operationDiscriminator: key.operationDiscriminator,
       sampleUrl: `${key.scheme}://${key.host}${rawPath}`,
       originSource: "manual",
-      scopeClass: input.scopeClass ?? "pending",
+      scopeClass: input.scopeClass ?? autoScope,
       isStaticNoise: key.isStaticNoise,
       hitCount: 1,
       lastSeenAt: nowIso,
@@ -387,7 +420,12 @@ export async function init(sdk: BackendSDK): Promise<void> {
           scope_class, is_static_noise, hit_count, last_seen_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?, 1, ?)
         ON CONFLICT(caido_project_id, composite_key) DO UPDATE SET
-          scope_class = excluded.scope_class,
+          scope_class = ${
+            input.scopeClass
+              ? "excluded.scope_class"
+              : // Sem escolha explícita, só um endpoint Pendente recebe a classificação automática.
+                "CASE WHEN endpoints.scope_class = 'pending' THEN excluded.scope_class ELSE endpoints.scope_class END"
+          },
           last_seen_at = excluded.last_seen_at;
       `);
       await stmt.run(
@@ -407,6 +445,50 @@ export async function init(sdk: BackendSDK): Promise<void> {
       );
     });
     return ok(record);
+  });
+
+  // Inclusão em lote de endpoints vindos de especificação OpenAPI ou de análise de JavaScript.
+  // Endpoint já conhecido não muda de origem nem de escopo. Novo entra com zero ocorrências:
+  // está documentado, mas ainda não apareceu no tráfego.
+  sdk.api.register("importEndpointsBatch", async (_sdk, input) => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const projectId = activeProjectId;
+    const source = input?.source === "javascript" ? "javascript" : "openapi";
+    const list = Array.isArray(input?.endpoints) ? input.endpoints.slice(0, 5000) : [];
+    if (list.length === 0) return err("Nenhum endpoint para incluir.");
+    const db = await getDb(sdk);
+    const nowIso = new Date().toISOString();
+    let added = 0;
+    let alreadyKnown = 0;
+    let authorizedByScope = 0;
+    await withSerializedWrite(() =>
+      withTransaction(db, async () => {
+        const r = await insertDiscoveredEndpoints(db, projectId, source, list, nowIso);
+        added = r.added;
+        alreadyKnown = r.alreadyKnown;
+        authorizedByScope = await applyDeclaredScope(db, projectId);
+      }),
+    );
+    return ok({ received: list.length, added, alreadyKnown, authorizedByScope });
+  });
+
+  sdk.api.register("getJsAnalysisState", async () => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    return ok(await loadJsState(sdk, activeProjectId));
+  });
+
+  sdk.api.register("setJsAutoAnalysis", async (_sdk, enabled: boolean) => {
+    await setJsAuto(enabled === true);
+    return ok(isJsAutoEnabled());
+  });
+
+  sdk.api.register("analyzeJsFromHistory", async () => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    try {
+      return ok(await scanHistoryForJs(sdk, activeProjectId));
+    } catch (e) {
+      return err(`Não foi possível ler o histórico: ${String(e)}`);
+    }
   });
 
   sdk.api.register("updateEndpointScope", async (_sdk, endpointId: string, scopeClass: ScopeClass): Promise<Result<boolean>> => {
@@ -784,6 +866,47 @@ export async function init(sdk: BackendSDK): Promise<void> {
     });
     return ok(f);
   });
+
+  sdk.api.register(
+    "linkEvidenceToFinding",
+    async (_sdk, evidenceId: string, findingId: string, linked: boolean): Promise<Result<FindingRecord>> => {
+      if (!activeProjectId) return err("Selecione um projeto no Caido.");
+      const projectId = activeProjectId;
+      const db = await getDb(sdk);
+      const ev = await (
+        await db.prepare("SELECT id FROM evidences WHERE id = ? AND caido_project_id = ?;")
+      ).get<{ id: string }>(evidenceId, projectId);
+      if (!ev) return err("Evidência não encontrada neste projeto.");
+      const nowIso = new Date().toISOString();
+      const by = await auditorName();
+      // Leitura e gravação dentro da mesma vez na fila, para dois cliques rápidos não perderem vínculo.
+      const found = await withSerializedWrite(async () => {
+        const row = await (
+          await db.prepare("SELECT linked_evidence_ids_json AS l FROM findings WHERE id = ? AND caido_project_id = ?;")
+        ).get<{ l: string }>(findingId, projectId);
+        if (!row) return false;
+        let ids: string[] = [];
+        try {
+          const parsed = JSON.parse(String(row.l ?? "[]"));
+          if (Array.isArray(parsed)) ids = parsed.map(String);
+        } catch {
+          ids = [];
+        }
+        const next = linked ? Array.from(new Set([...ids, evidenceId])) : ids.filter((x) => x !== evidenceId);
+        await (
+          await db.prepare(
+            "UPDATE findings SET linked_evidence_ids_json = ?, updated_at = ?, updated_by = ? WHERE id = ? AND caido_project_id = ?;",
+          )
+        ).run(JSON.stringify(next), nowIso, by, findingId, projectId);
+        return true;
+      });
+      if (!found) return err("Vulnerabilidade não encontrada neste projeto.");
+      const snap = await loadWorkspaceSnapshot(sdk, projectId, activeProjectName);
+      const updated = snap.findings.find((f) => f.id === findingId);
+      if (!updated) return err("Vulnerabilidade não encontrada depois da gravação.");
+      return ok(updated);
+    },
+  );
 
   sdk.api.register("deleteFinding", async (_sdk, id: string): Promise<Result<boolean>> => {
     if (!activeProjectId) return err("Nenhum projeto ativo.");

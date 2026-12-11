@@ -8,6 +8,9 @@ z.config({ jitless: true });
 export { z };
 export * from "./sanitize.ts";
 export * from "./normalize.ts";
+export * from "./scope.ts";
+export * from "./openapi.ts";
+export * from "./jsextract.ts";
 
 export type Result<T> = { kind: "Ok"; value: T } | { kind: "Error"; error: string };
 export const ok = <T>(value: T): Result<T> => ({ kind: "Ok", value });
@@ -134,7 +137,8 @@ export const EndpointRecordSchema = z.object({
   normalizedPath: z.string(),
   operationDiscriminator: z.string(),
   sampleUrl: z.string(),
-  originSource: z.enum(["history", "manual"]),
+  // openapi: veio de especificação importada; javascript: rota encontrada em arquivo JS do tráfego.
+  originSource: z.enum(["history", "manual", "openapi", "javascript"]),
   scopeClass: ScopeClassSchema,
   isStaticNoise: z.boolean(),
   hitCount: z.number(),
@@ -276,6 +280,7 @@ export type SyncSurfaceResult = {
   restarted: boolean;
   endpointsTotal: number;
   newEndpoints: number;
+  authorizedByScope: number;
   durationMs: number;
 };
 
@@ -285,6 +290,36 @@ export type EvidencePreview = {
   redactionsCount: number;
   byKind: Record<string, number>;
   truncated: boolean;
+};
+
+// Resultado da leitura de um arquivo JavaScript do tráfego. Rotas já resolvidas para o host do arquivo.
+export type JsAssetRecord = {
+  id: string;
+  caidoRequestId: string;
+  url: string;
+  host: string;
+  bytes: number;
+  truncated: boolean;
+  endpoints: Array<{ method: string; scheme: string; host: string; port: number; path: string }>;
+  externalUrls: string[];
+  secrets: Array<{ kind: string; masked: string; line: number }>;
+  sourceMapUrl: string;
+  analyzedAt: string;
+};
+
+export type JsAnalysisState = {
+  autoEnabled: boolean;
+  pending: number;
+  assets: JsAssetRecord[];
+};
+
+// Rascunho de vulnerabilidade aberto a partir de outra tela (checklist, fila ou evidência).
+export type FindingSeed = {
+  title: string;
+  testId?: string;
+  evidenceIds?: string[];
+  affectedAssets?: string;
+  description?: string;
 };
 
 export type ImportInspection = {
@@ -489,6 +524,14 @@ export type API = {
   saveFinding: (input: FindingRecord) => Promise<Result<FindingRecord>>;
   deleteFinding: (id: string) => Promise<Result<boolean>>;
   createNativeCaidoFinding: (findingId: string, requestId: string) => Promise<Result<{ caidoFindingId: string }>>;
+  importEndpointsBatch: (input: {
+    source: "openapi" | "javascript";
+    endpoints: Array<{ method: string; scheme: string; host: string; port: number; path: string }>;
+  }) => Promise<Result<{ received: number; added: number; alreadyKnown: number; authorizedByScope: number }>>;
+  getJsAnalysisState: () => Promise<Result<JsAnalysisState>>;
+  setJsAutoAnalysis: (enabled: boolean) => Promise<Result<boolean>>;
+  analyzeJsFromHistory: () => Promise<Result<{ scanned: number; enqueued: number }>>;
+  linkEvidenceToFinding: (evidenceId: string, findingId: string, linked: boolean) => Promise<Result<FindingRecord>>;
   inspectImportJson: (jsonText: string) => Promise<Result<ImportInspection>>;
   importWorkspaceJson: (jsonText: string, confirmCrossProject?: boolean) => Promise<Result<WorkspaceSnapshot>>;
   saveFileFallback: (fileName: string, base64Content: string) => Promise<Result<{ savedPath: string; bytes: number }>>;

@@ -1,6 +1,10 @@
 import path from "path";
 import { open, type Database } from "sqlite";
+import crypto from "crypto";
 import {
+  buildEndpointKey,
+  declaredScopePatterns,
+  hostInDeclaredScope,
   SNAPSHOT_SCHEMA_VERSION,
   type ChecklistExecution,
   type EndpointRecord,
@@ -71,6 +75,48 @@ export async function setSetting(db: Database, key: string, value: string): Prom
 }
 
 export const AUDITOR_SETTING_KEY = "auditor_name";
+
+function parseJsonArray<T>(raw: unknown): T[] {
+  try {
+    const v = JSON.parse(String(raw ?? "[]"));
+    return Array.isArray(v) ? (v as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+// Escopo que o auditor declarou no cadastro do alvo (hosts e superfícies aplicáveis).
+export async function loadDeclaredScope(db: Database, projectId: string): Promise<string[]> {
+  const row = await (
+    await db.prepare("SELECT hosts_json, surfaces_json FROM engagements WHERE caido_project_id = ?;")
+  ).get<{ hosts_json: string; surfaces_json: string }>(projectId);
+  if (!row) return [];
+  return declaredScopePatterns({
+    hosts: parseJsonArray<{ domainOrIp: string }>(row.hosts_json),
+    surfaces: parseJsonArray<{ applicable: string; specificScope: string }>(row.surfaces_json),
+  });
+}
+
+// Promove a Autorizado os endpoints Pendentes cujo host está no escopo declarado.
+// Nunca rebaixa nem mexe em classificação feita à mão (Dependência, Excluído ou Autorizado).
+// Deve rodar dentro de withSerializedWrite.
+export async function applyDeclaredScope(db: Database, projectId: string): Promise<number> {
+  const patterns = await loadDeclaredScope(db, projectId);
+  if (patterns.length === 0) return 0;
+  const rows = await (
+    await db.prepare("SELECT DISTINCT host FROM endpoints WHERE caido_project_id = ? AND scope_class = 'pending';")
+  ).all<{ host: string }>(projectId);
+  const upd = await db.prepare(
+    "UPDATE endpoints SET scope_class = 'authorized' WHERE caido_project_id = ? AND scope_class = 'pending' AND host = ?;",
+  );
+  let promoted = 0;
+  for (const r of rows) {
+    if (!hostInDeclaredScope(String(r.host), patterns)) continue;
+    const res = await upd.run(projectId, String(r.host));
+    promoted += Number(res.changes ?? 0);
+  }
+  return promoted;
+}
 
 export function buildDefaultEngagement(projectId: string, projectName: string): Engagement {
   const now = new Date();
@@ -289,4 +335,94 @@ export async function loadWorkspaceSnapshot(
     executions,
     findings,
   };
+}
+
+
+export type DiscoveredEndpoint = { method: string; scheme: string; host: string; port: number; path: string };
+
+// Inclui endpoints vindos de OpenAPI ou de JavaScript. Endpoint já conhecido não muda.
+// Para JavaScript, rota já presente no mesmo host com qualquer método conta como conhecida,
+// porque o método costuma não aparecer no código. Novo entra Pendente e com zero ocorrências.
+// Deve rodar dentro de withSerializedWrite e de uma transação.
+export async function insertDiscoveredEndpoints(
+  db: Database,
+  projectId: string,
+  source: "openapi" | "javascript",
+  list: DiscoveredEndpoint[],
+  nowIso: string,
+): Promise<{ added: number; alreadyKnown: number }> {
+  const stmt = await db.prepare(`
+    INSERT OR IGNORE INTO endpoints (
+      id, caido_project_id, composite_key, scheme, host, port, method,
+      normalized_path, operation_discriminator, sample_url, origin_source,
+      scope_class, is_static_noise, hit_count, last_seen_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?);
+  `);
+  const samePath = await db.prepare(
+    "SELECT 1 AS x FROM endpoints WHERE caido_project_id = ? AND host = ? AND normalized_path = ? LIMIT 1;",
+  );
+  let added = 0;
+  let alreadyKnown = 0;
+  for (const e of list.slice(0, 5000)) {
+    const host = String(e.host ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/[/:].*$/, "");
+    const rawPath = String(e.path ?? "").trim();
+    if (!host || !rawPath.startsWith("/") || host.length > 253 || rawPath.length > 2000) continue;
+    const scheme = String(e.scheme ?? "https").toLowerCase() === "http" ? "http" : "https";
+    const port = Number.isInteger(e.port) && e.port > 0 && e.port < 65536 ? e.port : scheme === "http" ? 80 : 443;
+    const method = String(e.method ?? "GET").toUpperCase().slice(0, 16) || "ANY";
+    const key = buildEndpointKey({ scheme, host, port, method, path: rawPath });
+    if (source === "javascript" && (await samePath.get(projectId, key.host, key.normalizedPath))) {
+      alreadyKnown++;
+      continue;
+    }
+    const id = `ep-${crypto.createHash("sha256").update(`${projectId}:${key.compositeKey}`).digest("hex").slice(0, 16)}`;
+    const portSuffix = port === 80 || port === 443 ? "" : `:${port}`;
+    const res = await stmt.run(
+      id,
+      projectId,
+      key.compositeKey,
+      key.scheme,
+      key.host,
+      key.port,
+      key.method,
+      key.normalizedPath,
+      key.operationDiscriminator,
+      `${key.scheme}://${key.host}${portSuffix}${rawPath}`,
+      source,
+      key.isStaticNoise ? 1 : 0,
+      nowIso,
+    );
+    if (Number(res.changes ?? 0) > 0) added++;
+    else alreadyKnown++;
+  }
+  if (source === "openapi") await collapseJsAnyDuplicates(db, projectId);
+  return { added, alreadyKnown };
+}
+
+// Rota vinda de JavaScript com método desconhecido ("ANY") é substituída pela mesma rota com
+// método conhecido. Se o auditor já tinha classificado a rota "ANY", a classificação passa
+// para as rotas que ainda estão Pendentes. Deve rodar dentro de withSerializedWrite.
+export async function collapseJsAnyDuplicates(db: Database, projectId: string): Promise<void> {
+  const sameRoute = `
+    FROM endpoints a
+    WHERE a.caido_project_id = endpoints.caido_project_id
+      AND a.host = endpoints.host
+      AND a.normalized_path = endpoints.normalized_path
+  `;
+  await (
+    await db.prepare(`
+      UPDATE endpoints SET scope_class = (
+        SELECT a.scope_class ${sameRoute} AND a.method = 'ANY' AND a.origin_source = 'javascript' AND a.scope_class <> 'pending' LIMIT 1
+      )
+      WHERE caido_project_id = ? AND method <> 'ANY' AND scope_class = 'pending'
+        AND EXISTS (SELECT 1 ${sameRoute} AND a.method = 'ANY' AND a.origin_source = 'javascript' AND a.scope_class <> 'pending');
+    `)
+  ).run(projectId);
+  await (
+    await db.prepare(`
+      DELETE FROM endpoints
+      WHERE caido_project_id = ? AND method = 'ANY' AND origin_source = 'javascript'
+        AND EXISTS (SELECT 1 ${sameRoute} AND a.method <> 'ANY');
+    `)
+  ).run(projectId);
 }

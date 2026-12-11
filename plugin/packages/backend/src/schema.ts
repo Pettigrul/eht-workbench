@@ -49,6 +49,31 @@ export const MIGRATIONS: Array<{ version: number; sql: string }> = [
       UPDATE sync_checkpoints SET last_cursor = NULL;
     `,
   },
+  {
+    version: 3,
+    sql: `
+      -- Arquivos JavaScript lidos do tráfego. Guarda só o resultado da leitura:
+      -- rotas, URLs externas, indícios de segredo mascarados e referência a source map.
+      CREATE TABLE IF NOT EXISTS js_assets (
+        id TEXT PRIMARY KEY,
+        caido_project_id TEXT NOT NULL,
+        caido_request_id TEXT NOT NULL,
+        url TEXT NOT NULL,
+        host TEXT NOT NULL,
+        content_sha256 TEXT NOT NULL,
+        bytes INTEGER NOT NULL,
+        truncated INTEGER NOT NULL DEFAULT 0,
+        endpoints_json TEXT NOT NULL DEFAULT '[]',
+        external_urls_json TEXT NOT NULL DEFAULT '[]',
+        secrets_json TEXT NOT NULL DEFAULT '[]',
+        source_map_url TEXT NOT NULL DEFAULT '',
+        analyzed_at TEXT NOT NULL,
+        UNIQUE (caido_project_id, content_sha256)
+      );
+      CREATE INDEX IF NOT EXISTS idx_js_assets_project ON js_assets (caido_project_id);
+      CREATE INDEX IF NOT EXISTS idx_js_assets_request ON js_assets (caido_project_id, caido_request_id);
+    `,
+  },
 ];
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
 

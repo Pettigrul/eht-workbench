@@ -6,6 +6,7 @@ import {
   type EndpointRecord,
   type EvidenceRecord,
   type FindingRecord,
+  type FindingSeed,
 } from "@eht/shared";
 import { useDirty } from "../composables/useDirty.ts";
 import { useSDK } from "../plugins/sdk.ts";
@@ -15,7 +16,7 @@ const props = defineProps<{
   findings: FindingRecord[];
   evidences: EvidenceRecord[];
   endpoints: EndpointRecord[];
-  draftSeed: { title: string; testId: string } | null;
+  draftSeed: FindingSeed | null;
 }>();
 
 const emit = defineEmits<{
@@ -66,7 +67,7 @@ function emptyFinding(): FindingRecord {
 const form = reactive<FindingRecord>(emptyFinding());
 const { isDirty, markClean } = useDirty(form);
 
-type PendingAction = { kind: "select"; finding: FindingRecord } | { kind: "new"; seed?: { title: string; testId: string } };
+type PendingAction = { kind: "select"; finding: FindingRecord } | { kind: "new"; seed?: FindingSeed };
 const pending = ref<PendingAction | null>(null);
 
 function selectFinding(f: FindingRecord): void {
@@ -75,15 +76,19 @@ function selectFinding(f: FindingRecord): void {
   markClean();
 }
 
-function startNewFinding(seed?: { title: string; testId: string }): void {
+function startNewFinding(seed?: FindingSeed): void {
   selectedId.value = "";
-  const fresh = emptyFinding();
-  if (seed) {
-    fresh.title = seed.title;
-    fresh.linkedTestIds = [seed.testId];
-  }
-  Object.assign(form, fresh);
+  Object.assign(form, emptyFinding());
   markClean();
+  // O conteúdo trazido de outra tela conta como alteração não salva,
+  // para não se perder se o auditor trocar de item antes de salvar.
+  if (seed) {
+    form.title = seed.title;
+    if (seed.testId) form.linkedTestIds = [seed.testId];
+    if (seed.evidenceIds) form.linkedEvidenceIds = [...seed.evidenceIds];
+    if (seed.affectedAssets) form.affectedAssets = seed.affectedAssets;
+    if (seed.description) form.description = seed.description;
+  }
 }
 
 function runAction(action: PendingAction): void {

@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  declaredScopePatterns,
+  analyzeJavaScript,
   evaluateQualityGates,
+  isJavaScriptResponse,
+  maskSecret,
+  extractOpenApiOperations,
+  hostInDeclaredScope,
   normalizeExecution,
   sanitizeHttpText,
   truncateWithMarker,
@@ -165,4 +171,127 @@ test("sanitização cobre fragmento de URL, JSON escapado, JSON em URL, atributo
     assert.doesNotMatch(r.sanitized, /opacoABC123xyz|segredo-/, `segredo à mostra em: ${r.sanitized}`);
     assert.equal(sanitizeHttpText(r.sanitized, "teste").sanitized, r.sanitized, "idempotente");
   }
+});
+
+test("escopo declarado: host exato e curinga de subdomínio", () => {
+  const patterns = declaredScopePatterns({
+    hosts: [{ domainOrIp: "https://app.exemplo.test/login" }, { domainOrIp: "*.api.exemplo.test" }, { domainOrIp: "10.0.0.5:8443" }],
+    surfaces: [
+      { applicable: "Sim", specificScope: "portal.exemplo.test, /caminho" },
+      { applicable: "Não", specificScope: "fora.exemplo.test" },
+    ],
+  });
+  assert.ok(hostInDeclaredScope("app.exemplo.test", patterns));
+  assert.ok(hostInDeclaredScope("APP.exemplo.test:443", patterns));
+  assert.ok(hostInDeclaredScope("v1.api.exemplo.test", patterns));
+  assert.ok(hostInDeclaredScope("10.0.0.5", patterns));
+  assert.ok(hostInDeclaredScope("portal.exemplo.test", patterns));
+  assert.ok(!hostInDeclaredScope("api.exemplo.test", patterns), "curinga não cobre o domínio-base");
+  assert.ok(!hostInDeclaredScope("outro.app.exemplo.test", patterns), "host exato não cobre subdomínio");
+  assert.ok(!hostInDeclaredScope("fora.exemplo.test", patterns), "superfície não aplicável fica fora");
+  assert.ok(!hostInDeclaredScope("app.exemplo.test.atacante.test", patterns));
+});
+
+test("OpenAPI 3: servidores com variável, caminho-base e parâmetro viram rotas do inventário", () => {
+  const r = extractOpenApiOperations({
+    openapi: "3.0.3",
+    info: { title: "API sintética", version: "1.0" },
+    servers: [
+      { url: "https://{ambiente}.exemplo.test/v1", variables: { ambiente: { default: "api" } } },
+      { url: "/relativo" },
+    ],
+    paths: {
+      "/contratos/{contratoId}": { get: { summary: "Detalhe" }, delete: {} },
+      "/saude": { get: {} },
+    },
+  });
+  assert.equal(r.specKind, "openapi3");
+  assert.ok(r.hasRelativeServer);
+  const abs = r.operations.filter((o) => o.host);
+  assert.deepEqual(
+    abs.map((o) => `${o.method} ${o.scheme}://${o.host}:${o.port}${o.path}`).sort(),
+    [
+      "DELETE https://api.exemplo.test:443/v1/contratos/{id}",
+      "GET https://api.exemplo.test:443/v1/contratos/{id}",
+      "GET https://api.exemplo.test:443/v1/saude",
+    ],
+  );
+  assert.ok(r.operations.some((o) => !o.host && o.path === "/relativo/saude"));
+});
+
+test("Swagger 2.0: host, basePath e esquemas", () => {
+  const r = extractOpenApiOperations({
+    swagger: "2.0",
+    host: "legado.exemplo.test:8443",
+    basePath: "/api",
+    schemes: ["https"],
+    paths: { "/clientes": { post: {} } },
+  });
+  assert.deepEqual(r.operations, [
+    { method: "POST", scheme: "https", host: "legado.exemplo.test", port: 8443, path: "/api/clientes", summary: "" },
+  ]);
+});
+
+test("arquivo que não é OpenAPI é recusado com mensagem clara", () => {
+  assert.throws(() => extractOpenApiOperations({ nome: "qualquer" }), /OpenAPI 3.x nem Swagger 2.0/);
+});
+
+test("JavaScript: rotas, método inferido, URL absoluta, segredo mascarado e source map", () => {
+  const js = [
+    'var a="/api/v1/contratos";axios.post("/api/v2/pagamentos",{});',
+    "const u=`/api/v1/usuarios/${uid}/perfil`; var img=\"/static/logo.png\"; var root=\"/\";",
+    'var api="https://api.exemplo.test/v1/saldo"; r({url:"/auth/token",method:"POST"});',
+    'var k="AKIAABCDEFGHIJKLMNOP"; var apiKey="valor_sintetico_123456"; var t={token:"YOUR_TOKEN"};',
+    "//# sourceMappingURL=app.min.js.map",
+  ].join("\n");
+  const r = analyzeJavaScript(js);
+  const rotas = r.endpoints.map((e) => `${e.method} ${e.host}${e.path}`);
+  assert.ok(rotas.includes("ANY /api/v1/contratos"));
+  assert.ok(rotas.includes("POST /api/v2/pagamentos"));
+  assert.ok(rotas.includes("ANY /api/v1/usuarios/{id}/perfil"));
+  assert.ok(rotas.includes("ANY api.exemplo.test/v1/saldo"));
+  assert.ok(rotas.includes("POST /auth/token"));
+  assert.ok(!rotas.some((x) => x.includes("logo.png")), "estático fica fora");
+  assert.deepEqual(r.secrets.map((s) => s.kind).sort(), ["Atribuição de segredo", "Chave AWS"]);
+  assert.ok(!JSON.stringify(r.secrets).includes("AKIAABCDEFGHIJKLMNOP"), "segredo nunca em claro");
+  assert.ok(!JSON.stringify(r.secrets).includes("valor_sintetico_123456"));
+  assert.equal(r.sourceMapUrl, "app.min.js.map");
+  assert.ok(isJavaScriptResponse("/static/app.js?v=3", undefined));
+  assert.ok(isJavaScriptResponse("/bundle", "application/javascript; charset=utf-8"));
+  assert.ok(!isJavaScriptResponse("/api/dados", "application/json"));
+});
+
+test("JavaScript: segredo curto não deixa caractere visível e segredo em caminho não vai para a rota", () => {
+  assert.equal(maskSecret("Zq7xKp2Lm"), "oculto (9 caracteres)");
+  assert.ok(!maskSecret("ghp_" + "a".repeat(36)).includes("a".repeat(5)));
+  const r = analyzeJavaScript(
+    'var a="https://app.exemplo.test/api/hook/AKIAABCDEFGHIJKLMNOP/run"; var b="/api/t/ghp_' + "b".repeat(36) + '/x"; var s={senha:"Zq7xKp2Lm"};',
+  );
+  const tudo = JSON.stringify(r);
+  assert.ok(!tudo.includes("AKIAABCDEFGHIJKLMNOP"), "chave AWS não pode sobrar em rota");
+  assert.ok(!tudo.includes("b".repeat(36)), "token não pode sobrar em rota");
+  assert.ok(!tudo.includes("Zq7x"), "nada do valor curto aparece");
+  assert.ok(r.endpoints.some((e) => e.path === "/api/hook/{segredo}/run"));
+});
+
+test("escopo declarado: vários hosts no mesmo campo e exclusão em texto livre", () => {
+  const p = declaredScopePatterns({
+    hosts: [{ domainOrIp: "app.exemplo.test, api.exemplo.test" }],
+    surfaces: [{ applicable: "Sim", specificScope: "portal.exemplo.test, tudo exceto admin.outro.test." }],
+  });
+  assert.ok(hostInDeclaredScope("app.exemplo.test", p));
+  assert.ok(hostInDeclaredScope("api.exemplo.test", p));
+  assert.ok(hostInDeclaredScope("portal.exemplo.test", p));
+  assert.ok(!hostInDeclaredScope("admin.outro.test", p), "o que vem depois de 'exceto' não é escopo");
+});
+
+test("OpenAPI: servidor sem esquema e servidor com credenciais embutidas", () => {
+  const r = extractOpenApiOperations({
+    openapi: "3.1.0",
+    servers: [{ url: "//api.exemplo.test/v1" }, { url: "https://usuario:senha@cred.exemplo.test" }],
+    paths: { "/x": { get: {} } },
+  });
+  const ops = r.operations.map((o) => `${o.host}${o.path}`).sort();
+  assert.deepEqual(ops, ["api.exemplo.test/v1/x", "cred.exemplo.test/x"]);
+  assert.ok(!JSON.stringify(r).includes("senha"));
 });

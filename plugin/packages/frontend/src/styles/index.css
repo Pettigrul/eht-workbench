@@ -228,6 +228,14 @@
   font-size: 13px;
 }
 
+/* A lista aberta de um select usa o fundo do sistema (branco), mas herdava a cor clara do
+   tema escuro do Caido e ficava ilegível. Fixa texto escuro sobre fundo claro nas opções. */
+#plugin--eht-workbench .eht-select option,
+#plugin--eht-workbench .eht-select optgroup {
+  background-color: #ffffff;
+  color: #333333;
+}
+
 #plugin--eht-workbench .eht-input:focus,
 #plugin--eht-workbench .eht-select:focus,
 #plugin--eht-workbench .eht-textarea:focus {
@@ -308,6 +316,18 @@
   padding: 8px 10px;
   border-bottom: 1px solid rgba(140, 174, 226, 0.16);
   vertical-align: top;
+}
+
+#plugin--eht-workbench .eht-table tr.eht-row--clickable {
+  cursor: pointer;
+}
+
+#plugin--eht-workbench .eht-table tr.eht-row--clickable:hover td {
+  background: rgba(140, 174, 226, 0.08);
+}
+
+#plugin--eht-workbench .eht-table tr.eht-row--selected td {
+  background: rgba(34, 128, 236, 0.16);
 }
 
 #plugin--eht-workbench .eht-badge {

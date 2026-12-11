@@ -2,7 +2,7 @@
 // Prévia da evidência antes de salvar. Abre via sdk.window.showDialog, fora da raiz do plugin;
 // por isso usa só estilos inline e não depende das classes escopadas em #plugin--eht-workbench.
 import { computed, onMounted, ref } from "vue";
-import type { EvidencePreview } from "@eht/shared";
+import type { EvidencePreview, EvidenceRecord } from "@eht/shared";
 import type { FrontendSDK } from "../types.ts";
 
 const props = defineProps<{
@@ -17,7 +17,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: [];
-  saved: [];
+  saved: [evidence: EvidenceRecord];
 }>();
 
 const loading = ref(true);
@@ -94,7 +94,7 @@ async function save(): Promise<void> {
           });
     if (res.kind === "Ok") {
       props.sdk.window.showToast(`Evidência salva com ${res.value.redactionsCount} ocultação(ões).`, { variant: "success" });
-      emit("saved");
+      emit("saved", res.value);
       emit("close");
     } else {
       error.value = res.error;
