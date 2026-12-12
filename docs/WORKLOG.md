@@ -62,7 +62,7 @@ Conferir no Windows:
 3. Tabela de endpoints sem corte em Hits e Escopo.
 4. Backup exportado e importado em outro projeto: endpoints e decisões de escopo aparecem lá.
 5. Base de conhecimento exportada com e sem evidências.
-6. Aba Inteligência entre Alvo e Endpoints.
+6. Aba Inteligência no fim, depois de Exportar.
 
 ## Fase 1: limpeza e simplificação (11/12)
 

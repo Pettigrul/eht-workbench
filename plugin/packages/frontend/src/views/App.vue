@@ -156,9 +156,6 @@ onUnmounted(() => {
         <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'engagement' }" @click="activeTab = 'engagement'">
           Alvo e escopo
         </button>
-        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'intelligence' }" @click="activeTab = 'intelligence'">
-          Inteligência
-        </button>
         <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'surface' }" @click="activeTab = 'surface'">
           Endpoints e fila
         </button>
@@ -170,6 +167,9 @@ onUnmounted(() => {
         </button>
         <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'export' }" @click="activeTab = 'export'">
           Exportar
+        </button>
+        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'intelligence' }" @click="activeTab = 'intelligence'">
+          Inteligência
         </button>
       </nav>
     </header>
