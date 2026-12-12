@@ -1,7 +1,7 @@
 # Como uma IA usa o que o EHT Workbench exporta
 
 **Data:** 12/12/2026
-**Plugin:** 0.2.0. **Contrato SYNAPSE:** 1.1.
+**Plugin:** 0.3.0. **Contrato SYNAPSE:** 1.1.
 
 Este guia diz o que cada exportação do plugin entrega a uma IA, para que serve e onde ela para. O formato exato dos campos está em [`SYNAPSE_CONTRATO.md`](./SYNAPSE_CONTRATO.md) e em [`BASE_CONHECIMENTO.md`](./BASE_CONHECIMENTO.md).
 
@@ -18,7 +18,7 @@ Este guia diz o que cada exportação do plugin entrega a uma IA, para que serve
 1. `escopo.json` diz onde ela pode agir. `allowHosts` é o limite. Endpoint excluído em host autorizado gera aviso porque o SYNAPSE não bloqueia só o caminho: a IA precisa respeitar a lista de exclusões por conta própria.
 2. `checklist.json` traz todos os itens das checklists escolhidas, inclusive os pendentes. Os pendentes são as lacunas.
 3. `sinais.json` diz por onde começar:
-   - `checklistHints` liga cada item do WSTG aos motivos vistos no tráfego (parâmetro com cara de ID, cookie sem `HttpOnly`, JWT com `alg` fraco, `innerHTML` no JavaScript, ouvinte de `postMessage` sem conferência de origem);
+   - `checklistHints` liga cada item do WSTG aos motivos vistos no tráfego (parâmetro com cara de ID, cookie sem `HttpOnly`, JWT com `alg: none`, `innerHTML` no JavaScript, ouvinte de `postMessage` sem conferência de origem);
    - `notApplicableDraft` é rascunho de N/A por ausência de tráfego do tipo. Vale só para as funcionalidades navegadas;
    - parâmetros, cookies e cabeçalhos aparecem só pelo nome e pela forma do valor.
 4. `vulnerabilidades.json`, quando o auditor inclui, lista o que já está registrado. A IA não propõe de novo o que está ali, inclusive o que foi marcado como falso positivo ou rejeitado.

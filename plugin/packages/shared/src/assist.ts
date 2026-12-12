@@ -15,6 +15,7 @@ export type JsSignalsSummary = {
   postMessageWildcard: number;
   sensitiveStorage: string[];
   storageUses: number;
+  websocketUses: number;
   routes: number;
   sourceMaps: number;
   sourceMapSources: number;
@@ -61,6 +62,7 @@ export function summarizeJs(assets: JsAssetLike[]): JsSignalsSummary {
     postMessageWildcard: 0,
     sensitiveStorage: [],
     storageUses: 0,
+    websocketUses: 0,
     routes: 0,
     sourceMaps: 0,
     sourceMapSources: 0,
@@ -71,7 +73,9 @@ export function summarizeJs(assets: JsAssetLike[]): JsSignalsSummary {
     if (a.sourceMapUrl) out.sourceMaps++;
     const c = a.client;
     if (!c) continue;
-    out.filesWithClientReading++;
+    // Leitura completa só quando o arquivo já tem todos os campos desta versão.
+    if (typeof c.websocketUses === "number") out.filesWithClientReading++;
+    out.websocketUses += c.websocketUses ?? 0;
     for (const s of c.sinks) {
       const g = sinkMap.get(s.kind) ?? { kind: s.kind, wstg: s.wstg, count: 0, files: new Set<string>() };
       g.count++;
@@ -89,6 +93,12 @@ export function summarizeJs(assets: JsAssetLike[]): JsSignalsSummary {
   out.sinks = Array.from(sinkMap.values()).map((g) => ({ kind: g.kind, wstg: g.wstg, count: g.count, files: Array.from(g.files).slice(0, 5) }));
   out.sensitiveStorage = Array.from(sensitive).slice(0, 30);
   return out;
+}
+
+// Data dd/mm/aaaa direto do ISO: o backend do Caido pode ignorar a localidade.
+function dateBr(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 }
 
 function plural(n: number, one: string, many: string): string {
@@ -158,9 +168,13 @@ export function suggestChecklist(signals: AnalysisSignals): Map<string, Checklis
 
     // N/A só com volume mínimo e só por ausência de tráfego do tipo.
     if (p.requestsAnalyzed >= MIN_REQUESTS_FOR_NA) {
-      const base = `Nas ${p.requestsAnalyzed} requisições do histórico analisadas em ${new Date(p.createdAt).toLocaleDateString("pt-BR")}`;
+      const base = `Nas ${p.requestsAnalyzed} requisições do histórico analisadas em ${dateBr(p.createdAt)}`;
       if (sg.graphql === 0) get("WSTG-APIT-01").notApplicable = `${base}, não há tráfego GraphQL. A aplicação não expõe GraphQL nas funcionalidades navegadas.`;
-      if (sg.websocket === 0) get("WSTG-CLNT-10").notApplicable = `${base}, não há conexão WebSocket. A aplicação não usa WebSocket nas funcionalidades navegadas.`;
+      // WebSocket: o histórico HTTP pode não mostrar a conexão; exige também o JavaScript lido sem sinal de uso.
+      const jsClean = signals.js.files > 0 && signals.js.filesWithClientReading === signals.js.files && signals.js.websocketUses === 0;
+      if (sg.websocket === 0 && jsClean) {
+        get("WSTG-CLNT-10").notApplicable = `${base}, não há conexão WebSocket, e os ${signals.js.files} arquivos JavaScript lidos não abrem WebSocket. A aplicação não usa WebSocket nas funcionalidades navegadas.`;
+      }
       if (sg.fileUpload === 0) {
         const t = `${base}, não há envio de arquivo. As funcionalidades navegadas não recebem upload.`;
         get("WSTG-BUSL-08").notApplicable = t;
@@ -184,6 +198,7 @@ export function suggestChecklist(signals: AnalysisSignals): Map<string, Checklis
         (js.listenersNoOrigin > 0 ? `, ${js.listenersNoOrigin} sem conferência de origem aparente.` : "."),
     );
   }
+  if (js.websocketUses > 0) reason(["WSTG-CLNT-10"], `${plural(js.websocketUses, "referência", "referências")} a WebSocket no JavaScript.`);
   if (js.postMessageWildcard > 0) reason(["WSTG-CLNT-11"], `${plural(js.postMessageWildcard, "chamada", "chamadas")} de postMessage com destino *.`);
   if (js.sensitiveStorage.length > 0) {
     reason(["WSTG-CLNT-12"], `Chaves com nome sensível no armazenamento do navegador: ${js.sensitiveStorage.slice(0, 6).join(", ")}.`);

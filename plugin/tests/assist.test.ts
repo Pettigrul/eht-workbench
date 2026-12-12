@@ -34,7 +34,13 @@ test("motivos vêm de parâmetros e hosts; nada marca OK ou NOK", () => {
 test("N/A só por ausência de tráfego e com volume mínimo", () => {
   const m = suggestChecklist({ passive: report(), js: noJs });
   assert.ok(m.get("WSTG-APIT-01")!.notApplicable?.includes("GraphQL"));
-  assert.ok(m.get("WSTG-CLNT-10")!.notApplicable?.includes("WebSocket"));
+  // Sem JavaScript lido, WebSocket não recebe N/A: o histórico HTTP pode não mostrar a conexão.
+  assert.equal(m.get("WSTG-CLNT-10")?.notApplicable ?? null, null);
+  const jsLimpo = summarizeJs([{ url: "https://app.exemplo.test/a.js", secrets: [], sourceMapUrl: "", client: emptyClientSignals() }]);
+  const comJs = suggestChecklist({ passive: report(), js: jsLimpo });
+  assert.ok(comJs.get("WSTG-CLNT-10")!.notApplicable?.includes("WebSocket"));
+  // Data em dd/mm/aaaa sem depender da localidade do runtime.
+  assert.ok(m.get("WSTG-APIT-01")!.notApplicable!.includes("12/12/2026"));
   // Houve upload: BUSL-08 tem motivo e não recebe N/A.
   assert.equal(m.get("WSTG-BUSL-08")!.notApplicable, null);
   assert.equal(m.get("WSTG-BUSL-08")!.reasons.length, 1);

@@ -32,7 +32,8 @@ const MAX_QUEUE = 3000;
 const MAX_BODY_CHARS = 6 * 1024 * 1024;
 const MAX_MAP_BYTES = 8 * 1024 * 1024;
 
-type Job = { projectId: string; requestId: string; attempts: number };
+// force: lê de novo um arquivo já guardado e atualiza o registro no lugar (Reanalisar).
+type Job = { projectId: string; requestId: string; attempts: number; force?: boolean };
 
 let sdkRef: BackendSDK | undefined;
 let getActiveProject: () => string | null = () => null;
@@ -78,11 +79,19 @@ export function considerForJs(projectId: string | null, requestId: string, path:
   return enqueueJs(projectId, requestId);
 }
 
-export function enqueueJs(projectId: string, requestId: string, attempts = 0): boolean {
+export function enqueueJs(projectId: string, requestId: string, attempts = 0, force = false): boolean {
   const key = `${projectId}:${requestId}`;
-  if (queued.has(key) || queue.length >= MAX_QUEUE) return false;
+  if (queued.has(key)) {
+    if (force) {
+      const j = queue.find((x) => x.projectId === projectId && x.requestId === requestId);
+      if (j) j.force = true;
+      return true;
+    }
+    return false;
+  }
+  if (queue.length >= MAX_QUEUE) return false;
   queued.add(key);
-  queue.push({ projectId, requestId, attempts });
+  queue.push({ projectId, requestId, attempts, force });
   schedule();
   return true;
 }
@@ -161,12 +170,13 @@ async function processOne(sdk: BackendSDK, job: Job): Promise<{ addedEndpoints: 
   const done = await (
     await db.prepare("SELECT 1 AS x FROM js_assets WHERE caido_project_id = ? AND caido_request_id = ? LIMIT 1;")
   ).get(job.projectId, job.requestId);
-  if (done) return { addedEndpoints: 0, newAsset: false };
+  if (done && !job.force) return { addedEndpoints: 0, newAsset: false };
 
   const pair = await sdk.requests.get(job.requestId);
   if (!pair || !pair.response) {
     // A resposta pode ainda não ter sido gravada; tenta mais uma vez depois.
-    if (job.attempts < 1) setTimeout(() => enqueueJs(job.projectId, job.requestId, job.attempts + 1), 3000);
+    // Na releitura, sem resposta no histórico, o registro antigo fica como está.
+    if (job.attempts < 1 && !job.force) setTimeout(() => enqueueJs(job.projectId, job.requestId, job.attempts + 1), 3000);
     return { addedEndpoints: 0, newAsset: false };
   }
   const req = pair.request;
@@ -190,7 +200,7 @@ async function processOne(sdk: BackendSDK, job: Job): Promise<{ addedEndpoints: 
   const same = await (
     await db.prepare("SELECT 1 AS x FROM js_assets WHERE caido_project_id = ? AND content_sha256 = ? LIMIT 1;")
   ).get(job.projectId, sha);
-  if (same) return { addedEndpoints: 0, newAsset: false };
+  if (same && !job.force) return { addedEndpoints: 0, newAsset: false };
 
   const scheme = req.getTls() ? "https" : "http";
   const host = req.getHost().toLowerCase();
@@ -198,7 +208,8 @@ async function processOne(sdk: BackendSDK, job: Job): Promise<{ addedEndpoints: 
   const portSuffix = (scheme === "https" && port === 443) || (scheme === "http" && port === 80) ? "" : `:${port}`;
   const url = `${scheme}://${host}${portSuffix}${req.getPath()}`;
 
-  const analysis = analyzeJavaScript(text);
+  // O arquivo inteiro vai para a leitura: ela corta sozinha, mas procura o source map embutido no fim.
+  const analysis = analyzeJavaScript(body);
   const patterns = await loadDeclaredScope(db, job.projectId);
 
   // Rota relativa pertence ao host do próprio arquivo. URL absoluta só entra no inventário
@@ -236,7 +247,26 @@ async function processOne(sdk: BackendSDK, job: Job): Promise<{ addedEndpoints: 
   let addedEndpoints = 0;
   await withSerializedWrite(() =>
     withTransaction(db, async () => {
-      await (
+      if (job.force && done) {
+        await (
+          await db.prepare(`
+            UPDATE js_assets SET bytes = ?, truncated = ?, endpoints_json = ?, external_urls_json = ?, secrets_json = ?,
+              source_map_url = ?, analyzed_at = ?, extras_json = ?
+            WHERE caido_project_id = ? AND caido_request_id = ?;
+          `)
+        ).run(
+          record.bytes,
+          record.truncated ? 1 : 0,
+          JSON.stringify(record.endpoints),
+          JSON.stringify(record.externalUrls),
+          JSON.stringify(record.secrets),
+          record.sourceMapUrl,
+          record.analyzedAt,
+          JSON.stringify(client),
+          job.projectId,
+          job.requestId,
+        );
+      } else await (
         await db.prepare(`
           INSERT OR IGNORE INTO js_assets (
             id, caido_project_id, caido_request_id, url, host, content_sha256, bytes, truncated,
@@ -288,18 +318,18 @@ function parseClient(raw: unknown): JsClientSignals | null {
   }
 }
 
-// Apaga a leitura guardada do projeto e lê de novo o JavaScript do histórico.
-// Rotas já levadas ao inventário continuam lá.
-export async function reanalyzeJs(sdk: BackendSDK, projectId: string): Promise<{ cleared: number; scanned: number; enqueued: number }> {
+// Lê de novo cada arquivo já guardado, pela própria requisição, e atualiza o registro.
+// Nada é apagado: arquivo que não está mais no histórico mantém a leitura anterior.
+// Depois procura no histórico arquivos ainda não lidos.
+export async function reanalyzeJs(sdk: BackendSDK, projectId: string): Promise<{ reread: number; scanned: number; enqueued: number }> {
   const db = await getDb(sdk);
-  let cleared = 0;
-  await withSerializedWrite(async () => {
-    const row = await (await db.prepare("SELECT COUNT(*) AS n FROM js_assets WHERE caido_project_id = ?;")).get<{ n: number }>(projectId);
-    cleared = Number(row?.n ?? 0);
-    await (await db.prepare("DELETE FROM js_assets WHERE caido_project_id = ?;")).run(projectId);
-  });
+  const rows = await (
+    await db.prepare("SELECT caido_request_id AS r FROM js_assets WHERE caido_project_id = ? ORDER BY analyzed_at DESC;")
+  ).all<{ r: string }>(projectId);
+  let reread = 0;
+  for (const row of rows) if (enqueueJs(projectId, String(row.r), 0, true)) reread++;
   const r = await scanHistoryForJs(sdk, projectId);
-  return { cleared, ...r };
+  return { reread, ...r };
 }
 
 export async function loadJsState(sdk: BackendSDK, projectId: string): Promise<JsAnalysisState> {

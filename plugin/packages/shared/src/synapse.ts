@@ -14,6 +14,7 @@ import {
   type WorkspaceSnapshot,
 } from "./index.ts";
 import { suggestChecklist, type AnalysisSignals } from "./assist.ts";
+import type { PassiveReport } from "./passive.ts";
 
 export const SYNAPSE_CONTRACT_VERSION = "1.1";
 export const SYNAPSE_LIMITS = { endpoints: 20_000, evidences: 500, totalBytes: 64 * 1024 * 1024 };
@@ -379,9 +380,27 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
   // Nomes e formas, nunca valores. Exemplos de URL passam pelo sanitizador.
   if (opts.signals) {
     const sg = opts.signals;
-    const p = sg.passive;
-    const hints = suggestChecklist(sg);
     const exportedCodes = new Set(checklistItems.map((i) => i.code));
+    // A análise pode ter rodado antes do escopo atual: só sai o que está em host autorizado.
+    const excludedEps = new Set(excluded.map((e) => `${e.method} ${e.host}${e.normalizedPath}`));
+    const epAllowed = (ep: string): boolean => {
+      const host = (ep.split(" ")[1] ?? "").split("/")[0] ?? "";
+      return coveredBySynapse(host.toLowerCase(), allow) && !excludedEps.has(ep);
+    };
+    const p: PassiveReport | null = sg.passive
+      ? {
+          ...sg.passive,
+          params: sg.passive.params
+            .map((x) => ({ ...x, endpoints: x.endpoints.filter(epAllowed) }))
+            .filter((x) => x.endpoints.length > 0),
+          hosts: sg.passive.hosts
+            .filter((h) => coveredBySynapse(h.host.toLowerCase(), allow))
+            .map((h) => ({ ...h, issues: h.issues.map((i) => ({ ...i, examples: i.examples.filter(epAllowed) })) })),
+          session: sg.passive.session.map((m) => ({ ...m, examples: m.examples.filter(epAllowed) })),
+        }
+      : null;
+    // Os motivos por item saem do relatório já filtrado.
+    const hints = suggestChecklist({ passive: p, js: sg.js });
     files.push({
       path: "sinais.json",
       content: json({

@@ -4,7 +4,7 @@
 **Data:** 12/12/2026
 **Versão 1.1 (12/12/2026):** dois arquivos opcionais no bundle, `vulnerabilidades.json` (seção 5.11) e `sinais.json` (seção 5.12), e os campos `counts.findings` e `includes` no manifesto. Todos os arquivos de dados passam a gravar `schemaVersion` `"1.1"`. Quem lê 1.0 continua lendo 1.1 pela regra L1. O arquivo de propostas segue em 1.0.
 **Revisões antes da entrega (11/12/2026):** `checklist.json` segue as checklists escolhidas e ganhou o campo `checklists`; `sheetStatus` passou de `Ok`/`Falha` para `OK`/`NOK`; `modality` passou a `Blackbox`, `Graybox` e `Whitebox`. A versão continua 1.0 porque o contrato ainda não foi entregue ao SYNAPSE. Depois da entrega, toda mudança sobe a versão (seção 8).
-**Situação:** proposta para decisão do responsável. Nada deste documento está implementado.
+**Situação:** proposta para decisão do responsável. A exportação (seção 5, itens 2 a 6 da seção 9) está implementada no plugin 0.3.0. O retorno por propostas (seção 6, itens 7 a 13) não está.
 **Base:** plugin `0.1.0`, árvore de trabalho da branch `fix/estabilizacao-p0-p1` sobre o commit `ad73b73`, com alterações ainda não commitadas (entre elas `shared/src/scope.ts`, usado na seção 5.5), SDK do Caido em `Referencias/caido-sdk` (commit `0788cf7`, `sdk-backend` e `sdk-frontend` `0.60.0`, `sdk-client` `0.5.3`).
 **Escopo deste documento:** o lado do plugin e o formato de troca. O que precisa mudar no SYNAPSE está num documento separado, fora do Git.
 
@@ -347,7 +347,7 @@ Ficam de fora: `description`, `impact`, `recommendation`, `analystNote`, `auditI
 
 ### 5.12 `sinais.json` (opcional, 1.1)
 
-O que a análise passiva do histórico e a leitura de JavaScript encontraram, mais os motivos por item da checklist. Vem marcado por padrão na tela de exportação. Nada aqui foi obtido com requisição ao alvo: tudo sai do histórico do Caido.
+O que a análise passiva do histórico e a leitura de JavaScript encontraram, mais os motivos por item da checklist. Vem marcado por padrão na tela de exportação. Nada aqui foi obtido com requisição ao alvo: tudo sai do histórico do Caido. Só entram hosts cobertos por `allowHosts` e endpoints fora da lista de exclusões, mesmo que a análise tenha rodado antes do escopo atual. Os motivos de `checklistHints` são calculados já sobre esse recorte.
 
 | Campo | Tipo | Regra |
 |---|---|---|

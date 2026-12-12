@@ -64,3 +64,29 @@ test("source map externo fica como fora do histórico; JSON inválido não quebr
   assert.equal(r.client.sourceMap.status, "fora do histórico");
   assert.equal(sourceMapSources("{nao é json"), null);
 });
+
+test("revisão: trecho não vaza pedaço de segredo cortado nem e-mail", () => {
+  const pad = "x".repeat(10);
+  const src = `var k="AKIAABCDEFGHIJKLMNOP";${pad}el.innerHTML=x; var u="fulano.ficticio@exemplo.test"; d.innerHTML=u;`;
+  const r = analyzeJavaScript(src);
+  for (const s of r.client.sinks) {
+    assert.ok(!/GHIJKLMNOP|ABCDEFGH/.test(s.snippet), s.snippet);
+    assert.ok(!s.snippet.includes("fulano.ficticio@exemplo.test"), s.snippet);
+  }
+});
+
+test("revisão: source map embutido além do limite de leitura é encontrado", () => {
+  const map = JSON.stringify({ version: 3, sources: ["webpack://app/./src/main.ts"], mappings: "A".repeat(3_200_000) });
+  const b64 = Buffer.from(map, "utf8").toString("base64");
+  const r = analyzeJavaScript(`console.log(1);\n//# sourceMappingURL=data:application/json;base64,${b64}`);
+  assert.equal(r.truncated, true);
+  assert.equal(r.client.sourceMap.status, "embutido");
+  assert.deepEqual(r.client.sourceMap.sources, ["src/main.ts"]);
+});
+
+test("revisão: location.origin não conta como conferência de origem; WebSocket é contado", () => {
+  const src = `window.addEventListener("message", function (e) { if (location.origin) go(e.data); }); var s = new WebSocket("wss://app.exemplo.test/ws");`;
+  const r = analyzeJavaScript(src);
+  assert.equal(r.client.messageListeners[0]!.originCheck, false);
+  assert.ok(r.client.websocketUses >= 1);
+});

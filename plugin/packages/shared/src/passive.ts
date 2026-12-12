@@ -5,6 +5,8 @@
 // (número, UUID, URL...) e atributos. O cabeçalho e as chaves do payload de JWT são lidos
 // para dizer o algoritmo, as claims presentes e a validade; os valores das claims não saem.
 
+import { extractGraphqlOperation, normalizePathConservative } from "./normalize.ts";
+
 export type HttpSample = {
   method: string;
   scheme: string;
@@ -82,9 +84,11 @@ type TagRule = { re: RegExp; tag: ParamTag };
 
 const TAG_RULES: TagRule[] = [
   {
-    re: /^(id|uuid|guid)$|(_|-)(id|uuid|guid)$|[a-z]Id$|^(account|conta|contrato|cliente|customer|user|usuario|order|pedido|invoice|fatura|documento|doc)(_?id|_?num|_?numero)?$/i,
+    re: /^(id|uuid|guid)$|(_|-)(id|uuid|guid)$|^(account|conta|contrato|cliente|customer|user|usuario|order|pedido|invoice|fatura|documento|doc)(_?id|_?num|_?numero)?$/i,
     tag: { label: "Referência a objeto", wstg: ["WSTG-ATHZ-04", "INST-API-01"] },
   },
+  // camelCase (contaId, userUUID): sensível a maiúsculas, para não pegar valid, paid, android.
+  { re: /[a-z](Id|ID|Uuid|UUID|Guid|GUID)$/, tag: { label: "Referência a objeto", wstg: ["WSTG-ATHZ-04", "INST-API-01"] } },
   {
     re: /^(url|uri|redirect|redirect_?uri|redirect_?url|return|return_?url|returnto|next|continue|dest|destination|goto|target|link|callback_?url|webhook|feed|site|domain|host|image_?url|src)$/i,
     tag: { label: "URL ou redirecionamento", wstg: ["WSTG-CLNT-04", "WSTG-INPV-19", "INST-API-07"] },
@@ -134,18 +138,45 @@ export function valueShape(v: unknown): string {
 export function tagsForParam(name: string, shapes: Iterable<string>): ParamTag[] {
   const tags: ParamTag[] = [];
   const base = name.split(/[.[\]]/).filter(Boolean).pop() ?? name;
-  for (const r of TAG_RULES) if (r.re.test(base)) tags.push(r.tag);
+  for (const r of TAG_RULES) if (r.re.test(base) && !tags.some((t) => t.label === r.tag.label)) tags.push(r.tag);
   const sh = new Set(shapes);
   if (sh.has("URL") && !tags.some((t) => t.label === "URL ou redirecionamento")) {
     tags.push({ label: "URL ou redirecionamento", wstg: ["WSTG-CLNT-04", "WSTG-INPV-19", "INST-API-07"] });
   }
-  if ((sh.has("UUID") || sh.has("número")) && /id$/i.test(base) && !tags.some((t) => t.label === "Referência a objeto")) {
+  if ((sh.has("UUID") || sh.has("número")) && /(^id|[_-]id|[a-z]Id|ID)$/.test(base) && !tags.some((t) => t.label === "Referência a objeto")) {
     tags.push({ label: "Referência a objeto", wstg: ["WSTG-ATHZ-04", "INST-API-01"] });
   }
   return tags;
 }
 
 // ---------- Utilitários ----------
+
+// Só guarda como nome o que parece nome de campo. Parte de query sem "=" e chave JSON
+// que na verdade é dado (e-mail, CPF, token) ficam de fora.
+export function looksLikeParamName(name: string): boolean {
+  if (!name || name.length > 64) return false;
+  if (!/^[A-Za-z_$][A-Za-z0-9_$.\-\[\]]*$/.test(name)) return false;
+  const last = name.split(/[.[\]]/).filter(Boolean).pop() ?? name;
+  const digits = (last.match(/\d/g) ?? []).length;
+  if (digits >= 3 && digits / last.length >= 0.25) return false;
+  if (last.length >= 24 && !/[_.-]/.test(last) && /\d/.test(last)) return false;
+  return true;
+}
+
+const OPAQUE_SEGMENT_RE = /^(?=[^/]*\d)(?=[^/]*[A-Za-z])[A-Za-z0-9_\-.~%=]{20,}$/;
+// Caminho para inventário e exemplos: IDs, UUIDs, tokens e e-mails viram marcadores.
+export function safePath(rawPath: string): string {
+  return normalizePathConservative(rawPath)
+    .split("/")
+    .map((seg) => {
+      if (!seg || seg.startsWith("{")) return seg;
+      if (/@|%40/.test(seg)) return "{email}";
+      if (seg.startsWith("eyJ") || OPAQUE_SEGMENT_RE.test(seg)) return "{token}";
+      if (/^\d{11}$|^\d{14}$|^\d{3}\.\d{3}\.\d{3}-\d{2}$/.test(seg)) return "{documento}";
+      return seg;
+    })
+    .join("/");
+}
 
 function header(h: Record<string, string[]>, name: string): string[] {
   const want = name.toLowerCase();
@@ -172,7 +203,7 @@ function decodeQueryNames(q: string): Array<{ name: string; value: string }> {
     } catch {
       // nome mal codificado fica como veio
     }
-    if (name && name.length <= 100) out.push({ name, value });
+    if (i >= 0 && looksLikeParamName(name)) out.push({ name, value });
   }
   return out;
 }
@@ -186,6 +217,7 @@ function jsonKeys(v: unknown, prefix: string, out: Array<{ name: string; value: 
   if (v && typeof v === "object") {
     for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
       if (out.length >= MAX_JSON_KEYS) return;
+      if (!looksLikeParamName(k)) continue;
       const name = prefix ? `${prefix}.${k}` : k;
       if (val && typeof val === "object" && !Array.isArray(val)) jsonKeys(val, name, out, depth + 1);
       else {
@@ -196,36 +228,47 @@ function jsonKeys(v: unknown, prefix: string, out: Array<{ name: string; value: 
   }
 }
 
-function base64UrlDecode(s: string): string {
-  const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = b64 + "===".slice((b64.length + 3) % 4);
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const B64_INDEX: Record<string, number> = {};
+for (let i = 0; i < B64_CHARS.length; i++) B64_INDEX[B64_CHARS[i]!] = i;
+
+// Base64 comum ou base64url, sem depender de atob (que pode não existir no backend do Caido).
+export function base64UrlDecode(s: string): string {
+  const b64 = s.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
   let bits = 0;
   let acc = 0;
   const bytes: number[] = [];
-  for (const c of padded) {
+  for (let k = 0; k < b64.length; k++) {
+    const c = b64[k]!;
     if (c === "=") break;
-    const idx = chars.indexOf(c);
-    if (idx < 0) throw new Error("base64 inválido");
-    acc = (acc << 6) | idx;
+    const idx = B64_INDEX[c];
+    if (idx === undefined) throw new Error("base64 inválido");
+    acc = ((acc << 6) | idx) & 0xffffff;
     bits += 6;
     if (bits >= 8) {
       bits -= 8;
       bytes.push((acc >> bits) & 0xff);
     }
   }
-  // UTF-8 simples, suficiente para JSON de cabeçalho e payload.
-  let out = "";
+  // UTF-8 simples, suficiente para JSON. Monta o texto em blocos para não concatenar byte a byte.
+  const codes: number[] = [];
+  const parts: string[] = [];
+  const flush = (): void => {
+    parts.push(String.fromCharCode.apply(null, codes));
+    codes.length = 0;
+  };
   for (let i = 0; i < bytes.length; i++) {
     const b = bytes[i]!;
-    if (b < 0x80) out += String.fromCharCode(b);
-    else if (b >= 0xc0 && b < 0xe0 && i + 1 < bytes.length) out += String.fromCharCode(((b & 0x1f) << 6) | (bytes[++i]! & 0x3f));
-    else if (b >= 0xe0 && i + 2 < bytes.length) {
-      out += String.fromCharCode(((b & 0x0f) << 12) | ((bytes[i + 1]! & 0x3f) << 6) | (bytes[i + 2]! & 0x3f));
+    if (b < 0x80) codes.push(b);
+    else if (b >= 0xc0 && b < 0xe0 && i + 1 < bytes.length) codes.push(((b & 0x1f) << 6) | (bytes[++i]! & 0x3f));
+    else if (b >= 0xe0 && b < 0xf0 && i + 2 < bytes.length) {
+      codes.push(((b & 0x0f) << 12) | ((bytes[i + 1]! & 0x3f) << 6) | (bytes[i + 2]! & 0x3f));
       i += 2;
-    } else out += "?";
+    } else codes.push(63);
+    if (codes.length >= 8192) flush();
   }
-  return out;
+  flush();
+  return parts.join("");
 }
 
 export type JwtInfo = { alg: string; claims: string[]; lifetimeMinutes: number | null; hasKid: boolean; hasJku: boolean };
@@ -260,7 +303,7 @@ const ERROR_SIGNATURES: Array<{ re: RegExp; label: string }> = [
   { re: /Traceback \(most recent call last\)/, label: "pilha de chamadas Python" },
   { re: /System\.[A-Za-z.]+Exception|at [\w.]+\([^)]*\) in [^\n]+:line \d+/, label: "exceção .NET" },
   { re: /ORA-\d{5}|SQLSTATE\[|You have an error in your SQL syntax|Microsoft OLE DB Provider|PG::\w+Error|SQLException/, label: "erro de banco de dados" },
-  { re: /Fatal error: .* on line \d+|Warning: .* in \/[^\s]+ on line \d+/, label: "erro PHP" },
+  { re: /Fatal error: [^\n]{0,300}? on line \d+|Warning: [^\n]{0,300}? in \/[^\s]{1,300} on line \d+/, label: "erro PHP" },
   { re: /\bat [\w$.<>]+ \((\/|[A-Z]:\\)[^)]+:\d+:\d+\)/, label: "pilha de chamadas Node.js" },
 ];
 
@@ -298,7 +341,7 @@ export class PassiveAccumulator {
 
   add(s: HttpSample): void {
     this.count++;
-    const endpoint = `${s.method} ${s.host}${s.path}`;
+    const endpoint = `${s.method} ${s.host}${safePath(s.path)}`;
     this.collectParams(s, endpoint);
     this.collectHost(s, endpoint);
     this.collectSession(s, endpoint);
@@ -383,7 +426,7 @@ export class PassiveAccumulator {
       const xfo = first(s.respHeaders, "x-frame-options");
       if (!xfo && !csp.includes("frame-ancestors")) {
         h.htmlNoFrame++;
-        this.issue(h, "frame", "Página pode ser emoldurada", ["WSTG-CLNT-09"], "Página HTML sem X-Frame-Options nem frame-ancestors.", endpoint);
+        this.issue(h, "frame", "Página pode ser carregada em iframe (clickjacking)", ["WSTG-CLNT-09"], "Página HTML sem X-Frame-Options nem frame-ancestors.", endpoint);
       }
     }
 
@@ -394,9 +437,11 @@ export class PassiveAccumulator {
       if (!/;\s*secure\b/.test(lower)) missing.push("Secure");
       if (!/;\s*httponly\b/.test(lower)) missing.push("HttpOnly");
       if (!/;\s*samesite=/.test(lower)) missing.push("SameSite");
-      if (/;\s*samesite=none/.test(lower) && !missing.includes("SameSite")) missing.push("SameSite=None");
       if (missing.length > 0) {
         this.issue(h, `cookie:${name}`, `Cookie ${name} sem ${missing.join(", ")}`, ["WSTG-SESS-02"], `Atributos ausentes em Set-Cookie: ${missing.join(", ")}.`, endpoint);
+      }
+      if (/;\s*samesite=none/.test(lower)) {
+        this.issue(h, `cookie-none:${name}`, `Cookie ${name} com SameSite=None`, ["WSTG-SESS-02", "WSTG-SESS-05"], "O navegador envia o cookie em requisições de outros sites. Conferir proteção contra CSRF.", endpoint);
       }
     }
 
@@ -404,7 +449,8 @@ export class PassiveAccumulator {
     if (acao) {
       const origin = first(s.reqHeaders, "origin");
       const creds = first(s.respHeaders, "access-control-allow-credentials").toLowerCase() === "true";
-      if (origin && acao === origin && !origin.toLowerCase().endsWith(`//${s.host}`)) {
+      const originHost = /^[a-z][a-z0-9+.-]*:\/\/([^/:]+)/i.exec(origin)?.[1]?.toLowerCase() ?? "";
+      if (origin && acao === origin && originHost !== s.host.toLowerCase()) {
         this.issue(
           h,
           "cors-reflete",
@@ -610,7 +656,8 @@ export class PassiveAccumulator {
   }
 
   private collectSignals(s: HttpSample): void {
-    if (/graphql/i.test(s.path)) this.signals.graphql++;
+    const reqCtG = first(s.reqHeaders, "content-type").toLowerCase();
+    if (/graphql/i.test(s.path) || reqCtG.includes("graphql") || extractGraphqlOperation("/graphql", s.reqBody) !== "") this.signals.graphql++;
     if (s.status === 101 || /websocket/i.test(first(s.reqHeaders, "upgrade"))) this.signals.websocket++;
     const reqCt = first(s.reqHeaders, "content-type").toLowerCase();
     if (reqCt.includes("multipart/form-data")) this.signals.fileUpload++;

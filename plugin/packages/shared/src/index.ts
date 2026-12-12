@@ -17,7 +17,7 @@ export * from "./assist.ts";
 export * from "./passive.ts";
 
 // Versão do plugin; acompanha caido.config.ts.
-export const PLUGIN_VERSION = "0.2.0";
+export const PLUGIN_VERSION = "0.3.0";
 
 export type Result<T> = { kind: "Ok"; value: T } | { kind: "Error"; error: string };
 export const ok = <T>(value: T): Result<T> => ({ kind: "Ok", value });
@@ -735,7 +735,7 @@ export type API = {
     endpoints: Array<{ method: string; scheme: string; host: string; port: number; path: string }>;
   }) => Promise<Result<{ received: number; added: number; alreadyKnown: number; authorizedByScope: number }>>;
   getJsAnalysisState: () => Promise<Result<JsAnalysisState>>;
-  reanalyzeJs: () => Promise<Result<{ cleared: number; scanned: number; enqueued: number }>>;
+  reanalyzeJs: () => Promise<Result<{ reread: number; scanned: number; enqueued: number }>>;
   runPassiveAnalysis: () => Promise<Result<PassiveReport>>;
   getPassiveReport: () => Promise<Result<PassiveReport | null>>;
   getAnalysisSignals: () => Promise<Result<import("./assist.ts").AnalysisSignals>>;

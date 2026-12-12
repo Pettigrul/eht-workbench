@@ -2,11 +2,11 @@
 
 Registro curto para retomar o trabalho em outra sessão ou ferramenta. O estado oficial do produto continua em `PROJECT_STATE.md`. Este arquivo deve ser incorporado a ele quando a reconciliação documental for aprovada (P1-10 da revisão).
 
-**Última atualização:** 11/12/2026
+**Última atualização:** 12/12/2026
 
 ## Etapa atual
 
-Fase 1 do roteiro (limpeza e simplificação) implementada no ramo `fix/estabilizacao-p0-p1` e levada à `main`. **Aguarda conferência no Caido 0.60.0 do Windows.** Próxima fase: checklist assistida (`docs/roadmap/LEAN_ROADMAP.md`).
+Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, versão 0.3.0. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. Pendentes: importação de propostas do SYNAPSE (itens 7 a 13 da seção 9 do contrato) e entrega do contrato.
 
 ## Concluído
 
@@ -18,6 +18,36 @@ Fase 1 do roteiro (limpeza e simplificação) implementada no ramo `fix/estabili
 | 11/12 | Direção Bloco, a partir de referência do responsável: duas variações em três níveis de detalhe, fallback `fa-cube` | `docs/design/icon-proposals/bloco/BLOCO.md` |
 | 11/12 | Fatia de estabilização P0-1 a P0-3 e P1-1 a P1-6, com ícone B2 aplicado | ramo `fix/estabilizacao-p0-p1`, seção abaixo |
 | 11/12 | Fase 1: visual opção A, campo único de situação, formulário rápido de vulnerabilidade, checklists Web e API, OWASP Top 10:2025 | seção abaixo |
+
+## Fases 3 a 6 (12/12), versão 0.3.0
+
+| Fase | Mudança | Onde |
+|---|---|---|
+| 3 | Sub-aba "Análise do histórico" em Endpoints e fila: parâmetros que merecem teste, pontos de atenção por host e mecanismos de sessão, cada um com o item do WSTG. Lê só o histórico do Caido, até 10 mil requisições, dos hosts do escopo declarado e dos endpoints autorizados. Guarda nomes e forma dos valores, nunca o valor | `shared/src/passive.ts`, `backend/src/passiveWorker.ts`, `HistoryAnalysisPanel.vue` |
+| 4 | JavaScript: sinks de DOM, ouvintes de `postMessage` com e sem conferência de origem, `postMessage` com destino `*`, chaves do armazenamento local, uso de WebSocket, rotas do roteador, fontes do source map embutido ou já presente no histórico. Botão Reanalisar relê os arquivos guardados e atualiza cada registro | `shared/src/jsextract.ts`, `backend/src/jsWorker.ts`, `JsAnalysisPanel.vue` |
+| 5 | Checklist: "Sinais do tráfego" por item, filtro "Só itens com sinais do tráfego" e sugestão de N/A com rascunho de justificativa, que só grava ao salvar | `shared/src/assist.ts`, `TabChecklist.vue` |
+| 6 | Contrato SYNAPSE 1.1: `sinais.json` (marcado por padrão) e `vulnerabilidades.json` (desmarcado por padrão) no bundle; guia de uso por IA | `shared/src/synapse.ts`, `SynapseExportPanel.vue`, `docs/integration/` |
+
+Revisão independente das fases 3 a 6: oito defeitos e nove ajustes menores, todos tratados no mesmo dia.
+- Reanalisar apagava leituras que não conseguia refazer. Agora relê pela requisição guardada e nada é apagado.
+- SameSite=None aparecia como atributo ausente.
+- Trecho de código podia mostrar pedaço de segredo cortado. Agora a ocultação roda antes do corte e o trecho passa pelo sanitizador.
+- Source map embutido em arquivo grande se perdia.
+- Parte de query sem `=` e chave JSON que é dado (e-mail, CPF, token) entravam como nome de parâmetro. Caminhos agora saem com `{id}`, `{token}` e `{email}`.
+- Data do rascunho de N/A dependia da localidade.
+- Decodificação de base64 dependia de `atob`.
+- Mensagem errada de source map na tela.
+- Ajustes menores: `valid` e `paid` deixaram de contar como referência a objeto; `location.origin` não conta como conferência de origem; CORS com porta; GraphQL reconhecido também pelo corpo; N/A de WebSocket só com JavaScript lido sem uso de WebSocket; `sinais.json` filtrado por `allowHosts`; expressão de erro PHP limitada; textos.
+
+Conferir no Windows (Caido 0.60.0), com dados de teste:
+
+1. Importar `plugin/dist/plugin_package.zip` e conferir a versão 0.3.0.
+2. Alvo e escopo: salvar os hosts antes de "Sincronizar histórico". Host exato; subdomínios só com `*.dominio`.
+3. Endpoints e fila > Análise do histórico: "Analisar o histórico". Conferir parâmetros, hosts e sessão; nenhum valor de cookie, token ou parâmetro na tela.
+4. Endpoints e fila > JavaScript: "Reanalisar". Arquivos lidos antes passam a mostrar sinks, mensagens, armazenamento e rotas. A lista não pode encolher.
+5. Checklist: itens com "Sinais do tráfego"; filtro "Só itens com sinais do tráfego"; num item com sugestão de N/A (WSTG-CLNT-08, por exemplo), "Usar como N/A" preenche situação e justificativa; trocar de item sem salvar pede confirmação.
+6. Exportar > SYNAPSE: conferir com e sem as duas opções novas; abrir `sinais.json` e `vulnerabilidades.json` do bundle e confirmar que não há descrição, impacto, nota nem valores.
+7. Tempo: analisar um projeto com histórico grande e observar se o Caido continua respondendo.
 
 ## Fase 2, primeira parte: Replay (12/12)
 

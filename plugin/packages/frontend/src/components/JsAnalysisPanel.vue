@@ -19,7 +19,6 @@ const loading = ref(false);
 const scanning = ref(false);
 const selectedId = ref("");
 const onlyWithHints = ref(false);
-const confirmReanalyze = ref(false);
 const reanalyzing = ref(false);
 let poll: ReturnType<typeof setInterval> | undefined;
 
@@ -85,19 +84,15 @@ async function scanHistory(): Promise<void> {
   }
 }
 
+// Lê de novo os arquivos já guardados e atualiza cada registro; nada é apagado.
 async function reanalyze(): Promise<void> {
-  if (!confirmReanalyze.value) {
-    confirmReanalyze.value = true;
-    return;
-  }
-  confirmReanalyze.value = false;
   reanalyzing.value = true;
   try {
     const res = await sdk.backend.reanalyzeJs();
     if (res.kind === "Ok") {
       selectedId.value = "";
       sdk.window.showToast(
-        `${qtd(res.value.cleared, "leitura anterior apagada", "leituras anteriores apagadas")}. ${qtd(res.value.enqueued, "arquivo voltou", "arquivos voltaram")} para a fila de leitura.`,
+        `${qtd(res.value.reread, "arquivo guardado volta", "arquivos guardados voltam")} para leitura. ${qtd(res.value.enqueued, "arquivo novo entrou", "arquivos novos entraram")} na fila.`,
         { variant: "success" },
       );
       await load();
@@ -164,7 +159,7 @@ function findingFromSourceMap(a: JsAssetRecord): void {
   const known = sm && sm.sources.length > 0;
   emit("createFinding", {
     title: known ? "Source map de produção expõe o código-fonte da aplicação" : "Referência a source map em JavaScript de produção",
-    affectedAssets: a.sourceMapUrl,
+    affectedAssets: sm?.status === "embutido" ? a.url : a.sourceMapUrl,
     description: known
       ? `O arquivo ${a.url} traz source map (${sm!.status}) com ${qtd(sm!.sources.length, "arquivo de código próprio", "arquivos de código próprio")}` +
         `${sm!.vendorCount > 0 ? ` e ${qtd(sm!.vendorCount, "arquivo de biblioteca", "arquivos de biblioteca")}` : ""}. ` +
@@ -207,8 +202,8 @@ function findingFromStorage(a: JsAssetRecord): void {
           Ler automaticamente enquanto navego
         </label>
         <button class="eht-btn eht-btn--sm" :disabled="loading" @click="load">Atualizar</button>
-        <button class="eht-btn eht-btn--sm" :disabled="reanalyzing" @click="reanalyze" @blur="confirmReanalyze = false">
-          {{ reanalyzing ? "Reanalisando..." : confirmReanalyze ? "Confirmar reanálise" : "Reanalisar" }}
+        <button class="eht-btn eht-btn--sm" :disabled="reanalyzing" @click="reanalyze">
+          {{ reanalyzing ? "Reanalisando..." : "Reanalisar" }}
         </button>
         <button class="eht-btn eht-btn--primary eht-btn--sm" :disabled="scanning" @click="scanHistory">
           {{ scanning ? "Conferindo..." : "Procurar no histórico" }}
@@ -316,6 +311,12 @@ function findingFromStorage(a: JsAssetRecord): void {
           >
             <div v-for="src in selected.client.sourceMap.sources" :key="src">{{ src }}</div>
           </div>
+          <p v-else-if="selected.client && selected.client.sourceMap.status === 'embutido'" class="eht-note" style="margin: 4px 0 0 0;">
+            Source map embutido no próprio arquivo, sem fontes próprias legíveis: só bibliotecas ou lista vazia.
+          </p>
+          <p v-else-if="selected.client && selected.client.sourceMap.status === 'no histórico'" class="eht-note" style="margin: 4px 0 0 0;">
+            O arquivo .map está no histórico do Caido, mas só lista arquivos de biblioteca.
+          </p>
           <p v-else class="eht-note" style="margin: 4px 0 0 0;">
             O plugin não baixa o arquivo e ele não está no histórico. Para conferir se está acessível, abra a URL no Replay do Caido.
           </p>

@@ -102,3 +102,36 @@ test("sessão: cookie, JWT, OAuth sem state e sem PKCE, token na URL, SAML e cha
   }
   assert.ok(jwt.tests.length > 0 && jwt.tests.every((t) => t.wstg.length > 0));
 });
+
+test("revisão: SameSite=None vira ponto próprio, nome só de campo, caminho sem token, CORS com porta", () => {
+  const acc = new PassiveAccumulator();
+  acc.add({
+    method: "POST",
+    scheme: "https",
+    host: "app.exemplo.test",
+    path: "/confirmar/a8F3c2D1e0B9x7Y6z5W4v3U2",
+    query: "fulano.ficticio@exemplo.test&a8f3c2d1e0b9&valid=1&paid=0&contaId=7",
+    reqHeaders: { "content-type": ["application/json"], origin: ["https://app.exemplo.test:8443"] },
+    reqBody: JSON.stringify({ "12345678909": { nome: "x" }, pedidoId: 3 }),
+    status: 200,
+    respHeaders: {
+      "set-cookie": ["sid=abc; Secure; HttpOnly; SameSite=None"],
+      "access-control-allow-origin": ["https://app.exemplo.test:8443"],
+    },
+    respBody: "",
+  });
+  const r = acc.result("2026-12-12T10:00:00.000Z", false);
+  const names = r.params.map((p) => p.name);
+  assert.ok(!names.some((n) => n.includes("@") || n.includes("a8f3c2d1e0b9") || n.includes("12345678909")), names.join(","));
+  assert.ok(names.includes("contaId") && names.includes("pedidoId"));
+  const idor = (n: string) => r.params.find((p) => p.name === n)?.tags.some((t) => t.label === "Referência a objeto") ?? false;
+  assert.equal(idor("valid"), false);
+  assert.equal(idor("paid"), false);
+  assert.equal(idor("contaId"), true);
+  assert.ok(r.params.every((p) => p.endpoints.every((e) => !e.includes("a8F3c2D1e0B9"))), "token no caminho");
+  const host = r.hosts.find((h) => h.host === "app.exemplo.test")!;
+  const labels = host.issues.map((i) => i.label);
+  assert.ok(labels.includes("Cookie sid com SameSite=None"), labels.join(" | "));
+  assert.ok(!labels.some((l) => l.includes("sem SameSite")), labels.join(" | "));
+  assert.ok(!host.issues.some((i) => i.key === "cors-reflete"), "mesma origem com porta não é reflexo");
+});

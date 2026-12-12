@@ -1,3 +1,6 @@
+import { base64UrlDecode } from "./passive.ts";
+import { sanitizeHttpText } from "./sanitize.ts";
+
 // Leitura estática de arquivos JavaScript capturados no tráfego.
 // Escrito para este projeto; não reaproveita código de outras ferramentas.
 //
@@ -35,6 +38,7 @@ export type JsClientSignals = {
   postMessageWildcard: JsCodeHint[];
   storage: JsStorageKey[];
   storageUses: number;
+  websocketUses: number;
   routes: string[];
   sourceMap: JsSourceMapInfo;
 };
@@ -236,7 +240,8 @@ export function analyzeJavaScript(source: string): JsAnalysis {
     }
   }
 
-  const smRef = findSourceMapRef(text);
+  // Busca no arquivo inteiro: o source map embutido costuma ficar além do limite de leitura.
+  const smRef = findSourceMapRef(source);
 
   return {
     endpoints,
@@ -280,17 +285,28 @@ const POSTMESSAGE_STAR_RE = /\.postMessage\s*\([^;]{0,300}?,\s*["'`]\*["'`]/g;
 const STORAGE_KEY_RE = /\b(localStorage|sessionStorage)\s*\.\s*(?:setItem|getItem|removeItem)\s*\(\s*["'`]([^"'`\n]{1,80})["'`]/g;
 const STORAGE_INDEX_RE = /\b(localStorage|sessionStorage)\s*\[\s*["'`]([^"'`\n]{1,80})["'`]\s*\]/g;
 const STORAGE_ANY_RE = /\b(?:localStorage|sessionStorage)\b/g;
+const WEBSOCKET_RE = /\bnew\s+(?:WebSocket|SockJS)\s*\(|\bsocket\.io\b|\bwss?:\/\/[A-Za-z0-9.-]/g;
 const ROUTE_RE = /\bpath\s*:\s*["'`](\/?[A-Za-z0-9_\-/:.*]{1,120})["'`]/g;
 const SENSITIVE_KEY_RE = /token|jwt|auth|sess|senha|passw|secret|segredo|credential|cpf|cart(?:ao|ão)|card/i;
 
-// Trecho curto para localizar o ponto no arquivo. Segredos conhecidos viram "{segredo}".
+// Trecho curto para localizar o ponto no arquivo. Segredos são ocultados numa janela larga
+// antes do corte, para que um valor cortado ao meio não escape da regra. Depois o trecho
+// passa pelo sanitizador das evidências (e-mail, CPF, tokens).
+const SNIPPET_MARK = "\u0000";
 export function codeSnippet(text: string, index: number, length: number): string {
-  const start = Math.max(0, index - 30);
-  const end = Math.min(text.length, index + Math.max(length, 0) + 50);
-  let snip = text.slice(start, end).replace(/\s+/g, " ").trim();
+  const wideStart = Math.max(0, index - 300);
+  const wideEnd = Math.min(text.length, index + Math.max(length, 0) + 320);
+  let wide = text.slice(wideStart, index) + SNIPPET_MARK + text.slice(index, wideEnd);
   for (const rule of SECRET_RULES) {
-    snip = snip.replace(new RegExp(rule.re.source, rule.re.flags), "{segredo}");
+    wide = wide.replace(new RegExp(rule.re.source, rule.re.flags), "{segredo}");
   }
+  const at = wide.indexOf(SNIPPET_MARK);
+  const center = at >= 0 ? at : 300;
+  const clean = wide.replace(SNIPPET_MARK, "");
+  let snip = clean.slice(Math.max(0, center - 30), center + Math.max(length, 0) + 50);
+  // Bordas cortadas no meio de uma palavra longa podem ser pedaço de valor: saem.
+  snip = snip.replace(/^[A-Za-z0-9_+/=-]{6,}/, "…").replace(/[A-Za-z0-9_+/=-]{6,}$/, "…");
+  snip = sanitizeHttpText(snip.replace(/\s+/g, " ").trim(), "js-snippet").sanitized;
   return snip.length > 120 ? `${snip.slice(0, 120)}…` : snip;
 }
 
@@ -301,10 +317,7 @@ function position(text: string, index: number, lineStarts: number[]): { line: nu
 
 function decodeBase64(b64: string): string | null {
   try {
-    const g = globalThis as unknown as { atob?: (s: string) => string };
-    if (!g.atob) return null;
-    // Bytes como texto latino; nomes de arquivo quase sempre são ASCII e só a lista é usada.
-    return g.atob(b64);
+    return base64UrlDecode(b64);
   } catch {
     return null;
   }
@@ -344,6 +357,7 @@ export function emptyClientSignals(): JsClientSignals {
     postMessageWildcard: [],
     storage: [],
     storageUses: 0,
+    websocketUses: 0,
     routes: [],
     sourceMap: { status: "ausente", sources: [], vendorCount: 0 },
   };
@@ -372,7 +386,8 @@ export function analyzeClientSide(text: string, lineStarts: number[], sourceMapR
     const body = next >= 0 ? after.slice(0, next) : after;
     out.messageListeners.push({
       ...position(text, m.index, lineStarts),
-      originCheck: /\.origin\b/.test(body),
+      // location.origin não é conferência da origem da mensagem.
+      originCheck: /(?<!location)\.origin\b/.test(body),
       snippet: codeSnippet(text, m.index, m[0].length),
     });
   }
@@ -401,6 +416,8 @@ export function analyzeClientSide(text: string, lineStarts: number[], sourceMapR
   }
   STORAGE_ANY_RE.lastIndex = 0;
   while (STORAGE_ANY_RE.exec(text) !== null) out.storageUses++;
+  WEBSOCKET_RE.lastIndex = 0;
+  while (WEBSOCKET_RE.exec(text) !== null && out.websocketUses < 1000) out.websocketUses++;
 
   const routeSeen = new Set<string>();
   ROUTE_RE.lastIndex = 0;
