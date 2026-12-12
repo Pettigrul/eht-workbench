@@ -84,10 +84,12 @@ export const OWASP_CLASSIFICATION_OPTIONS = OWASP_CLASSIFICATIONS.filter((c) => 
 // Web: os 97 itens do WSTG. API: os itens complementares de API e os itens do WSTG que valem
 // para API sem navegador. Mobile, Wi-Fi e Active Directory estão planejados.
 export type ChecklistKind = "web" | "api";
-// Mobile, Wi-Fi e Active Directory estão no roteiro (docs/roadmap/LEAN_ROADMAP.md), fora da tela.
-export const CHECKLIST_KINDS: Array<{ id: ChecklistKind; label: string }> = [
-  { id: "web", label: "Web" },
-  { id: "api", label: "API" },
+// Mobile aparece desabilitada, em construção. Wi-Fi e Active Directory ficam só no roteiro
+// (docs/roadmap/LEAN_ROADMAP.md).
+export const CHECKLIST_KINDS: Array<{ id: ChecklistKind | "mobile"; label: string; available: boolean }> = [
+  { id: "web", label: "Web", available: true },
+  { id: "api", label: "API", available: true },
+  { id: "mobile", label: "Mobile", available: false },
 ];
 const WSTG_ALSO_API = new Set(
   (

@@ -282,10 +282,16 @@ async function syncScopeToCaido(): Promise<void> {
           <label
             v-for="k in CHECKLIST_KINDS"
             :key="k.id"
-            style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"
+            style="display: inline-flex; align-items: center; gap: 6px;"
+            :style="k.available ? 'cursor: pointer;' : 'opacity: 0.55;'"
           >
-            <input type="checkbox" :checked="form.checklists.includes(k.id)" @change="toggleChecklist(k.id)" />
-            {{ k.label }}
+            <input
+              type="checkbox"
+              :disabled="!k.available"
+              :checked="k.available && form.checklists.includes(k.id as ChecklistKind)"
+              @change="toggleChecklist(k.id as ChecklistKind)"
+            />
+            {{ k.label }}<span v-if="!k.available" class="eht-note" style="margin: 0;">(em construção)</span>
           </label>
         </div>
         <p class="eht-note" style="margin: 6px 0 0 0;">

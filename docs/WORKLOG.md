@@ -26,6 +26,8 @@ Fase 1 do roteiro (limpeza e simplificação) implementada no ramo `fix/estabili
 | Botão "Abrir no Replay" na fila, em cada evidência capturada do histórico e na vulnerabilidade (usa a primeira evidência vinculada). Cria uma sessão nova no Replay e leva até ela. | `plugins/replay.ts`, `TabSurfaceQueue.vue`, `TabFindings.vue` |
 | Na barra da sessão do Replay, dois botões: salvar na fila e capturar evidência. Valem para a requisição enviada que está na tela, com a resposta. Rascunho não enviado precisa ser enviado antes. | `frontend/src/index.ts` |
 
+Ajustes do mesmo dia: aba Inteligência no fim da barra; Mobile de volta no cadastro do alvo, desabilitada e marcada "em construção"; a seção "Levar o trabalho para outro Caido" foi para o topo da aba Exportar, com os botões "Exportar trabalho" e "Importar trabalho" (o arquivo agora se chama `*_Trabalho_EHT.json`; o import aceita os antigos `*_Backup_EHT.json`).
+
 Conferir no Windows:
 
 1. "Abrir no Replay" na fila, numa evidência e numa vulnerabilidade com evidência vinculada.

@@ -51,7 +51,7 @@ Fora do plano: comparar duas respostas lado a lado. O responsável quer só guar
 |---|---|
 | Web (OWASP WSTG v4.2, 97 itens) | Disponível |
 | API (itens complementares OWASP API Top 10:2023 e itens do WSTG que valem sem navegador) | Disponível |
-| Mobile (OWASP MASVS e MASTG) | Planejada; fora da tela até existir |
+| Mobile (OWASP MASVS e MASTG) | Em construção; aparece desabilitada no cadastro do alvo |
 | Wi-Fi | Planejada; fora da tela até existir |
 | Active Directory | Planejada; fora da tela até existir |
 

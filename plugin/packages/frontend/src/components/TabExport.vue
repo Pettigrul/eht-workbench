@@ -142,10 +142,10 @@ function exportKnowledge(): void {
 
 function exportJsonSnapshot(): void {
   const bytes = new TextEncoder().encode(JSON.stringify(props.snapshot, null, 2));
-  const fileName = `${baseSlug.value}_Backup_EHT.json`;
+  const fileName = `${baseSlug.value}_Trabalho_EHT.json`;
   downloadBlob(bytes, fileName, "application/json");
-  statusMessage.value = `Backup JSON exportado: ${fileName}.`;
-  sdk.window.showToast("Backup JSON exportado.", { variant: "success" });
+  statusMessage.value = `Trabalho exportado: ${fileName}.`;
+  sdk.window.showToast(`Trabalho exportado: ${fileName}.`, { variant: "success" });
 }
 
 async function onImportJson(event: Event): Promise<void> {
@@ -180,7 +180,7 @@ async function confirmImport(): Promise<void> {
     if (res.kind === "Ok") {
       emit("imported", res.value);
       statusMessage.value = `Dados importados de ${pending.fileName}.`;
-      sdk.window.showToast("Backup importado no projeto atual.", { variant: "success" });
+      sdk.window.showToast("Trabalho importado no projeto atual.", { variant: "success" });
       pendingImport.value = null;
     } else {
       sdk.window.showToast(res.error, { variant: "error" });
@@ -214,6 +214,62 @@ async function onVerifyZip(event: Event): Promise<void> {
 
 <template>
   <div>
+    <div class="eht-section">
+      <div class="eht-section-head">
+        <h3 class="eht-section-title">Levar o trabalho para outro Caido</h3>
+      </div>
+      <p class="eht-note" style="margin: 0 0 10px 0;">
+        O arquivo leva o trabalho inteiro: alvo, endpoints, evidências, checklist, vulnerabilidades e fila. Para continuar
+        a análise em outro Caido, clique em "Exportar trabalho" aqui. No outro Caido, abra ou crie um projeto, venha a
+        esta mesma aba e clique em "Importar trabalho". O mesmo arquivo serve de backup. Em outro projeto, a fila fica de
+        fora, porque aponta para o histórico deste Caido; as evidências vão completas, com requisição e resposta.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+        <button class="eht-btn eht-btn--primary" :disabled="busy" @click="exportJsonSnapshot">Exportar trabalho (.json)</button>
+        <label class="eht-btn eht-btn--primary" style="cursor: pointer;">
+          Importar trabalho (.json)
+          <input type="file" accept=".json" style="display: none;" @change="onImportJson" />
+        </label>
+      </div>
+
+      <div
+        v-if="pendingImport"
+        class="eht-section"
+        style="margin: 14px 0 0 0;"
+        :style="pendingImport.info.sameProject ? '' : 'border-color: var(--eht-warn-strong); background: var(--eht-warn-bg);'"
+      >
+        <strong style="display: block; margin-bottom: 6px;">Confirmar importação de {{ pendingImport.fileName }}</strong>
+        <p class="eht-note" style="margin: 0 0 6px 0;">
+          <template v-if="pendingImport.info.sameProject">
+            O backup é deste mesmo projeto. Dados do alvo, checklist, vulnerabilidades e anotações da fila voltam ao
+            conteúdo do arquivo. Evidências que já existem ficam como estão; as que faltam são recriadas. Endpoints do
+            arquivo entram; os que já existem recebem a decisão de escopo do arquivo, menos quando ela é Pendente.
+          </template>
+          <template v-else>
+            O backup veio de outro projeto
+            <template v-if="pendingImport.info.sourceProjectName">({{ pendingImport.info.sourceProjectName }})</template>.
+            Alvo, checklist, vulnerabilidades e evidências são copiados com novos identificadores; importar o mesmo
+            arquivo outra vez cria cópias repetidas. Endpoints entram sem repetir os que já existem. A fila fica de
+            fora, porque aponta para requisições do histórico do outro Caido; as evidências já levam requisição e
+            resposta. O projeto de origem não é alterado.
+          </template>
+        </p>
+        <p class="eht-note" style="margin: 0 0 10px 0; font-variant-numeric: tabular-nums;">
+          Conteúdo: {{ qtd(pendingImport.info.counts.executions, "item da checklist", "itens da checklist") }},
+          {{ qtd(pendingImport.info.counts.findings, "vulnerabilidade", "vulnerabilidades") }},
+          {{ qtd(pendingImport.info.counts.evidences, "evidência", "evidências") }},
+          {{ qtd(pendingImport.info.counts.endpoints, "endpoint", "endpoints") }} e
+          {{ qtd(pendingImport.info.counts.queue, "requisição na fila", "requisições na fila") }}. Versão do formato: {{ pendingImport.info.schemaVersion }}.
+          Depois da importação, o relatório volta para rascunho.
+        </p>
+        <div style="display: flex; gap: 8px;">
+          <button class="eht-btn eht-btn--primary" :disabled="busy" @click="confirmImport">
+            {{ pendingImport.info.sameProject ? "Restaurar trabalho" : "Importar para o projeto atual" }}
+          </button>
+          <button class="eht-btn" :disabled="busy" @click="cancelImport">Cancelar</button>
+        </div>
+      </div>
+    </div>
     <div class="eht-section">
       <div class="eht-section-head">
         <h3 class="eht-section-title">Conferência pré-entrega</h3>
@@ -290,7 +346,13 @@ async function onVerifyZip(event: Event): Promise<void> {
           <p class="eht-note" style="margin: 0 0 12px 0;">
             Reúne planilha, relatório Word, HTML, evidências sanitizadas, dados estruturados e arquivo de checksums SHA-256 para envio ao revisor.
           </p>
-          <button class="eht-btn" :disabled="busy" @click="exportZip">Exportar pacote ZIP</button>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <button class="eht-btn" :disabled="busy" @click="exportZip">Exportar pacote ZIP</button>
+            <label class="eht-btn" style="cursor: pointer;">
+              Verificar integridade de um pacote
+              <input type="file" accept=".zip" style="display: none;" @change="onVerifyZip" />
+            </label>
+          </div>
         </div>
       </div>
 
@@ -320,64 +382,5 @@ async function onVerifyZip(event: Event): Promise<void> {
       </div>
     </div>
 
-    <div class="eht-section">
-      <div class="eht-section-head">
-        <h3 class="eht-section-title">Backup e continuação em outro Caido</h3>
-      </div>
-      <p class="eht-note" style="margin: 0 0 10px 0;">
-        O backup leva o trabalho inteiro: alvo, endpoints, evidências, checklist, vulnerabilidades e fila. Para continuar
-        a análise em outro Caido, exporte aqui, abra um projeto lá e importe o arquivo. Em outro projeto, a fila fica de
-        fora, porque aponta para o histórico deste Caido; as evidências vão completas, com requisição e resposta.
-      </p>
-      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
-        <button class="eht-btn" :disabled="busy" @click="exportJsonSnapshot">Exportar backup JSON</button>
-        <label class="eht-btn" style="cursor: pointer;">
-          Importar backup JSON
-          <input type="file" accept=".json" style="display: none;" @change="onImportJson" />
-        </label>
-        <label class="eht-btn" style="cursor: pointer;">
-          Verificar integridade de pacote ZIP
-          <input type="file" accept=".zip" style="display: none;" @change="onVerifyZip" />
-        </label>
-      </div>
-
-      <div
-        v-if="pendingImport"
-        class="eht-section"
-        style="margin: 14px 0 0 0;"
-        :style="pendingImport.info.sameProject ? '' : 'border-color: var(--eht-warn-strong); background: var(--eht-warn-bg);'"
-      >
-        <strong style="display: block; margin-bottom: 6px;">Confirmar importação de {{ pendingImport.fileName }}</strong>
-        <p class="eht-note" style="margin: 0 0 6px 0;">
-          <template v-if="pendingImport.info.sameProject">
-            O backup é deste mesmo projeto. Dados do alvo, checklist, vulnerabilidades e anotações da fila voltam ao
-            conteúdo do arquivo. Evidências que já existem ficam como estão; as que faltam são recriadas. Endpoints do
-            arquivo entram; os que já existem recebem a decisão de escopo do arquivo, menos quando ela é Pendente.
-          </template>
-          <template v-else>
-            O backup veio de outro projeto
-            <template v-if="pendingImport.info.sourceProjectName">({{ pendingImport.info.sourceProjectName }})</template>.
-            Alvo, checklist, vulnerabilidades e evidências são copiados com novos identificadores; importar o mesmo
-            arquivo outra vez cria cópias repetidas. Endpoints entram sem repetir os que já existem. A fila fica de
-            fora, porque aponta para requisições do histórico do outro Caido; as evidências já levam requisição e
-            resposta. O projeto de origem não é alterado.
-          </template>
-        </p>
-        <p class="eht-note" style="margin: 0 0 10px 0; font-variant-numeric: tabular-nums;">
-          Conteúdo: {{ qtd(pendingImport.info.counts.executions, "item da checklist", "itens da checklist") }},
-          {{ qtd(pendingImport.info.counts.findings, "vulnerabilidade", "vulnerabilidades") }},
-          {{ qtd(pendingImport.info.counts.evidences, "evidência", "evidências") }},
-          {{ qtd(pendingImport.info.counts.endpoints, "endpoint", "endpoints") }} e
-          {{ qtd(pendingImport.info.counts.queue, "requisição na fila", "requisições na fila") }}. Versão do formato: {{ pendingImport.info.schemaVersion }}.
-          Depois da importação, o relatório volta para rascunho.
-        </p>
-        <div style="display: flex; gap: 8px;">
-          <button class="eht-btn eht-btn--primary" :disabled="busy" @click="confirmImport">
-            {{ pendingImport.info.sameProject ? "Restaurar backup" : "Copiar para o projeto atual" }}
-          </button>
-          <button class="eht-btn" :disabled="busy" @click="cancelImport">Cancelar</button>
-        </div>
-      </div>
-    </div>
   </div>
 </template>
