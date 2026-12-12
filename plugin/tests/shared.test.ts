@@ -422,7 +422,7 @@ test("conferências contam só os itens das checklists escolhidas", async () => 
     endDate: "",
     leadAuditor: "Auditor Sintético",
     reviewer: "",
-    modality: "Caixa cinza" as const,
+    modality: "Graybox" as const,
     authorizationRef: "",
     classification: "INTERNO" as const,
     methodologyVersion: "",

@@ -392,6 +392,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
         endpointsTotal: afterCount,
         newEndpoints: Math.max(0, afterCount - beforeCount),
         authorizedByScope,
+        declaredHosts: (await loadDeclaredScope(db, projectId)).length,
         durationMs: Date.now() - started,
       });
     },

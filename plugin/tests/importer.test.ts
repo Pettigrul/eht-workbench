@@ -319,3 +319,20 @@ test("backup leva endpoints para outro projeto sem perder decisão de escopo; fi
   assert.deepEqual([q.s, q.n], ["in_analysis", "Testar troca de id"]);
 
 });
+
+test("migração 6: modalidade passa a Blackbox, Graybox ou Whitebox", async () => {
+  const raw = new DatabaseSync(":memory:");
+  const db = adapt(raw);
+  for (const m of MIGRATIONS.filter((x) => x.version <= 5)) raw.exec(m.sql);
+  raw.exec("PRAGMA user_version = 5;");
+  raw
+    .prepare(
+      `INSERT INTO engagements (caido_project_id, id, caido_project_name, work_name, system_name, start_date, end_date,
+        lead_auditor, reviewer, modality, authorization_ref, classification, methodology_version, hosts_json, surfaces_json,
+        profiles_json, updated_at) VALUES ('P', 'e', 'p', '', '', '', '', '', '', 'Caixa preta', '', 'INTERNO', '', '[]', '[]', '[]', 'x');`,
+    )
+    .run();
+  await runMigrations(db);
+  assert.equal((raw.prepare("SELECT modality AS m FROM engagements;").get() as { m: string }).m, "Blackbox");
+  assert.equal((raw.prepare("SELECT COUNT(*) AS c FROM passive_reports;").get() as { c: number }).c, 0);
+});

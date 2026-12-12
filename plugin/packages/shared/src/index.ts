@@ -141,6 +141,16 @@ export const AccessProfileSchema = z.object({
   privilegeLevel: z.string(),
 });
 
+export const MODALITIES = ["Blackbox", "Graybox", "Whitebox"] as const;
+export type Modality = (typeof MODALITIES)[number];
+
+export function normalizeModality(v: unknown): Modality {
+  const s = String(v ?? "").trim().toLowerCase();
+  if (s === "whitebox" || s === "caixa branca") return "Whitebox";
+  if (s === "blackbox" || s === "caixa preta") return "Blackbox";
+  return "Graybox";
+}
+
 export const EngagementSchema = z.object({
   id: z.string(),
   caidoProjectId: z.string(),
@@ -151,7 +161,8 @@ export const EngagementSchema = z.object({
   endDate: z.string(),
   leadAuditor: z.string(),
   reviewer: z.string(),
-  modality: z.enum(["Caixa preta", "Caixa cinza", "Caixa branca"]),
+  // Backups antigos trazem "Caixa preta", "Caixa cinza" ou "Caixa branca".
+  modality: z.preprocess(normalizeModality, z.enum(MODALITIES)),
   authorizationRef: z.string(),
   classification: z.enum(["INTERNO", "CONFIDENCIAL"]),
   methodologyVersion: z.string(),
@@ -333,6 +344,8 @@ export type SyncSurfaceResult = {
   endpointsTotal: number;
   newEndpoints: number;
   authorizedByScope: number;
+  // Hosts e curingas declarados em Alvo e escopo, já salvos. Zero explica por que nada virou Autorizado.
+  declaredHosts: number;
   durationMs: number;
 };
 

@@ -12,6 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   saved: [eng: Engagement];
   auditorSaved: [name: string];
+  dirty: [value: boolean];
 }>();
 
 const sdk = useSDK();
@@ -32,6 +33,8 @@ function toggleChecklist(kind: ChecklistKind): void {
   form.checklists = has ? form.checklists.filter((k) => k !== kind) : [...form.checklists, kind];
 }
 const { isDirty, markClean } = useDirty(form);
+// A aba Endpoints avisa quando há host digitado e ainda não salvo: a sincronização usa o cadastro salvo.
+watch(isDirty, (v) => emit("dirty", v), { immediate: true });
 
 // Conteúdo comparável dos dados do alvo. Ignora a data de gravação, que muda a cada recarga
 // de um cadastro nunca salvo, e a situação do relatório, que é decidida na aba Exportar.
@@ -258,9 +261,9 @@ async function syncScopeToCaido(): Promise<void> {
         <div class="eht-field">
           <label class="eht-label">Modalidade</label>
           <select v-model="form.modality" class="eht-select">
-            <option value="Caixa preta">Caixa preta</option>
-            <option value="Caixa cinza">Caixa cinza</option>
-            <option value="Caixa branca">Caixa branca</option>
+            <option value="Blackbox">Blackbox</option>
+            <option value="Graybox">Graybox</option>
+            <option value="Whitebox">Whitebox</option>
           </select>
         </div>
         <div class="eht-field">

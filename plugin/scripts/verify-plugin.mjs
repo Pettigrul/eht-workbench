@@ -29,7 +29,7 @@ const sampleSnapshot = {
     endDate: "10/12/2026",
     leadAuditor: "Auditor Responsável",
     reviewer: "Auditor Revisor",
-    modality: "Caixa cinza",
+    modality: "Graybox",
     authorizationRef: "OS-2026-0099",
     classification: "CONFIDENCIAL",
     methodologyVersion: "owasp-wstg-4.2+inst-api",

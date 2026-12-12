@@ -22,6 +22,7 @@ type ActiveTab = "engagement" | "intelligence" | "surface" | "checklist" | "find
 
 const sdk = useSDK();
 const activeTab = ref<ActiveTab>("engagement");
+const engagementDirty = ref(false);
 const snapshot = ref<WorkspaceSnapshot | null>(null);
 const loading = ref(true);
 const findingSeed = ref<FindingSeed | null>(null);
@@ -193,6 +194,7 @@ onUnmounted(() => {
             :auditor-name="snapshot.auditorName"
             @saved="onEngagementSaved"
             @auditor-saved="onAuditorSaved"
+            @dirty="(v: boolean) => (engagementDirty = v)"
           />
 
           <TabIntelligence v-else-if="activeTab === 'intelligence'" />
@@ -205,6 +207,7 @@ onUnmounted(() => {
             :profile-names="profileNames"
             :sync-status="snapshot.syncStatus"
             :findings="snapshot.findings"
+            :engagement-dirty="engagementDirty"
             @refresh="loadWorkspace"
             @create-finding="onCreateFinding"
           />

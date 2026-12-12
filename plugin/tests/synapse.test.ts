@@ -18,7 +18,7 @@ function engagement(hosts: string[], extra: Partial<Engagement> = {}): Engagemen
     endDate: "2026-12-12",
     leadAuditor: "Auditora Fictícia Líder",
     reviewer: "Revisor Fictício Sênior",
-    modality: "Caixa cinza",
+    modality: "Graybox",
     authorizationRef: "AUT-0001",
     classification: "INTERNO",
     methodologyVersion: "1.0",

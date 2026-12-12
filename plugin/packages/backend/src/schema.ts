@@ -99,6 +99,25 @@ export const MIGRATIONS: Array<{ version: number; sql: string }> = [
       ALTER TABLE findings ADD COLUMN analyst_note TEXT NOT NULL DEFAULT '';
     `,
   },
+  {
+    version: 6,
+    sql: `
+      -- Modalidade com o nome usado pelo time: Blackbox, Graybox e Whitebox.
+      UPDATE engagements SET modality = CASE modality
+        WHEN 'Caixa preta' THEN 'Blackbox'
+        WHEN 'Caixa branca' THEN 'Whitebox'
+        WHEN 'Caixa cinza' THEN 'Graybox'
+        ELSE modality END;
+      -- Achados extras da leitura de JavaScript (sinks de DOM, mensagens, rotas, source map).
+      ALTER TABLE js_assets ADD COLUMN extras_json TEXT NOT NULL DEFAULT '{}';
+      -- Resultado da análise passiva do histórico, um por projeto.
+      CREATE TABLE IF NOT EXISTS passive_reports (
+        caido_project_id TEXT PRIMARY KEY,
+        report_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
 

@@ -25,6 +25,7 @@ const props = defineProps<{
   profileNames: string[];
   syncStatus: SyncStatus | null;
   findings: FindingRecord[];
+  engagementDirty?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -164,7 +165,12 @@ async function syncHistory(restart = false): Promise<void> {
     if (res.kind === "Ok") {
       const v = res.value;
       const tail = v.historyComplete ? "Histórico lido até o fim." : "Ainda há requisições a ler; sincronize de novo para continuar.";
-      const scopeNote = v.authorizedByScope > 0 ? ` ${qtd(v.authorizedByScope, "endpoint ficou", "endpoints ficaram")} como Autorizado pelo escopo declarado.` : "";
+      const scopeNote =
+        v.declaredHosts === 0
+          ? " Nenhum host salvo em Alvo e escopo: os endpoints ficam como Pendente."
+          : v.authorizedByScope > 0
+            ? ` ${qtd(v.authorizedByScope, "endpoint ficou", "endpoints ficaram")} como Autorizado pelo escopo declarado.`
+            : "";
       sdk.window.showToast(
         `${qtd(v.requestsScanned, "requisição lida", "requisições lidas")} nesta rodada. ${qtd(v.endpointsTotal, "endpoint", "endpoints")} no inventário, ${qtd(v.newEndpoints, "novo", "novos")}.${scopeNote} ${tail}`,
         { variant: "success" },
@@ -424,6 +430,12 @@ async function removeEvidence(id: string): Promise<void> {
         <p class="eht-note" style="margin: 0 0 12px 0;">
           {{ coverageText }} Endpoints de hosts declarados no cadastro do alvo entram como Autorizado; os demais, como Pendente, até você classificar.
         </p>
+        <div v-if="props.engagementDirty" class="eht-section" style="margin: 0 0 12px 0; border-color: #F4A800;">
+          <span class="eht-status eht-status--warn">Alvo e escopo tem alterações não salvas.</span>
+          <span class="eht-note" style="margin: 0;">
+            A sincronização usa o cadastro salvo. Salve em Alvo e escopo para os hosts novos entrarem como Autorizado.
+          </span>
+        </div>
 
         <div v-if="openApi" class="eht-section" style="margin: 0 0 14px 0;">
           <strong style="display: block; margin-bottom: 6px;">

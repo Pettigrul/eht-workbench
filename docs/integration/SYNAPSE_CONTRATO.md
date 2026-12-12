@@ -2,7 +2,7 @@
 
 **Versão do contrato:** 1.0 (proposta)
 **Data:** 11/12/2026
-**Revisões antes da entrega (11/12/2026):** `checklist.json` segue as checklists escolhidas e ganhou o campo `checklists`; `sheetStatus` passou de `Ok`/`Falha` para `OK`/`NOK`. A versão continua 1.0 porque o contrato ainda não foi entregue ao SYNAPSE. Depois da entrega, toda mudança sobe a versão (seção 8).
+**Revisões antes da entrega (11/12/2026):** `checklist.json` segue as checklists escolhidas e ganhou o campo `checklists`; `sheetStatus` passou de `Ok`/`Falha` para `OK`/`NOK`; `modality` passou a `Blackbox`, `Graybox` e `Whitebox`. A versão continua 1.0 porque o contrato ainda não foi entregue ao SYNAPSE. Depois da entrega, toda mudança sobe a versão (seção 8).
 **Situação:** proposta para decisão do responsável. Nada deste documento está implementado.
 **Base:** plugin `0.1.0`, árvore de trabalho da branch `fix/estabilizacao-p0-p1` sobre o commit `ad73b73`, com alterações ainda não commitadas (entre elas `shared/src/scope.ts`, usado na seção 5.5), SDK do Caido em `Referencias/caido-sdk` (commit `0788cf7`, `sdk-backend` e `sdk-frontend` `0.60.0`, `sdk-client` `0.5.3`).
 **Escopo deste documento:** o lado do plugin e o formato de troca. O que precisa mudar no SYNAPSE está num documento separado, fora do Git.
@@ -162,7 +162,7 @@ Quem lê o bundle confere, nesta ordem:
 | `workName` | string | `Engagement.workName` | |
 | `systemName` | string | `Engagement.systemName` | |
 | `startDate`, `endDate` | string | idem | Formato do cadastro |
-| `modality` | enum `Caixa preta`, `Caixa cinza`, `Caixa branca` | `Engagement.modality` | |
+| `modality` | enum `Blackbox`, `Graybox`, `Whitebox` | `Engagement.modality` | |
 | `modalityExecutionContext` | enum `blackbox`, `graybox`, `whitebox` | derivado | Tabela abaixo. É informação, não autorização |
 | `authorizationRef` | string | `Engagement.authorizationRef` | |
 | `classification` | enum `INTERNO`, `CONFIDENCIAL` | idem | |
@@ -175,9 +175,9 @@ Quem lê o bundle confere, nesta ordem:
 
 | Modalidade no plugin | `modalityExecutionContext` |
 |---|---|
-| Caixa preta | `blackbox` |
-| Caixa cinza | `graybox` |
-| Caixa branca | `whitebox` |
+| Blackbox | `blackbox` |
+| Graybox | `graybox` |
+| Whitebox | `whitebox` |
 
 Ficam de fora: `leadAuditor`, `reviewer`, `id` interno do engagement e as notas livres. O SYNAPSE não precisa de nomes de pessoas, e nota livre pode conter qualquer coisa.
 

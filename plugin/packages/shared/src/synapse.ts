@@ -6,6 +6,7 @@ import {
   DEFAULT_CATALOG,
   SANITIZER_VERSION,
   catalogItemsFor,
+  normalizeModality,
   declaredScopePatterns,
   deriveSpreadsheetStatus,
   sanitizeHttpText,
@@ -97,9 +98,8 @@ function coveredBySynapse(host: string, allow: Set<string>): boolean {
 const json = (v: unknown): string => `${JSON.stringify(v, null, 2)}\n`;
 
 function modalityToContext(m: string): "blackbox" | "graybox" | "whitebox" {
-  if (m === "Caixa branca") return "whitebox";
-  if (m === "Caixa cinza") return "graybox";
-  return "blackbox";
+  const n = normalizeModality(m);
+  return n === "Whitebox" ? "whitebox" : n === "Graybox" ? "graybox" : "blackbox";
 }
 
 // Comparação por unidade de código: a ordem não depende do idioma nem do runtime.
