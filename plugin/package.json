@@ -9,7 +9,7 @@
     "build": "caido-dev build",
     "typecheck": "npm --workspace=packages/backend run typecheck && npm --workspace=packages/frontend run typecheck",
     "verify": "node scripts/verify-plugin.mjs",
-    "test": "node --experimental-strip-types --test tests/importer.test.ts tests/shared.test.ts tests/synapse.test.ts tests/synapseFs.test.ts"
+    "test": "node --experimental-strip-types --test tests/importer.test.ts tests/shared.test.ts tests/synapse.test.ts tests/synapseFs.test.ts tests/passive.test.ts"
   },
   "devDependencies": {
     "@caido-community/dev": "0.1.7",

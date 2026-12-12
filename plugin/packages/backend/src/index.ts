@@ -56,6 +56,7 @@ import {
   lastBundle,
   saveEngagementDir,
 } from "./synapseExport.ts";
+import { loadPassiveReport, runPassiveAnalysis } from "./passiveWorker.ts";
 import { considerForJs, initJsWorker, isJsAutoEnabled, loadJsState, scanHistoryForJs, setJsAuto } from "./jsWorker.ts";
 import type { BackendSDK } from "./types.ts";
 
@@ -545,6 +546,26 @@ export async function init(sdk: BackendSDK): Promise<void> {
   sdk.api.register("getJsAnalysisState", async () => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
     return ok(await loadJsState(sdk, activeProjectId));
+  });
+
+  let passiveRunning = false;
+  sdk.api.register("runPassiveAnalysis", async () => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    if (passiveRunning) return err("A análise do histórico já está em andamento.");
+    const projectId = activeProjectId;
+    passiveRunning = true;
+    try {
+      return ok(await runPassiveAnalysis(sdk, projectId, () => activeProjectId === projectId));
+    } catch (e) {
+      return err(e instanceof Error ? e.message : `Não foi possível analisar o histórico: ${String(e)}`);
+    } finally {
+      passiveRunning = false;
+    }
+  });
+
+  sdk.api.register("getPassiveReport", async () => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    return ok(await loadPassiveReport(sdk, activeProjectId));
   });
 
   sdk.api.register("setJsAutoAnalysis", async (_sdk, enabled: boolean) => {

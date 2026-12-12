@@ -16,6 +16,7 @@ import { openEvidencePreview } from "../plugins/evidenceDialog.ts";
 import { openInReplay } from "../plugins/replay.ts";
 import HttpPairView from "./HttpPairView.vue";
 import JsAnalysisPanel from "./JsAnalysisPanel.vue";
+import HistoryAnalysisPanel from "./HistoryAnalysisPanel.vue";
 import { useSDK } from "../plugins/sdk.ts";
 
 const props = defineProps<{
@@ -34,7 +35,7 @@ const emit = defineEmits<{
 }>();
 
 const sdk = useSDK();
-const subTab = ref<"endpoints" | "queue" | "evidences" | "javascript">("endpoints");
+const subTab = ref<"endpoints" | "queue" | "evidences" | "javascript" | "history">("endpoints");
 const syncing = ref(false);
 const search = ref("");
 const hostFilter = ref("");
@@ -409,6 +410,9 @@ async function removeEvidence(id: string): Promise<void> {
       <button class="eht-subtab" :class="{ 'eht-subtab--active': subTab === 'javascript' }" @click="subTab = 'javascript'">
         JavaScript
       </button>
+      <button class="eht-subtab" :class="{ 'eht-subtab--active': subTab === 'history' }" @click="subTab = 'history'">
+        Análise do histórico
+      </button>
     </div>
 
     <!-- SUB-ABA 1: ENDPOINTS -->
@@ -715,6 +719,8 @@ async function removeEvidence(id: string): Promise<void> {
       @refresh="emit('refresh')"
       @create-finding="(seed) => emit('createFinding', seed)"
     />
+
+    <HistoryAnalysisPanel v-else-if="subTab === 'history'" />
 
     <!-- SUB-ABA 3: EVIDÊNCIAS -->
     <div v-else class="eht-section">
