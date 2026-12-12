@@ -20,7 +20,7 @@
 1. O SDK 0.60.0 oferece mais pontos de integração do que o plugin usa hoje. Os mais úteis e ainda não usados são: criar sessão no Replay a partir de uma requisição, botões na barra do Replay, área no rodapé do Caido, contador na barra lateral, paleta de comandos com tela própria, atalhos de teclado, filtros HTTPQL salvos e indicadores no Sitemap. Tudo está nos tipos 0.60.0.
 2. Na análise de JavaScript, o maior ganho está em três frentes passivas: sinks de DOM e listeners de `postMessage`, reconstrução de código a partir de source maps que já passaram pelo proxy, e rotas de SPA e chunks citados mas não carregados. Nenhuma delas exige rede.
 3. Das bancadas de auditoria, as ideias que cabem nas restrições são: inventário de parâmetros do histórico, matriz de autorização passiva por perfil, comparação de respostas entre perfis, marcador "desde aqui" e canário passivo via HTTPQL.
-4. O teste ativo de autorização no estilo Autorize gera tráfego a partir do plugin. Não é rede externa, mas precisa de decisão explícita da política do banco antes de entrar.
+4. O teste ativo de autorização no estilo Autorize gera tráfego a partir do plugin, pelo `sdk.requests.send` do Caido. Não é rede externa. O responsável é da auditoria interna de segurança da informação e testa com autorização explícita, então o teste ativo está liberado dentro do escopo declarado (decisão de 11/12/2026, abaixo).
 5. Vários projetos de referência têm licença GPL, AGPL ou nenhuma licença detectada. Deles aproveitamos só a ideia descrita, nunca código ou listas de regex.
 
 ---
@@ -129,7 +129,12 @@ Ficam para depois: versão de bibliotecas (ou importar do plugin RetireJS), caix
 ## 5. Riscos de restrição encontrados
 
 1. **Doc diferente dos tipos 0.60.0.** A doc mostra `replay.sendRequest(requestId)` e slots com `kind:`. Os tipos 0.60.0 pedem `sendRequest(sessionId, options)` e `type:`. Implementar sempre pelos tipos instalados.
-2. **Tráfego gerado pelo plugin.** Teste ativo de autorização e busca de `.map` ou chunks fazem o plugin enviar requisições ao alvo. Não é rede externa, mas muda a natureza do plugin de passivo para ativo. Precisa de aprovação explícita. A versão passiva (matriz pelo histórico, Replay disparado pelo auditor) não tem esse problema.
+2. **Tráfego gerado pelo plugin.** Teste ativo de autorização e busca de `.map` ou chunks fazem o plugin enviar requisições ao alvo, pelo `sdk.requests.send` do Caido 0.60.0. Não é rede externa. **Decidido em 11/12/2026:** o responsável tem autorização explícita para teste ativo. Cuidados de projeto, que não são restrição de política:
+   - só hosts do escopo declarado marcados como Autorizado;
+   - disparo sempre pelo auditor, nunca automático;
+   - limite de requisições por segundo configurável;
+   - método que altera dado (POST, PUT, PATCH, DELETE) pede confirmação, porque o sistema pode ser de produção;
+   - cada requisição enviada fica no histórico do Caido e no registro do plugin, pronta para virar evidência.
 3. **`sdk.ai` e `sdk.oob`.** Existem em 0.60.0, mas dependem de provedores e servidores externos. Não usar.
 4. **Escrita na configuração global do Caido.** Filtros salvos, regras de Match & Replace e coleções do Replay ficam visíveis fora do plugin. Criar só com confirmação, com prefixo `eht-`, e oferecer limpeza.
 5. **Match & Replace com credenciais de teste.** Guardar token de outro perfil no Caido é dado sensível. Se adotado, nunca exportar e nunca enviar ao SYNAPSE.
