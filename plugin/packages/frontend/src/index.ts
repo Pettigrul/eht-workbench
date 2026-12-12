@@ -33,6 +33,12 @@ function extractRequestIds(sdk: FrontendSDK, ctx: CommandContext): string[] {
   if (page && page.kind === "HTTPHistory" && page.selection.kind === "Selected") {
     return [page.selection.main, ...page.selection.secondary];
   }
+  // No Replay, vale a requisição enviada que está na tela. Rascunho ainda não enviado não tem
+  // registro no histórico; nesse caso o auditor envia antes de salvar.
+  if (page && page.kind === "Replay") {
+    const exchange = sdk.replay.getSelectedExchange();
+    if (exchange && exchange.kind === "HTTP") return [exchange.request.id];
+  }
   return [];
 }
 
@@ -84,6 +90,12 @@ export const init = (sdk: FrontendSDK) => {
   sdk.menu.registerItem({ type: "RequestRow", commandId: CMD_QUEUE, leadingIcon: "fas fa-list-check" });
   sdk.menu.registerItem({ type: "Request", commandId: CMD_QUEUE, leadingIcon: "fas fa-list-check" });
   sdk.menu.registerItem({ type: "Response", commandId: CMD_QUEUE, leadingIcon: "fas fa-list-check" });
+
+  // Barra da sessão no Replay: salvar sem abrir o menu de contexto.
+  type ReplaySlotName = Parameters<FrontendSDK["replay"]["addToSlot"]>[0];
+  const replayToolbar = "session-toolbar-secondary" as ReplaySlotName;
+  sdk.replay.addToSlot(replayToolbar, { type: "Command", commandId: CMD_QUEUE, icon: "fas fa-list-check" });
+  sdk.replay.addToSlot(replayToolbar, { type: "Command", commandId: CMD_EVIDENCE, icon: "fas fa-camera" });
 
   sdk.menu.registerItem({ type: "RequestRow", commandId: CMD_EVIDENCE, leadingIcon: "fas fa-camera" });
   sdk.menu.registerItem({ type: "Request", commandId: CMD_EVIDENCE, leadingIcon: "fas fa-camera" });

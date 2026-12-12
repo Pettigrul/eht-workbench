@@ -13,6 +13,7 @@ import type {
 import { extractOpenApiOperations, parseHostInput, resolveHostInput, type OpenApiExtraction, qtd } from "@eht/shared";
 import { parse as parseYaml } from "yaml";
 import { openEvidencePreview } from "../plugins/evidenceDialog.ts";
+import { openInReplay } from "../plugins/replay.ts";
 import HttpPairView from "./HttpPairView.vue";
 import JsAnalysisPanel from "./JsAnalysisPanel.vue";
 import { useSDK } from "../plugins/sdk.ts";
@@ -667,6 +668,7 @@ async function removeEvidence(id: string): Promise<void> {
           <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
             <button class="eht-btn eht-btn--primary" @click="captureFromQueue(selectedQueue)">Transformar em evidência</button>
             <button class="eht-btn" @click="createFindingFromQueue(selectedQueue)">Criar vulnerabilidade com esta requisição</button>
+            <button class="eht-btn" @click="openInReplay(sdk, selectedQueue.caidoRequestId)">Abrir no Replay</button>
           </div>
 
           <div v-if="evidencesOfRequest(selectedQueue.caidoRequestId).length > 0" class="eht-note" style="margin: 0 0 10px 0;">
@@ -780,6 +782,7 @@ async function removeEvidence(id: string): Promise<void> {
             </option>
           </select>
           <button class="eht-btn eht-btn--sm" @click="createFindingFromEvidence(ev)">Criar vulnerabilidade com esta evidência</button>
+          <button v-if="ev.caidoRequestId" class="eht-btn eht-btn--sm" @click="openInReplay(sdk, ev.caidoRequestId)">Abrir no Replay</button>
         </div>
         <HttpPairView :text="ev.sanitizedText" max-height="260px" />
       </div>

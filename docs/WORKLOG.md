@@ -19,6 +19,19 @@ Fase 1 do roteiro (limpeza e simplificação) implementada no ramo `fix/estabili
 | 11/12 | Fatia de estabilização P0-1 a P0-3 e P1-1 a P1-6, com ícone B2 aplicado | ramo `fix/estabilizacao-p0-p1`, seção abaixo |
 | 11/12 | Fase 1: visual opção A, campo único de situação, formulário rápido de vulnerabilidade, checklists Web e API, OWASP Top 10:2025 | seção abaixo |
 
+## Fase 2, primeira parte: Replay (12/12)
+
+| Mudança | Onde |
+|---|---|
+| Botão "Abrir no Replay" na fila, em cada evidência capturada do histórico e na vulnerabilidade (usa a primeira evidência vinculada). Cria uma sessão nova no Replay e leva até ela. | `plugins/replay.ts`, `TabSurfaceQueue.vue`, `TabFindings.vue` |
+| Na barra da sessão do Replay, dois botões: salvar na fila e capturar evidência. Valem para a requisição enviada que está na tela, com a resposta. Rascunho não enviado precisa ser enviado antes. | `frontend/src/index.ts` |
+
+Conferir no Windows:
+
+1. "Abrir no Replay" na fila, numa evidência e numa vulnerabilidade com evidência vinculada.
+2. No Replay, enviar uma requisição e usar os botões da barra: o item aparece na fila e a prévia da evidência abre com requisição e resposta.
+3. Botões da barra sem requisição enviada: aviso pedindo para selecionar uma requisição.
+
 ## Fase 1, segunda leva (11/12)
 
 Pedidos do responsável depois da primeira conferência da fase 1.

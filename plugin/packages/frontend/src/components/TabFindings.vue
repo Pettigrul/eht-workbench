@@ -10,6 +10,7 @@ import {
   type FindingSeed,
 } from "@eht/shared";
 import { useDirty } from "../composables/useDirty.ts";
+import { openInReplay } from "../plugins/replay.ts";
 import { useSDK } from "../plugins/sdk.ts";
 
 const props = defineProps<{
@@ -299,6 +300,14 @@ async function pushToNativeFindings(): Promise<void> {
               @click="pushToNativeFindings"
             >
               Marcar nos Findings do Caido
+            </button>
+            <button
+              v-if="firstLinkedRequestId"
+              class="eht-btn eht-btn--sm"
+              title="Abre a requisição da primeira evidência vinculada numa sessão nova do Replay"
+              @click="openInReplay(sdk, firstLinkedRequestId)"
+            >
+              Abrir no Replay
             </button>
             <button v-if="form.id" class="eht-btn eht-btn--sm eht-btn--danger" @click="removeCurrent">Remover</button>
             <button class="eht-btn eht-btn--primary" :disabled="saving" @click="save">
