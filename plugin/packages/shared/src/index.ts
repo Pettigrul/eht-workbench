@@ -389,6 +389,8 @@ export type JsAssetRecord = {
   secrets: Array<{ kind: string; masked: string; line: number }>;
   sourceMapUrl: string;
   analyzedAt: string;
+  // Ausente em arquivos lidos antes da versão com leitura do lado do cliente.
+  client: import("./jsextract.ts").JsClientSignals | null;
 };
 
 export type JsAnalysisState = {
@@ -721,6 +723,7 @@ export type API = {
     endpoints: Array<{ method: string; scheme: string; host: string; port: number; path: string }>;
   }) => Promise<Result<{ received: number; added: number; alreadyKnown: number; authorizedByScope: number }>>;
   getJsAnalysisState: () => Promise<Result<JsAnalysisState>>;
+  reanalyzeJs: () => Promise<Result<{ cleared: number; scanned: number; enqueued: number }>>;
   runPassiveAnalysis: () => Promise<Result<PassiveReport>>;
   getPassiveReport: () => Promise<Result<PassiveReport | null>>;
   setJsAutoAnalysis: (enabled: boolean) => Promise<Result<boolean>>;

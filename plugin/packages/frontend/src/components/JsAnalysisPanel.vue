@@ -19,6 +19,8 @@ const loading = ref(false);
 const scanning = ref(false);
 const selectedId = ref("");
 const onlyWithHints = ref(false);
+const confirmReanalyze = ref(false);
+const reanalyzing = ref(false);
 let poll: ReturnType<typeof setInterval> | undefined;
 
 async function load(): Promise<void> {
@@ -83,9 +85,53 @@ async function scanHistory(): Promise<void> {
   }
 }
 
+async function reanalyze(): Promise<void> {
+  if (!confirmReanalyze.value) {
+    confirmReanalyze.value = true;
+    return;
+  }
+  confirmReanalyze.value = false;
+  reanalyzing.value = true;
+  try {
+    const res = await sdk.backend.reanalyzeJs();
+    if (res.kind === "Ok") {
+      selectedId.value = "";
+      sdk.window.showToast(
+        `${qtd(res.value.cleared, "leitura anterior apagada", "leituras anteriores apagadas")}. ${qtd(res.value.enqueued, "arquivo voltou", "arquivos voltaram")} para a fila de leitura.`,
+        { variant: "success" },
+      );
+      await load();
+      ensurePolling();
+    } else {
+      sdk.window.showToast(res.error, { variant: "error" });
+    }
+  } finally {
+    reanalyzing.value = false;
+  }
+}
+
+function clientHints(a: JsAssetRecord): number {
+  const c = a.client;
+  if (!c) return 0;
+  return c.sinks.length + c.messageListeners.filter((l) => !l.originCheck).length + c.postMessageWildcard.length + c.storage.filter((k) => k.sensitive).length;
+}
+
 const assets = computed(() => {
   const list = state.value?.assets ?? [];
-  return onlyWithHints.value ? list.filter((a) => a.secrets.length > 0 || a.sourceMapUrl) : list;
+  return onlyWithHints.value ? list.filter((a) => a.secrets.length > 0 || a.sourceMapUrl || clientHints(a) > 0) : list;
+});
+const legacyCount = computed(() => (state.value?.assets ?? []).filter((a) => a.client === null).length);
+
+const sinkGroups = computed(() => {
+  const c = selected.value?.client;
+  if (!c) return [];
+  const map = new Map<string, { kind: string; wstg: string[]; items: typeof c.sinks }>();
+  for (const sk of c.sinks) {
+    const g = map.get(sk.kind) ?? { kind: sk.kind, wstg: sk.wstg, items: [] };
+    g.items.push(sk);
+    map.set(sk.kind, g);
+  }
+  return Array.from(map.values());
 });
 const selected = computed(() => state.value?.assets.find((a) => a.id === selectedId.value) ?? null);
 
@@ -114,12 +160,39 @@ function findingFromSecret(a: JsAssetRecord, s: JsAssetRecord["secrets"][number]
 }
 
 function findingFromSourceMap(a: JsAssetRecord): void {
+  const sm = a.client?.sourceMap;
+  const known = sm && sm.sources.length > 0;
   emit("createFinding", {
-    title: "Referência a source map em JavaScript de produção",
+    title: known ? "Source map de produção expõe o código-fonte da aplicação" : "Referência a source map em JavaScript de produção",
     affectedAssets: a.sourceMapUrl,
+    description: known
+      ? `O arquivo ${a.url} traz source map (${sm!.status}) com ${qtd(sm!.sources.length, "arquivo de código próprio", "arquivos de código próprio")}` +
+        `${sm!.vendorCount > 0 ? ` e ${qtd(sm!.vendorCount, "arquivo de biblioteca", "arquivos de biblioteca")}` : ""}. ` +
+        "O código original da aplicação fica legível para qualquer usuário. Avaliar o que o código revela antes de classificar."
+      : `O arquivo ${a.url} aponta para o source map ${a.sourceMapUrl}. Se o arquivo estiver acessível, ` +
+        "expõe o código-fonte original da aplicação. Confirmar o acesso antes de classificar.",
+  });
+}
+
+function findingFromListener(a: JsAssetRecord, l: NonNullable<JsAssetRecord["client"]>["messageListeners"][number]): void {
+  emit("createFinding", {
+    title: "Ouvinte de postMessage sem conferência de origem",
+    affectedAssets: a.url,
     description:
-      `O arquivo ${a.url} aponta para o source map ${a.sourceMapUrl}. Se o arquivo estiver acessível, ` +
-      "expõe o código-fonte original da aplicação. Confirmar o acesso antes de classificar.",
+      `O arquivo ${a.url} registra um ouvinte de mensagens (linha ${l.line}, coluna ${l.column}) sem conferir event.origin ` +
+      "no trecho seguinte. Uma página de outro domínio pode enviar mensagens a esta janela. Confirmar o que o ouvinte faz " +
+      "com o dado recebido antes de classificar.",
+  });
+}
+
+function findingFromStorage(a: JsAssetRecord): void {
+  const keys = (a.client?.storage ?? []).filter((k) => k.sensitive);
+  emit("createFinding", {
+    title: "Dado sensível guardado no armazenamento do navegador",
+    affectedAssets: a.url,
+    description:
+      `O arquivo ${a.url} grava ou lê no armazenamento do navegador as chaves ${keys.map((k) => `${k.key} (${k.api})`).join(", ")}. ` +
+      "Qualquer script na mesma origem lê esse armazenamento. Confirmar no navegador o que fica guardado antes de classificar.",
   });
 }
 </script>
@@ -134,6 +207,9 @@ function findingFromSourceMap(a: JsAssetRecord): void {
           Ler automaticamente enquanto navego
         </label>
         <button class="eht-btn eht-btn--sm" :disabled="loading" @click="load">Atualizar</button>
+        <button class="eht-btn eht-btn--sm" :disabled="reanalyzing" @click="reanalyze" @blur="confirmReanalyze = false">
+          {{ reanalyzing ? "Reanalisando..." : confirmReanalyze ? "Confirmar reanálise" : "Reanalisar" }}
+        </button>
         <button class="eht-btn eht-btn--primary eht-btn--sm" :disabled="scanning" @click="scanHistory">
           {{ scanning ? "Conferindo..." : "Procurar no histórico" }}
         </button>
@@ -142,7 +218,13 @@ function findingFromSourceMap(a: JsAssetRecord): void {
     <p class="eht-note" style="margin: 0 0 10px 0;">
       Os arquivos .js que passam pelo Caido são lidos em segundo plano. Rotas do mesmo host ou de hosts do escopo declarado
       entram no inventário com a origem JavaScript. Indícios de segredo aparecem mascarados e nunca são gravados em claro.
+      Também aponta onde o código monta HTML ou executa texto, ouvintes de mensagens entre janelas, chaves do armazenamento
+      local e rotas do roteador. O source map só é lido quando vem embutido no arquivo ou já está no histórico.
       <span v-if="state && state.pending > 0"><strong>{{ qtd(state.pending, "arquivo", "arquivos") }} na fila de leitura.</strong></span>
+    </p>
+    <p v-if="legacyCount > 0" class="eht-note" style="margin: 0 0 10px 0;">
+      {{ qtd(legacyCount, "arquivo foi lido", "arquivos foram lidos") }} por uma versão anterior, sem a leitura do lado do cliente.
+      Use Reanalisar para ler de novo.
     </p>
 
     <div v-if="!state || state.assets.length === 0" class="eht-note">
@@ -153,7 +235,7 @@ function findingFromSourceMap(a: JsAssetRecord): void {
       <div>
         <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 6px; cursor: pointer;">
           <input v-model="onlyWithHints" type="checkbox" />
-          Só arquivos com indício de segredo ou source map
+          Só arquivos com algum indício
         </label>
         <table class="eht-table">
           <thead>
@@ -180,6 +262,7 @@ function findingFromSourceMap(a: JsAssetRecord): void {
                 <div v-if="a.secrets.length > 0" class="eht-status eht-status--warn">
                   {{ a.secrets.length === 1 ? "1 indício de segredo" : `${a.secrets.length} indícios de segredo` }}
                 </div>
+                <div v-if="clientHints(a) > 0" class="eht-note" style="margin: 2px 0 0 0;">{{ qtd(clientHints(a), "ponto no cliente", "pontos no cliente") }}</div>
                 <div v-if="a.sourceMapUrl" class="eht-note" style="margin: 2px 0 0 0;">Tem source map</div>
               </td>
             </tr>
@@ -221,10 +304,86 @@ function findingFromSourceMap(a: JsAssetRecord): void {
             <span class="eht-mono" style="word-break: break-all;">{{ selected.sourceMapUrl }}</span>
             <button class="eht-btn eht-btn--sm" @click="findingFromSourceMap(selected)">Criar vulnerabilidade</button>
           </div>
-          <p class="eht-note" style="margin: 4px 0 0 0;">
-            O plugin não baixa o arquivo. Para confirmar se está acessível, abra a URL no Replay do Caido.
+          <p v-if="selected.client && selected.client.sourceMap.sources.length > 0" class="eht-note" style="margin: 4px 0 6px 0;">
+            Lido {{ selected.client.sourceMap.status === "embutido" ? "do próprio arquivo" : "do histórico do Caido" }}:
+            {{ qtd(selected.client.sourceMap.sources.length, "arquivo de código próprio", "arquivos de código próprio") }}<template
+              v-if="selected.client.sourceMap.vendorCount > 0">, {{ qtd(selected.client.sourceMap.vendorCount, "arquivo de biblioteca omitido", "arquivos de biblioteca omitidos") }}</template>.
+          </p>
+          <div
+            v-if="selected.client && selected.client.sourceMap.sources.length > 0"
+            class="eht-mono"
+            style="font-size: 12px; line-height: 1.6; max-height: 220px; overflow: auto; border: 1px solid #E4E4E4; padding: 6px 8px;"
+          >
+            <div v-for="src in selected.client.sourceMap.sources" :key="src">{{ src }}</div>
+          </div>
+          <p v-else class="eht-note" style="margin: 4px 0 0 0;">
+            O plugin não baixa o arquivo e ele não está no histórico. Para conferir se está acessível, abra a URL no Replay do Caido.
           </p>
         </div>
+
+        <div v-if="selected.client === null" class="eht-note" style="margin-bottom: 14px;">
+          Arquivo lido por uma versão anterior. Use Reanalisar para ver os pontos do lado do cliente.
+        </div>
+
+        <template v-else>
+          <div v-if="sinkGroups.length > 0" style="margin-bottom: 14px;">
+            <strong style="display: block; margin-bottom: 6px;">Onde o código monta HTML, executa texto ou redireciona</strong>
+            <div v-for="g in sinkGroups" :key="g.kind" style="margin-bottom: 8px;">
+              <div>
+                {{ g.kind }} <span class="eht-note">({{ g.items.length }}{{ g.items.length >= 15 ? " ou mais" : "" }})</span>
+                <span class="eht-mono" style="opacity: 0.75; margin-left: 6px;">{{ g.wstg.join(", ") }}</span>
+              </div>
+              <div v-for="it in g.items.slice(0, 5)" :key="`${it.line}:${it.column}`" class="eht-mono" style="font-size: 12px; word-break: break-all; opacity: 0.85;">
+                {{ it.line }}:{{ it.column }} · {{ it.snippet }}
+              </div>
+            </div>
+            <p class="eht-note" style="margin: 0;">Cada ponto merece conferir se chega dado controlado pelo usuário. Muitos são seguros.</p>
+          </div>
+
+          <div v-if="selected.client.messageListeners.length > 0 || selected.client.postMessageWildcard.length > 0" style="margin-bottom: 14px;">
+            <strong style="display: block; margin-bottom: 6px;">Mensagens entre janelas <span class="eht-mono" style="opacity: 0.75; font-weight: 400;">WSTG-CLNT-11</span></strong>
+            <div
+              v-for="l in selected.client.messageListeners"
+              :key="`l${l.line}:${l.column}`"
+              style="display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 6px;"
+            >
+              <span>
+                <span v-if="l.originCheck" class="eht-status eht-status--ok">Confere a origem</span>
+                <span v-else class="eht-status eht-status--warn">Sem conferência de origem</span>
+                <span class="eht-mono" style="font-size: 12px; margin-left: 6px; word-break: break-all;">{{ l.line }}:{{ l.column }} · {{ l.snippet }}</span>
+              </span>
+              <button v-if="!l.originCheck" class="eht-btn eht-btn--sm" @click="findingFromListener(selected, l)">Criar vulnerabilidade</button>
+            </div>
+            <div v-for="w in selected.client.postMessageWildcard" :key="`w${w.line}:${w.column}`" class="eht-mono" style="font-size: 12px; word-break: break-all;">
+              postMessage com destino * · {{ w.line }}:{{ w.column }} · {{ w.snippet }}
+            </div>
+            <p class="eht-note" style="margin: 4px 0 0 0;">A conferência de origem é procurada só no trecho logo após o registro. Confirme lendo o código.</p>
+          </div>
+
+          <div v-if="selected.client.storage.length > 0 || selected.client.storageUses > 0" style="margin-bottom: 14px;">
+            <div style="display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 6px;">
+              <strong>Armazenamento do navegador <span class="eht-mono" style="opacity: 0.75; font-weight: 400;">WSTG-CLNT-12</span></strong>
+              <button v-if="selected.client.storage.some((k) => k.sensitive)" class="eht-btn eht-btn--sm" @click="findingFromStorage(selected)">
+                Criar vulnerabilidade
+              </button>
+            </div>
+            <div v-for="k in selected.client.storage" :key="`${k.api}:${k.key}`" style="font-size: 13px;">
+              <span class="eht-mono">{{ k.key }}</span> <span class="eht-note">({{ k.api }})</span>
+              <span v-if="k.sensitive" class="eht-status eht-status--warn" style="margin-left: 6px;">Nome sugere dado sensível</span>
+            </div>
+            <p class="eht-note" style="margin: 4px 0 0 0;">
+              {{ qtd(selected.client.storageUses, "uso", "usos") }} de localStorage ou sessionStorage no arquivo. Só o nome das chaves é mostrado.
+            </p>
+          </div>
+
+          <div v-if="selected.client.routes.length > 0" style="margin-bottom: 14px;">
+            <strong style="display: block; margin-bottom: 6px;">Rotas do roteador do cliente ({{ selected.client.routes.length }})</strong>
+            <div class="eht-mono" style="font-size: 12px; line-height: 1.6; max-height: 220px; overflow: auto;">
+              <div v-for="r in selected.client.routes" :key="r">{{ r }}</div>
+            </div>
+            <p class="eht-note" style="margin: 4px 0 0 0;">Telas da aplicação. Vale abrir as administrativas com perfis diferentes.</p>
+          </div>
+        </template>
 
         <div style="margin-bottom: 14px;">
           <strong style="display: block; margin-bottom: 6px;">Rotas encontradas ({{ selected.endpoints.length }})</strong>

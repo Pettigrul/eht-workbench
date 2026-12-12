@@ -8,6 +8,8 @@ import crypto from "crypto";
 import {
   analyzeJavaScript,
   hostInDeclaredScope,
+  sourceMapSources,
+  type JsClientSignals,
   isJavaScriptResponse,
   type JsAnalysisState,
   type JsAssetRecord,
@@ -28,6 +30,7 @@ import type { BackendSDK } from "./types.ts";
 const JS_AUTO_SETTING_KEY = "js_auto_analysis";
 const MAX_QUEUE = 3000;
 const MAX_BODY_CHARS = 6 * 1024 * 1024;
+const MAX_MAP_BYTES = 8 * 1024 * 1024;
 
 type Job = { projectId: string; requestId: string; attempts: number };
 
@@ -130,6 +133,29 @@ function resolveRelative(baseUrl: string, ref: string): string {
   return `${m[1]}${dir}${ref}`;
 }
 
+// Procura o .map no histórico do Caido. Nunca busca o arquivo no alvo.
+async function sourceMapFromHistory(sdk: BackendSDK, mapUrl: string): Promise<{ sources: string[]; vendorCount: number } | null> {
+  const m = /^(https?):\/\/([^/:]+)(?::\d+)?(\/[^?#]*)/i.exec(mapUrl);
+  if (!m) return null;
+  const host = m[2]!.toLowerCase();
+  const path = m[3]!;
+  if (/["\\]/.test(host + path)) return null;
+  try {
+    const res = await sdk.requests.query().filter(`req.host.eq:"${host}" AND req.path.eq:"${path}"`).descending("req", "id").first(5).execute();
+    for (const item of res.items) {
+      const resp = item.response;
+      if (!resp || resp.getCode() < 200 || resp.getCode() >= 300) continue;
+      const body = resp.getBody();
+      if (!body || body.toRaw().length > MAX_MAP_BYTES) continue;
+      const parsed = sourceMapSources(body.toText());
+      if (parsed) return parsed;
+    }
+  } catch (e) {
+    sdk.console.warn(`EHT Workbench: busca do source map no histórico falhou: ${String(e)}`);
+  }
+  return null;
+}
+
 async function processOne(sdk: BackendSDK, job: Job): Promise<{ addedEndpoints: number; newAsset: boolean }> {
   const db = await getDb(sdk);
   const done = await (
@@ -182,6 +208,13 @@ async function processOne(sdk: BackendSDK, job: Job): Promise<{ addedEndpoints: 
   );
   const toInventory = resolved.filter((e) => e.host === host || hostInDeclaredScope(e.host, patterns));
 
+  const sourceMapUrl = analysis.sourceMapUrl ? resolveRelative(url, analysis.sourceMapUrl) : "";
+  const client = analysis.client;
+  if (client.sourceMap.status === "fora do histórico" && sourceMapUrl) {
+    const fromHistory = await sourceMapFromHistory(sdk, sourceMapUrl);
+    if (fromHistory) client.sourceMap = { status: "no histórico", ...fromHistory };
+  }
+
   const record: JsAssetRecord = {
     id: `js-${sha.slice(0, 16)}-${job.projectId.slice(0, 8)}`,
     caidoRequestId: job.requestId,
@@ -192,8 +225,9 @@ async function processOne(sdk: BackendSDK, job: Job): Promise<{ addedEndpoints: 
     endpoints: resolved,
     externalUrls: analysis.externalUrls,
     secrets: analysis.secrets,
-    sourceMapUrl: analysis.sourceMapUrl ? resolveRelative(url, analysis.sourceMapUrl) : "",
+    sourceMapUrl,
     analyzedAt: new Date().toISOString(),
+    client,
   };
 
   // Projeto pode ter mudado durante a leitura.
@@ -206,8 +240,8 @@ async function processOne(sdk: BackendSDK, job: Job): Promise<{ addedEndpoints: 
         await db.prepare(`
           INSERT OR IGNORE INTO js_assets (
             id, caido_project_id, caido_request_id, url, host, content_sha256, bytes, truncated,
-            endpoints_json, external_urls_json, secrets_json, source_map_url, analyzed_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            endpoints_json, external_urls_json, secrets_json, source_map_url, analyzed_at, extras_json
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         `)
       ).run(
         record.id,
@@ -223,6 +257,7 @@ async function processOne(sdk: BackendSDK, job: Job): Promise<{ addedEndpoints: 
         JSON.stringify(record.secrets),
         record.sourceMapUrl,
         record.analyzedAt,
+        JSON.stringify(client),
       );
       if (toInventory.length > 0) {
         const r = await insertDiscoveredEndpoints(db, job.projectId, "javascript", toInventory, record.analyzedAt);
@@ -243,6 +278,30 @@ function parseArr<T>(raw: unknown): T[] {
   }
 }
 
+function parseClient(raw: unknown): JsClientSignals | null {
+  try {
+    const v = JSON.parse(String(raw ?? "{}")) as Partial<JsClientSignals>;
+    if (!v || !Array.isArray(v.sinks) || !v.sourceMap) return null;
+    return v as JsClientSignals;
+  } catch {
+    return null;
+  }
+}
+
+// Apaga a leitura guardada do projeto e lê de novo o JavaScript do histórico.
+// Rotas já levadas ao inventário continuam lá.
+export async function reanalyzeJs(sdk: BackendSDK, projectId: string): Promise<{ cleared: number; scanned: number; enqueued: number }> {
+  const db = await getDb(sdk);
+  let cleared = 0;
+  await withSerializedWrite(async () => {
+    const row = await (await db.prepare("SELECT COUNT(*) AS n FROM js_assets WHERE caido_project_id = ?;")).get<{ n: number }>(projectId);
+    cleared = Number(row?.n ?? 0);
+    await (await db.prepare("DELETE FROM js_assets WHERE caido_project_id = ?;")).run(projectId);
+  });
+  const r = await scanHistoryForJs(sdk, projectId);
+  return { cleared, ...r };
+}
+
 export async function loadJsState(sdk: BackendSDK, projectId: string): Promise<JsAnalysisState> {
   const db = await getDb(sdk);
   const rows = await (
@@ -260,6 +319,7 @@ export async function loadJsState(sdk: BackendSDK, projectId: string): Promise<J
     secrets: parseArr(r.secrets_json),
     sourceMapUrl: String(r.source_map_url ?? ""),
     analyzedAt: String(r.analyzed_at),
+    client: parseClient(r.extras_json),
   }));
   return { autoEnabled, pending: pendingFor(projectId), assets };
 }

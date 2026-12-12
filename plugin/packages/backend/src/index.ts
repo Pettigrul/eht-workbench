@@ -57,7 +57,7 @@ import {
   saveEngagementDir,
 } from "./synapseExport.ts";
 import { loadPassiveReport, runPassiveAnalysis } from "./passiveWorker.ts";
-import { considerForJs, initJsWorker, isJsAutoEnabled, loadJsState, scanHistoryForJs, setJsAuto } from "./jsWorker.ts";
+import { considerForJs, initJsWorker, isJsAutoEnabled, loadJsState, reanalyzeJs, scanHistoryForJs, setJsAuto } from "./jsWorker.ts";
 import type { BackendSDK } from "./types.ts";
 
 let activeProjectId: string | null = null;
@@ -579,6 +579,15 @@ export async function init(sdk: BackendSDK): Promise<void> {
       return ok(await scanHistoryForJs(sdk, activeProjectId));
     } catch (e) {
       return err(`Não foi possível ler o histórico: ${String(e)}`);
+    }
+  });
+
+  sdk.api.register("reanalyzeJs", async () => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    try {
+      return ok(await reanalyzeJs(sdk, activeProjectId));
+    } catch (e) {
+      return err(`Não foi possível reanalisar o JavaScript: ${String(e)}`);
     }
   });
 
