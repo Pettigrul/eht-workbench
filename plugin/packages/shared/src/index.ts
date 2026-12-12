@@ -1,6 +1,7 @@
 import type { DefinePluginPackageSpec } from "@caido/sdk-shared";
 import { z } from "zod";
 import rawCatalog from "./catalog.json" with { type: "json" };
+import rawCatalogPtBr from "./catalog-ptbr.json" with { type: "json" };
 import { qtd } from "./scope.ts";
 
 // Desabilita probe eval/new Function no Zod v4 para compatibilidade estrita com CSP.
@@ -12,6 +13,7 @@ export * from "./normalize.ts";
 export * from "./scope.ts";
 export * from "./openapi.ts";
 export * from "./jsextract.ts";
+export * from "./passive.ts";
 
 // Versão do plugin; acompanha caido.config.ts.
 export const PLUGIN_VERSION = "0.2.0";
@@ -30,6 +32,7 @@ export const CatalogItemSchema = z.object({
   title: z.string(),
   description: z.string(),
   objectives: z.array(z.string()),
+  titleOriginal: z.string().optional(),
 });
 
 export const CatalogSchema = z.object({
@@ -42,7 +45,23 @@ export const CatalogSchema = z.object({
 export type CatalogItem = z.infer<typeof CatalogItemSchema>;
 export type MethodologyCatalog = z.infer<typeof CatalogSchema>;
 
-export const DEFAULT_CATALOG: MethodologyCatalog = CatalogSchema.parse(rawCatalog);
+// Título, descrição e objetivos do WSTG em pt-BR (tradução livre, CC BY-SA 4.0, em catalog-ptbr.json).
+// O original em inglês fica em titleOriginal, para quem precisar citar o guia.
+const PtBrSchema = z.object({
+  items: z.record(z.string(), z.object({ title: z.string(), description: z.string(), objectives: z.array(z.string()) })),
+});
+const PT_BR = PtBrSchema.parse(rawCatalogPtBr).items;
+
+export const DEFAULT_CATALOG: MethodologyCatalog = (() => {
+  const c = CatalogSchema.parse(rawCatalog);
+  return {
+    ...c,
+    items: c.items.map((it) => {
+      const t = PT_BR[it.id];
+      return t ? { ...it, titleOriginal: it.title, title: t.title, description: t.description, objectives: t.objectives } : it;
+    }),
+  };
+})();
 
 // Classificações aceitas. As de 2021 continuam válidas para dados antigos, mas não aparecem
 // como opção nova: o banco adota a versão mais atual do OWASP Top 10.
@@ -669,6 +688,8 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
   return warnings;
 }
 
+import type { PassiveReport } from "./passive.ts";
+
 export type API = {
   getWorkspace: () => Promise<Result<WorkspaceSnapshot>>;
   saveEngagement: (input: Engagement) => Promise<Result<Engagement>>;
@@ -700,6 +721,8 @@ export type API = {
     endpoints: Array<{ method: string; scheme: string; host: string; port: number; path: string }>;
   }) => Promise<Result<{ received: number; added: number; alreadyKnown: number; authorizedByScope: number }>>;
   getJsAnalysisState: () => Promise<Result<JsAnalysisState>>;
+  runPassiveAnalysis: () => Promise<Result<PassiveReport>>;
+  getPassiveReport: () => Promise<Result<PassiveReport | null>>;
   setJsAutoAnalysis: (enabled: boolean) => Promise<Result<boolean>>;
   analyzeJsFromHistory: () => Promise<Result<{ scanned: number; enqueued: number }>>;
   getSynapseExportState: () => Promise<Result<SynapseExportState>>;

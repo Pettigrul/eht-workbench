@@ -279,7 +279,11 @@ const coverageRows = computed(() => {
             </div>
           </div>
 
-          <p style="font-size: 13px; opacity: 0.88; margin: 0 0 12px 0;">{{ selectedItem.description }}</p>
+          <p style="font-size: 13px; opacity: 0.88; margin: 0 0 6px 0;">{{ selectedItem.description }}</p>
+          <ul v-if="selectedItem.objectives.length > 1" style="font-size: 13px; opacity: 0.88; margin: 0 0 6px 0; padding-left: 18px;">
+            <li v-for="(o, i) in selectedItem.objectives.slice(1)" :key="i">{{ o }}</li>
+          </ul>
+          <p v-if="selectedItem.titleOriginal" class="eht-note" style="margin: 0 0 12px 0;">No guia original: {{ selectedItem.titleOriginal }}</p>
           <p v-if="form.updatedAt" class="eht-note" style="margin: -6px 0 12px 0;">
             Última alteração por {{ form.updatedBy || "autor não declarado" }} em {{ new Date(form.updatedAt).toLocaleString("pt-BR") }}.
           </p>

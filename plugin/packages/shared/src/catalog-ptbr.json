@@ -1,0 +1,763 @@
+{
+  "source": "OWASP Web Security Testing Guide v4.2 (CC BY-SA 4.0). Tradução livre para pt-BR feita para este projeto.",
+  "items": {
+    "WSTG-v42-INFO-01": {
+      "title": "Realizar reconhecimento por mecanismos de busca para identificar vazamento de informações",
+      "description": "Identificar quais informações sensíveis de projeto e configuração da aplicação, do sistema ou da organização estão expostas diretamente (no site da organização) ou indiretamente (por serviços de terceiros).",
+      "objectives": [
+        "Identificar quais informações sensíveis de projeto e configuração da aplicação, do sistema ou da organização estão expostas diretamente (no site da organização) ou indiretamente (por serviços de terceiros)."
+      ]
+    },
+    "WSTG-v42-INFO-02": {
+      "title": "Identificar o servidor web (fingerprint)",
+      "description": "Determinar o tipo e a versão do servidor web em execução para permitir a busca de vulnerabilidades conhecidas.",
+      "objectives": [
+        "Determinar o tipo e a versão do servidor web em execução para permitir a busca de vulnerabilidades conhecidas."
+      ]
+    },
+    "WSTG-v42-INFO-03": {
+      "title": "Revisar os metarquivos do servidor web em busca de vazamento de informações",
+      "description": "Identificar caminhos e funcionalidades ocultos ou ofuscados por meio da análise de arquivos de metadados.",
+      "objectives": [
+        "Identificar caminhos e funcionalidades ocultos ou ofuscados por meio da análise de arquivos de metadados.",
+        "Extrair e mapear outras informações que ajudem a entender melhor os sistemas avaliados."
+      ]
+    },
+    "WSTG-v42-INFO-04": {
+      "title": "Enumerar as aplicações no servidor web",
+      "description": "Enumerar as aplicações dentro do escopo que existem em um servidor web.",
+      "objectives": [
+        "Enumerar as aplicações dentro do escopo que existem em um servidor web."
+      ]
+    },
+    "WSTG-v42-INFO-05": {
+      "title": "Revisar o conteúdo das páginas em busca de vazamento de informações",
+      "description": "Revisar comentários e metadados das páginas para encontrar vazamento de informações.",
+      "objectives": [
+        "Revisar comentários e metadados das páginas para encontrar vazamento de informações.",
+        "Coletar os arquivos JavaScript e revisar o código JS para entender melhor a aplicação e encontrar vazamento de informações.",
+        "Verificar se existem arquivos de source map ou outros arquivos de depuração do front-end."
+      ]
+    },
+    "WSTG-v42-INFO-06": {
+      "title": "Identificar os pontos de entrada da aplicação",
+      "description": "Identificar possíveis pontos de entrada e de injeção por meio da análise de requisições e respostas.",
+      "objectives": [
+        "Identificar possíveis pontos de entrada e de injeção por meio da análise de requisições e respostas."
+      ]
+    },
+    "WSTG-v42-INFO-07": {
+      "title": "Mapear os caminhos de execução da aplicação",
+      "description": "Mapear a aplicação-alvo e entender os principais fluxos de trabalho.",
+      "objectives": [
+        "Mapear a aplicação-alvo e entender os principais fluxos de trabalho."
+      ]
+    },
+    "WSTG-v42-INFO-08": {
+      "title": "Identificar o framework da aplicação web (fingerprint)",
+      "description": "Identificar os componentes usados pelas aplicações web.",
+      "objectives": [
+        "Identificar os componentes usados pelas aplicações web."
+      ]
+    },
+    "WSTG-v42-INFO-09": {
+      "title": "Identificar a aplicação web (fingerprint)",
+      "description": "Identificar a aplicação web (fingerprint).",
+      "objectives": []
+    },
+    "WSTG-v42-INFO-10": {
+      "title": "Mapear a arquitetura da aplicação",
+      "description": "Gerar um mapa da aplicação avaliada com base na pesquisa realizada.",
+      "objectives": [
+        "Gerar um mapa da aplicação avaliada com base na pesquisa realizada."
+      ]
+    },
+    "WSTG-v42-CONF-01": {
+      "title": "Testar a configuração da infraestrutura de rede",
+      "description": "Revisar as configurações das aplicações definidas na rede e validar que não estão vulneráveis.",
+      "objectives": [
+        "Revisar as configurações das aplicações definidas na rede e validar que não estão vulneráveis.",
+        "Validar que os frameworks e sistemas em uso são seguros e não estão sujeitos a vulnerabilidades conhecidas por software sem manutenção ou por configurações e credenciais padrão."
+      ]
+    },
+    "WSTG-v42-CONF-02": {
+      "title": "Testar a configuração da plataforma da aplicação",
+      "description": "Confirmar que arquivos padrão e arquivos conhecidos foram removidos.",
+      "objectives": [
+        "Confirmar que arquivos padrão e arquivos conhecidos foram removidos.",
+        "Validar que não restou código ou extensão de depuração nos ambientes de produção.",
+        "Revisar os mecanismos de log adotados pela aplicação."
+      ]
+    },
+    "WSTG-v42-CONF-03": {
+      "title": "Testar o tratamento de extensões de arquivo quanto a informações sensíveis",
+      "description": "Fazer varredura de diretórios (dirbusting) em busca de extensões de arquivo sensíveis ou que possam conter dados brutos (por exemplo, scripts, dados brutos, credenciais etc.).",
+      "objectives": [
+        "Fazer varredura de diretórios (dirbusting) em busca de extensões de arquivo sensíveis ou que possam conter dados brutos (por exemplo, scripts, dados brutos, credenciais etc.).",
+        "Validar que não existem formas de contornar, pelo framework do sistema, as regras definidas."
+      ]
+    },
+    "WSTG-v42-CONF-04": {
+      "title": "Revisar backups antigos e arquivos não referenciados em busca de informações sensíveis",
+      "description": "Encontrar e analisar arquivos não referenciados que possam conter informações sensíveis.",
+      "objectives": [
+        "Encontrar e analisar arquivos não referenciados que possam conter informações sensíveis."
+      ]
+    },
+    "WSTG-v42-CONF-05": {
+      "title": "Enumerar as interfaces administrativas da infraestrutura e da aplicação",
+      "description": "Identificar interfaces e funcionalidades administrativas ocultas.",
+      "objectives": [
+        "Identificar interfaces e funcionalidades administrativas ocultas."
+      ]
+    },
+    "WSTG-v42-CONF-06": {
+      "title": "Testar os métodos HTTP",
+      "description": "Enumerar os métodos HTTP suportados.",
+      "objectives": [
+        "Enumerar os métodos HTTP suportados.",
+        "Testar o contorno do controle de acesso.",
+        "Testar vulnerabilidades de XST.",
+        "Testar técnicas de sobrescrita de método HTTP (method overriding)."
+      ]
+    },
+    "WSTG-v42-CONF-07": {
+      "title": "Testar o HTTP Strict Transport Security (HSTS)",
+      "description": "Revisar o cabeçalho HSTS e sua validade.",
+      "objectives": [
+        "Revisar o cabeçalho HSTS e sua validade."
+      ]
+    },
+    "WSTG-v42-CONF-08": {
+      "title": "Testar a política cross-domain de RIA",
+      "description": "Revisar e validar os arquivos de política.",
+      "objectives": [
+        "Revisar e validar os arquivos de política."
+      ]
+    },
+    "WSTG-v42-CONF-09": {
+      "title": "Testar as permissões de arquivos",
+      "description": "Revisar e identificar permissões de arquivo indevidas.",
+      "objectives": [
+        "Revisar e identificar permissões de arquivo indevidas."
+      ]
+    },
+    "WSTG-v42-CONF-10": {
+      "title": "Testar a tomada de subdomínio (subdomain takeover)",
+      "description": "Enumerar todos os domínios possíveis (anteriores e atuais).",
+      "objectives": [
+        "Enumerar todos os domínios possíveis (anteriores e atuais).",
+        "Identificar domínios esquecidos ou mal configurados."
+      ]
+    },
+    "WSTG-v42-CONF-11": {
+      "title": "Testar o armazenamento em nuvem",
+      "description": "Avaliar se a configuração de controle de acesso dos serviços de armazenamento está corretamente aplicada.",
+      "objectives": [
+        "Avaliar se a configuração de controle de acesso dos serviços de armazenamento está corretamente aplicada."
+      ]
+    },
+    "WSTG-v42-IDNT-01": {
+      "title": "Testar a definição de perfis",
+      "description": "Identificar e documentar os perfis usados pela aplicação.",
+      "objectives": [
+        "Identificar e documentar os perfis usados pela aplicação.",
+        "Tentar alternar, alterar ou acessar outro perfil.",
+        "Revisar a granularidade dos perfis e a necessidade por trás das permissões concedidas."
+      ]
+    },
+    "WSTG-v42-IDNT-02": {
+      "title": "Testar o processo de cadastro de usuários",
+      "description": "Verificar se os requisitos de identidade para o cadastro de usuários estão alinhados aos requisitos de negócio e de segurança.",
+      "objectives": [
+        "Verificar se os requisitos de identidade para o cadastro de usuários estão alinhados aos requisitos de negócio e de segurança.",
+        "Validar o processo de cadastro."
+      ]
+    },
+    "WSTG-v42-IDNT-03": {
+      "title": "Testar o processo de provisionamento de contas",
+      "description": "Verificar quais contas podem provisionar outras contas e de que tipo.",
+      "objectives": [
+        "Verificar quais contas podem provisionar outras contas e de que tipo."
+      ]
+    },
+    "WSTG-v42-IDNT-04": {
+      "title": "Testar a enumeração de contas e contas de usuário adivinháveis",
+      "description": "Revisar os processos relacionados à identificação do usuário (por exemplo, cadastro, login etc.).",
+      "objectives": [
+        "Revisar os processos relacionados à identificação do usuário (por exemplo, cadastro, login etc.).",
+        "Enumerar usuários, quando possível, por meio da análise das respostas."
+      ]
+    },
+    "WSTG-v42-IDNT-05": {
+      "title": "Testar política de nome de usuário fraca ou não aplicada",
+      "description": "Determinar se uma estrutura padronizada de nomes de conta torna a aplicação vulnerável à enumeração de contas.",
+      "objectives": [
+        "Determinar se uma estrutura padronizada de nomes de conta torna a aplicação vulnerável à enumeração de contas.",
+        "Determinar se as mensagens de erro da aplicação permitem a enumeração de contas."
+      ]
+    },
+    "WSTG-v42-ATHN-01": {
+      "title": "Testar o transporte de credenciais por canal criptografado",
+      "description": "Avaliar se algum caso de uso do site ou da aplicação faz o servidor ou o cliente trocar credenciais sem criptografia.",
+      "objectives": [
+        "Avaliar se algum caso de uso do site ou da aplicação faz o servidor ou o cliente trocar credenciais sem criptografia."
+      ]
+    },
+    "WSTG-v42-ATHN-02": {
+      "title": "Testar credenciais padrão",
+      "description": "Enumerar as aplicações em busca de credenciais padrão e validar se ainda existem.",
+      "objectives": [
+        "Enumerar as aplicações em busca de credenciais padrão e validar se ainda existem.",
+        "Revisar e avaliar se novas contas de usuário são criadas com valores padrão ou padrões identificáveis."
+      ]
+    },
+    "WSTG-v42-ATHN-03": {
+      "title": "Testar mecanismo de bloqueio de conta fraco",
+      "description": "Avaliar a capacidade do mecanismo de bloqueio de conta de mitigar a adivinhação de senhas por força bruta. Avaliar a resistência do mecanismo de desbloqueio contra o desbloqueio não autorizado de contas.",
+      "objectives": [
+        "Avaliar a capacidade do mecanismo de bloqueio de conta de mitigar a adivinhação de senhas por força bruta. Avaliar a resistência do mecanismo de desbloqueio contra o desbloqueio não autorizado de contas."
+      ]
+    },
+    "WSTG-v42-ATHN-04": {
+      "title": "Testar o contorno do esquema de autenticação",
+      "description": "Confirmar que a autenticação é aplicada em todos os serviços que a exigem.",
+      "objectives": [
+        "Confirmar que a autenticação é aplicada em todos os serviços que a exigem."
+      ]
+    },
+    "WSTG-v42-ATHN-05": {
+      "title": "Testar a função de lembrar senha quanto a vulnerabilidades",
+      "description": "Validar que a sessão gerada é gerenciada de forma segura e não coloca em risco as credenciais do usuário.",
+      "objectives": [
+        "Validar que a sessão gerada é gerenciada de forma segura e não coloca em risco as credenciais do usuário."
+      ]
+    },
+    "WSTG-v42-ATHN-06": {
+      "title": "Testar fraquezas no cache do navegador",
+      "description": "Verificar se a aplicação armazena informações sensíveis no lado do cliente.",
+      "objectives": [
+        "Verificar se a aplicação armazena informações sensíveis no lado do cliente.",
+        "Verificar se é possível obter acesso sem autorização."
+      ]
+    },
+    "WSTG-v42-ATHN-07": {
+      "title": "Testar política de senha fraca",
+      "description": "Determinar a resistência da aplicação à adivinhação de senhas por força bruta com dicionários de senhas disponíveis, avaliando os requisitos de tamanho, complexidade, reutilização e expiração das senhas.",
+      "objectives": [
+        "Determinar a resistência da aplicação à adivinhação de senhas por força bruta com dicionários de senhas disponíveis, avaliando os requisitos de tamanho, complexidade, reutilização e expiração das senhas."
+      ]
+    },
+    "WSTG-v42-ATHN-08": {
+      "title": "Testar pergunta e resposta de segurança fracas",
+      "description": "Determinar a complexidade das perguntas e o quanto são óbvias.",
+      "objectives": [
+        "Determinar a complexidade das perguntas e o quanto são óbvias.",
+        "Avaliar as respostas possíveis dos usuários e a viabilidade de força bruta."
+      ]
+    },
+    "WSTG-v42-ATHN-09": {
+      "title": "Testar funcionalidades fracas de troca ou redefinição de senha",
+      "description": "Determinar a resistência da aplicação à subversão do processo de alteração de conta que permita a alguém trocar a senha de uma conta.",
+      "objectives": [
+        "Determinar a resistência da aplicação à subversão do processo de alteração de conta que permita a alguém trocar a senha de uma conta.",
+        "Determinar a resistência da funcionalidade de redefinição de senha contra adivinhação ou contorno."
+      ]
+    },
+    "WSTG-v42-ATHN-10": {
+      "title": "Testar autenticação mais fraca em canal alternativo",
+      "description": "Identificar canais alternativos de autenticação.",
+      "objectives": [
+        "Identificar canais alternativos de autenticação.",
+        "Avaliar as medidas de segurança adotadas e se existem formas de contorná-las nos canais alternativos."
+      ]
+    },
+    "WSTG-v42-ATHZ-01": {
+      "title": "Testar travessia de diretório e inclusão de arquivo",
+      "description": "Identificar pontos de injeção relacionados a travessia de caminho (path traversal).",
+      "objectives": [
+        "Identificar pontos de injeção relacionados a travessia de caminho (path traversal).",
+        "Avaliar técnicas de contorno e identificar a extensão do path traversal."
+      ]
+    },
+    "WSTG-v42-ATHZ-02": {
+      "title": "Testar o contorno do esquema de autorização",
+      "description": "Avaliar se é possível obter acesso horizontal ou vertical.",
+      "objectives": [
+        "Avaliar se é possível obter acesso horizontal ou vertical."
+      ]
+    },
+    "WSTG-v42-ATHZ-03": {
+      "title": "Testar escalonamento de privilégios",
+      "description": "Identificar pontos de injeção relacionados à manipulação de privilégios.",
+      "objectives": [
+        "Identificar pontos de injeção relacionados à manipulação de privilégios.",
+        "Aplicar fuzzing ou tentar, por outros meios, contornar as medidas de segurança."
+      ]
+    },
+    "WSTG-v42-ATHZ-04": {
+      "title": "Testar referências diretas inseguras a objetos (IDOR)",
+      "description": "Identificar pontos onde podem ocorrer referências a objetos.",
+      "objectives": [
+        "Identificar pontos onde podem ocorrer referências a objetos.",
+        "Avaliar as medidas de controle de acesso e se estão vulneráveis a IDOR."
+      ]
+    },
+    "WSTG-v42-SESS-01": {
+      "title": "Testar o esquema de gerenciamento de sessão",
+      "description": "Coletar tokens de sessão do mesmo usuário e, quando possível, de usuários diferentes.",
+      "objectives": [
+        "Coletar tokens de sessão do mesmo usuário e, quando possível, de usuários diferentes.",
+        "Analisar e confirmar que há aleatoriedade suficiente para impedir ataques de forja de sessão.",
+        "Modificar cookies que não são assinados e contêm informações manipuláveis."
+      ]
+    },
+    "WSTG-v42-SESS-02": {
+      "title": "Testar os atributos de cookies",
+      "description": "Confirmar que os cookies têm a configuração de segurança adequada.",
+      "objectives": [
+        "Confirmar que os cookies têm a configuração de segurança adequada."
+      ]
+    },
+    "WSTG-v42-SESS-03": {
+      "title": "Testar fixação de sessão",
+      "description": "Analisar o mecanismo de autenticação e seu fluxo.",
+      "objectives": [
+        "Analisar o mecanismo de autenticação e seu fluxo.",
+        "Forçar cookies e avaliar o impacto."
+      ]
+    },
+    "WSTG-v42-SESS-04": {
+      "title": "Testar variáveis de sessão expostas",
+      "description": "Confirmar que a criptografia adequada está implementada.",
+      "objectives": [
+        "Confirmar que a criptografia adequada está implementada.",
+        "Revisar a configuração de cache.",
+        "Avaliar a segurança do canal e dos métodos."
+      ]
+    },
+    "WSTG-v42-SESS-05": {
+      "title": "Testar Cross Site Request Forgery (CSRF)",
+      "description": "Determinar se é possível disparar, em nome de um usuário, requisições que ele não iniciou.",
+      "objectives": [
+        "Determinar se é possível disparar, em nome de um usuário, requisições que ele não iniciou."
+      ]
+    },
+    "WSTG-v42-SESS-06": {
+      "title": "Testar a funcionalidade de logout",
+      "description": "Avaliar a interface de logout.",
+      "objectives": [
+        "Avaliar a interface de logout.",
+        "Analisar o tempo limite da sessão e se a sessão é encerrada corretamente após o logout."
+      ]
+    },
+    "WSTG-v42-SESS-07": {
+      "title": "Testar o tempo limite da sessão",
+      "description": "Validar que existe um tempo limite absoluto de sessão.",
+      "objectives": [
+        "Validar que existe um tempo limite absoluto de sessão."
+      ]
+    },
+    "WSTG-v42-SESS-08": {
+      "title": "Testar a sobrecarga de variáveis de sessão (session puzzling)",
+      "description": "Identificar todas as variáveis de sessão.",
+      "objectives": [
+        "Identificar todas as variáveis de sessão.",
+        "Quebrar o fluxo lógico de geração da sessão."
+      ]
+    },
+    "WSTG-v42-SESS-09": {
+      "title": "Testar sequestro de sessão (session hijacking)",
+      "description": "Identificar cookies de sessão vulneráveis.",
+      "objectives": [
+        "Identificar cookies de sessão vulneráveis.",
+        "Sequestrar os cookies vulneráveis e avaliar o nível de risco."
+      ]
+    },
+    "WSTG-v42-INPV-01": {
+      "title": "Testar Cross Site Scripting (XSS) refletido",
+      "description": "Identificar variáveis refletidas nas respostas.",
+      "objectives": [
+        "Identificar variáveis refletidas nas respostas.",
+        "Avaliar a entrada que aceitam e a codificação aplicada no retorno (se houver)."
+      ]
+    },
+    "WSTG-v42-INPV-02": {
+      "title": "Testar Cross Site Scripting (XSS) armazenado",
+      "description": "Identificar entradas armazenadas que são refletidas no lado do cliente.",
+      "objectives": [
+        "Identificar entradas armazenadas que são refletidas no lado do cliente.",
+        "Avaliar a entrada que aceitam e a codificação aplicada no retorno (se houver)."
+      ]
+    },
+    "WSTG-v42-INPV-03": {
+      "title": "Testar adulteração de verbo HTTP (verb tampering)",
+      "description": "Testar adulteração de verbo HTTP (verb tampering).",
+      "objectives": []
+    },
+    "WSTG-v42-INPV-04": {
+      "title": "Testar poluição de parâmetros HTTP (HPP)",
+      "description": "Identificar o back-end e o método de parsing utilizado.",
+      "objectives": [
+        "Identificar o back-end e o método de parsing utilizado.",
+        "Avaliar pontos de injeção e tentar contornar filtros de entrada com HPP."
+      ]
+    },
+    "WSTG-v42-INPV-05": {
+      "title": "Testar injeção de SQL",
+      "description": "Identificar pontos de injeção de SQL.",
+      "objectives": [
+        "Identificar pontos de injeção de SQL.",
+        "Avaliar a severidade da injeção e o nível de acesso que pode ser obtido por meio dela."
+      ]
+    },
+    "WSTG-v42-INPV-06": {
+      "title": "Testar injeção de LDAP",
+      "description": "Identificar pontos de injeção de LDAP.",
+      "objectives": [
+        "Identificar pontos de injeção de LDAP.",
+        "Avaliar a severidade da injeção."
+      ]
+    },
+    "WSTG-v42-INPV-07": {
+      "title": "Testar injeção de XML",
+      "description": "Identificar pontos de injeção de XML.",
+      "objectives": [
+        "Identificar pontos de injeção de XML.",
+        "Avaliar os tipos de exploração possíveis e suas severidades."
+      ]
+    },
+    "WSTG-v42-INPV-08": {
+      "title": "Testar injeção de SSI",
+      "description": "Identificar pontos de injeção de SSI.",
+      "objectives": [
+        "Identificar pontos de injeção de SSI.",
+        "Avaliar a severidade da injeção."
+      ]
+    },
+    "WSTG-v42-INPV-09": {
+      "title": "Testar injeção de XPath",
+      "description": "Identificar pontos de injeção de XPath.",
+      "objectives": [
+        "Identificar pontos de injeção de XPath."
+      ]
+    },
+    "WSTG-v42-INPV-10": {
+      "title": "Testar injeção de IMAP e SMTP",
+      "description": "Identificar pontos de injeção de IMAP/SMTP.",
+      "objectives": [
+        "Identificar pontos de injeção de IMAP/SMTP.",
+        "Entender o fluxo de dados e a estrutura de implantação do sistema.",
+        "Avaliar os impactos da injeção."
+      ]
+    },
+    "WSTG-v42-INPV-11": {
+      "title": "Testar injeção de código",
+      "description": "Identificar pontos de injeção onde é possível injetar código na aplicação.",
+      "objectives": [
+        "Identificar pontos de injeção onde é possível injetar código na aplicação.",
+        "Avaliar a severidade da injeção."
+      ]
+    },
+    "WSTG-v42-INPV-12": {
+      "title": "Testar injeção de comandos",
+      "description": "Identificar e avaliar os pontos de injeção de comandos.",
+      "objectives": [
+        "Identificar e avaliar os pontos de injeção de comandos."
+      ]
+    },
+    "WSTG-v42-INPV-13": {
+      "title": "Testar injeção de format string",
+      "description": "Avaliar se injetar especificadores de conversão de format string em campos controlados pelo usuário causa comportamento indesejado na aplicação.",
+      "objectives": [
+        "Avaliar se injetar especificadores de conversão de format string em campos controlados pelo usuário causa comportamento indesejado na aplicação."
+      ]
+    },
+    "WSTG-v42-INPV-14": {
+      "title": "Testar vulnerabilidade incubada",
+      "description": "Identificar injeções que ficam armazenadas e exigem uma etapa de acionamento da injeção armazenada.",
+      "objectives": [
+        "Identificar injeções que ficam armazenadas e exigem uma etapa de acionamento da injeção armazenada.",
+        "Entender como essa etapa de acionamento pode ocorrer.",
+        "Configurar listeners ou ativar a etapa de acionamento, se possível."
+      ]
+    },
+    "WSTG-v42-INPV-15": {
+      "title": "Testar HTTP splitting e smuggling",
+      "description": "Avaliar se a aplicação é vulnerável a splitting e identificar quais ataques são possíveis.",
+      "objectives": [
+        "Avaliar se a aplicação é vulnerável a splitting e identificar quais ataques são possíveis.",
+        "Avaliar se a cadeia de comunicação é vulnerável a smuggling e identificar quais ataques são possíveis."
+      ]
+    },
+    "WSTG-v42-INPV-16": {
+      "title": "Testar requisições HTTP de entrada",
+      "description": "Monitorar todas as requisições HTTP de entrada e de saída do servidor web para inspecionar requisições suspeitas.",
+      "objectives": [
+        "Monitorar todas as requisições HTTP de entrada e de saída do servidor web para inspecionar requisições suspeitas.",
+        "Monitorar o tráfego HTTP sem alterar o proxy do navegador do usuário final nem a aplicação do lado do cliente."
+      ]
+    },
+    "WSTG-v42-INPV-17": {
+      "title": "Testar injeção no cabeçalho Host",
+      "description": "Avaliar se o cabeçalho Host é interpretado dinamicamente pela aplicação.",
+      "objectives": [
+        "Avaliar se o cabeçalho Host é interpretado dinamicamente pela aplicação.",
+        "Contornar controles de segurança que dependem desse cabeçalho."
+      ]
+    },
+    "WSTG-v42-INPV-18": {
+      "title": "Testar injeção de template no servidor (SSTI)",
+      "description": "Detectar pontos vulneráveis a injeção de template.",
+      "objectives": [
+        "Detectar pontos vulneráveis a injeção de template.",
+        "Identificar o motor de templates.",
+        "Construir o exploit."
+      ]
+    },
+    "WSTG-v42-INPV-19": {
+      "title": "Testar Server-Side Request Forgery (SSRF)",
+      "description": "Identificar pontos de injeção de SSRF.",
+      "objectives": [
+        "Identificar pontos de injeção de SSRF.",
+        "Testar se os pontos de injeção são exploráveis.",
+        "Avaliar a severidade da vulnerabilidade."
+      ]
+    },
+    "WSTG-v42-ERRH-01": {
+      "title": "Testar tratamento inadequado de erros",
+      "description": "Identificar as saídas de erro existentes.",
+      "objectives": [
+        "Identificar as saídas de erro existentes.",
+        "Analisar as diferentes saídas retornadas."
+      ]
+    },
+    "WSTG-v42-ERRH-02": {
+      "title": "Testar exposição de pilha de chamadas (stack trace)",
+      "description": "Testar exposição de pilha de chamadas (stack trace).",
+      "objectives": []
+    },
+    "WSTG-v42-CRYP-01": {
+      "title": "Testar segurança fraca na camada de transporte (TLS)",
+      "description": "Validar a configuração do serviço.",
+      "objectives": [
+        "Validar a configuração do serviço.",
+        "Revisar a força criptográfica e a validade do certificado digital.",
+        "Confirmar que a segurança do TLS não pode ser contornada e está implementada corretamente em toda a aplicação."
+      ]
+    },
+    "WSTG-v42-CRYP-02": {
+      "title": "Testar padding oracle",
+      "description": "Identificar mensagens criptografadas que dependem de padding. Tentar quebrar o padding das mensagens criptografadas e analisar as mensagens de erro retornadas para aprofundar a análise.",
+      "objectives": [
+        "Identificar mensagens criptografadas que dependem de padding. Tentar quebrar o padding das mensagens criptografadas e analisar as mensagens de erro retornadas para aprofundar a análise."
+      ]
+    },
+    "WSTG-v42-CRYP-03": {
+      "title": "Testar envio de informações sensíveis por canais não criptografados",
+      "description": "Identificar informações sensíveis transmitidas pelos diversos canais.",
+      "objectives": [
+        "Identificar informações sensíveis transmitidas pelos diversos canais.",
+        "Avaliar a privacidade e a segurança dos canais utilizados."
+      ]
+    },
+    "WSTG-v42-CRYP-04": {
+      "title": "Testar criptografia fraca",
+      "description": "Oferecer uma orientação para identificar usos e implementações fracos de criptografia ou de hash.",
+      "objectives": [
+        "Oferecer uma orientação para identificar usos e implementações fracos de criptografia ou de hash."
+      ]
+    },
+    "WSTG-v42-BUSL-01": {
+      "title": "Testar a validação de dados da lógica de negócio",
+      "description": "Identificar pontos de injeção de dados.",
+      "objectives": [
+        "Identificar pontos de injeção de dados.",
+        "Validar que todas as verificações ocorrem no back-end e não podem ser contornadas.",
+        "Tentar quebrar o formato dos dados esperados e analisar como a aplicação os trata."
+      ]
+    },
+    "WSTG-v42-BUSL-02": {
+      "title": "Testar a capacidade de forjar requisições",
+      "description": "Revisar a documentação do projeto em busca de funcionalidades de campos adivinháveis, previsíveis ou ocultas.",
+      "objectives": [
+        "Revisar a documentação do projeto em busca de funcionalidades de campos adivinháveis, previsíveis ou ocultas.",
+        "Inserir dados logicamente válidos para contornar o fluxo normal da lógica de negócio."
+      ]
+    },
+    "WSTG-v42-BUSL-03": {
+      "title": "Testar verificações de integridade",
+      "description": "Revisar a documentação do projeto em busca de componentes do sistema que movimentam, armazenam ou manipulam dados.",
+      "objectives": [
+        "Revisar a documentação do projeto em busca de componentes do sistema que movimentam, armazenam ou manipulam dados.",
+        "Determinar que tipo de dado é logicamente aceitável pelo componente e contra quais tipos o sistema deve se proteger.",
+        "Determinar quem deve poder modificar ou ler esses dados em cada componente.",
+        "Tentar inserir, atualizar ou excluir valores de dados usados por cada componente que não deveriam ser permitidos pelo fluxo da lógica de negócio."
+      ]
+    },
+    "WSTG-v42-BUSL-04": {
+      "title": "Testar a temporização de processos",
+      "description": "Revisar a documentação do projeto em busca de funcionalidades do sistema que possam ser afetadas pelo tempo.",
+      "objectives": [
+        "Revisar a documentação do projeto em busca de funcionalidades do sistema que possam ser afetadas pelo tempo.",
+        "Elaborar e executar casos de abuso."
+      ]
+    },
+    "WSTG-v42-BUSL-05": {
+      "title": "Testar limites de quantidade de uso de uma função",
+      "description": "Identificar funções que precisam limitar o número de vezes em que podem ser chamadas.",
+      "objectives": [
+        "Identificar funções que precisam limitar o número de vezes em que podem ser chamadas.",
+        "Avaliar se há um limite lógico definido nas funções e se ele é validado corretamente."
+      ]
+    },
+    "WSTG-v42-BUSL-06": {
+      "title": "Testar o contorno de fluxos de trabalho",
+      "description": "Revisar a documentação do projeto em busca de formas de pular etapas do processo da aplicação ou executá-las em ordem diferente do fluxo previsto pela lógica de negócio.",
+      "objectives": [
+        "Revisar a documentação do projeto em busca de formas de pular etapas do processo da aplicação ou executá-las em ordem diferente do fluxo previsto pela lógica de negócio.",
+        "Elaborar um caso de abuso e tentar contornar cada fluxo lógico identificado."
+      ]
+    },
+    "WSTG-v42-BUSL-07": {
+      "title": "Testar as defesas contra uso indevido da aplicação",
+      "description": "Registrar notas de todos os testes realizados contra o sistema.",
+      "objectives": [
+        "Registrar notas de todos os testes realizados contra o sistema.",
+        "Verificar quais testes tiveram comportamento diferente diante de entradas agressivas.",
+        "Entender as defesas existentes e verificar se são suficientes para proteger o sistema contra técnicas de contorno."
+      ]
+    },
+    "WSTG-v42-BUSL-08": {
+      "title": "Testar o upload de tipos de arquivo inesperados",
+      "description": "Revisar a documentação do projeto em busca dos tipos de arquivo rejeitados pelo sistema.",
+      "objectives": [
+        "Revisar a documentação do projeto em busca dos tipos de arquivo rejeitados pelo sistema.",
+        "Verificar se os tipos de arquivo indesejados são rejeitados e tratados com segurança.",
+        "Verificar se o upload de arquivos em lote é seguro e não permite contornar as medidas de segurança definidas."
+      ]
+    },
+    "WSTG-v42-BUSL-09": {
+      "title": "Testar o upload de arquivos maliciosos",
+      "description": "Identificar a funcionalidade de upload de arquivos.",
+      "objectives": [
+        "Identificar a funcionalidade de upload de arquivos.",
+        "Revisar a documentação do projeto para identificar quais tipos de arquivo são considerados aceitáveis e quais seriam considerados perigosos ou maliciosos.",
+        "Determinar como os arquivos enviados são processados.",
+        "Obter ou criar um conjunto de arquivos maliciosos para teste.",
+        "Tentar enviar os arquivos maliciosos à aplicação e determinar se são aceitos e processados."
+      ]
+    },
+    "WSTG-v42-CLNT-01": {
+      "title": "Testar Cross Site Scripting (XSS) baseado em DOM",
+      "description": "Identificar sinks do DOM.",
+      "objectives": [
+        "Identificar sinks do DOM.",
+        "Construir payloads para cada tipo de sink."
+      ]
+    },
+    "WSTG-v42-CLNT-02": {
+      "title": "Testar execução de JavaScript",
+      "description": "Identificar sinks e possíveis pontos de injeção de JavaScript.",
+      "objectives": [
+        "Identificar sinks e possíveis pontos de injeção de JavaScript."
+      ]
+    },
+    "WSTG-v42-CLNT-03": {
+      "title": "Testar injeção de HTML",
+      "description": "Identificar pontos de injeção de HTML e avaliar a severidade do conteúdo injetado.",
+      "objectives": [
+        "Identificar pontos de injeção de HTML e avaliar a severidade do conteúdo injetado."
+      ]
+    },
+    "WSTG-v42-CLNT-04": {
+      "title": "Testar redirecionamento de URL no lado do cliente",
+      "description": "Identificar pontos de injeção que tratam URLs ou caminhos.",
+      "objectives": [
+        "Identificar pontos de injeção que tratam URLs ou caminhos.",
+        "Avaliar os destinos para os quais o sistema pode redirecionar."
+      ]
+    },
+    "WSTG-v42-CLNT-05": {
+      "title": "Testar injeção de CSS",
+      "description": "Identificar pontos de injeção de CSS.",
+      "objectives": [
+        "Identificar pontos de injeção de CSS.",
+        "Avaliar o impacto da injeção."
+      ]
+    },
+    "WSTG-v42-CLNT-06": {
+      "title": "Testar manipulação de recursos no lado do cliente",
+      "description": "Identificar sinks com validação de entrada fraca.",
+      "objectives": [
+        "Identificar sinks com validação de entrada fraca.",
+        "Avaliar o impacto da manipulação de recursos."
+      ]
+    },
+    "WSTG-v42-CLNT-07": {
+      "title": "Testar o Cross Origin Resource Sharing (CORS)",
+      "description": "Identificar endpoints que implementam CORS.",
+      "objectives": [
+        "Identificar endpoints que implementam CORS.",
+        "Confirmar que a configuração de CORS é segura ou inofensiva."
+      ]
+    },
+    "WSTG-v42-CLNT-08": {
+      "title": "Testar Cross Site Flashing",
+      "description": "Descompilar e analisar o código da aplicação.",
+      "objectives": [
+        "Descompilar e analisar o código da aplicação.",
+        "Avaliar as entradas dos sinks e o uso de métodos inseguros."
+      ]
+    },
+    "WSTG-v42-CLNT-09": {
+      "title": "Testar clickjacking",
+      "description": "Entender as medidas de segurança existentes.",
+      "objectives": [
+        "Entender as medidas de segurança existentes.",
+        "Avaliar o rigor das medidas de segurança e se podem ser contornadas."
+      ]
+    },
+    "WSTG-v42-CLNT-10": {
+      "title": "Testar WebSockets",
+      "description": "Identificar o uso de WebSockets.",
+      "objectives": [
+        "Identificar o uso de WebSockets.",
+        "Avaliar a implementação aplicando os mesmos testes usados em canais HTTP comuns."
+      ]
+    },
+    "WSTG-v42-CLNT-11": {
+      "title": "Testar web messaging",
+      "description": "Avaliar a segurança da origem da mensagem.",
+      "objectives": [
+        "Avaliar a segurança da origem da mensagem.",
+        "Validar se usa métodos seguros e valida sua entrada."
+      ]
+    },
+    "WSTG-v42-CLNT-12": {
+      "title": "Testar o armazenamento do navegador",
+      "description": "Determinar se o site armazena dados sensíveis no armazenamento do lado do cliente.",
+      "objectives": [
+        "Determinar se o site armazena dados sensíveis no armazenamento do lado do cliente.",
+        "Examinar o código que manipula os objetos de armazenamento em busca de possibilidades de ataques de injeção, como o uso de entrada não validada ou de bibliotecas vulneráveis."
+      ]
+    },
+    "WSTG-v42-CLNT-13": {
+      "title": "Testar Cross Site Script Inclusion (XSSI)",
+      "description": "Localizar dados sensíveis no sistema.",
+      "objectives": [
+        "Localizar dados sensíveis no sistema.",
+        "Avaliar o vazamento de dados sensíveis por meio de diferentes técnicas."
+      ]
+    },
+    "WSTG-v42-APIT-01": {
+      "title": "Testar GraphQL",
+      "description": "Avaliar se a configuração implantada é segura e adequada para produção.",
+      "objectives": [
+        "Avaliar se a configuração implantada é segura e adequada para produção.",
+        "Validar todos os campos de entrada contra ataques genéricos.",
+        "Confirmar que os controles de acesso adequados estão aplicados."
+      ]
+    }
+  }
+}
