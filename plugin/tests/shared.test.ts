@@ -295,3 +295,30 @@ test("OpenAPI: servidor sem esquema e servidor com credenciais embutidas", () =>
   assert.deepEqual(ops, ["api.exemplo.test/v1/x", "cred.exemplo.test/x"]);
   assert.ok(!JSON.stringify(r).includes("senha"));
 });
+
+test("host digitado com ou sem protocolo, porta e caminho", async () => {
+  const { parseHostInput, resolveHostInput } = await import("../packages/shared/src/index.ts");
+  assert.deepEqual(parseHostInput(" App.Exemplo.test "), { host: "app.exemplo.test", scheme: null, port: null, path: null });
+  assert.deepEqual(parseHostInput("https://app.exemplo.test/"), { host: "app.exemplo.test", scheme: "https", port: null, path: null });
+  assert.deepEqual(parseHostInput("http://app.exemplo.test:8080/api/v1?x=1"), {
+    host: "app.exemplo.test",
+    scheme: "http",
+    port: 8080,
+    path: "/api/v1",
+  });
+  assert.deepEqual(parseHostInput("https://user:senha@[::1]:8443"), { host: "[::1]", scheme: "https", port: 8443, path: null });
+  const known = [
+    { host: "app.exemplo.test", scheme: "http", port: 8080, hitCount: 9 },
+    { host: "app.exemplo.test", scheme: "https", port: 443, hitCount: 1 },
+  ];
+  // Sem protocolo nem porta: segue o que o tráfego mais mostrou para o host.
+  assert.deepEqual(resolveHostInput(parseHostInput("app.exemplo.test"), known), { host: "app.exemplo.test", scheme: "http", port: 8080 });
+  // Escrito vale mais que o visto.
+  assert.deepEqual(resolveHostInput(parseHostInput("https://app.exemplo.test"), known), {
+    host: "app.exemplo.test",
+    scheme: "https",
+    port: 443,
+  });
+  assert.deepEqual(resolveHostInput(parseHostInput("novo.exemplo.test"), known), { host: "novo.exemplo.test", scheme: "https", port: 443 });
+  assert.deepEqual(resolveHostInput(parseHostInput("novo.exemplo.test:80"), []), { host: "novo.exemplo.test", scheme: "http", port: 80 });
+});

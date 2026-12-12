@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from "vue";
-import type { Engagement } from "@eht/shared";
+import { declaredScopePatterns, type Engagement } from "@eht/shared";
 import { useDirty } from "../composables/useDirty.ts";
 import { useSDK } from "../plugins/sdk.ts";
 
@@ -143,24 +143,8 @@ async function save(): Promise<void> {
 async function syncScopeToCaido(): Promise<void> {
   syncingScope.value = true;
   try {
-    const rawHosts: string[] = [];
-    for (const h of form.hosts) {
-      const cleaned = h.domainOrIp
-        .trim()
-        .replace(/^https?:\/\//i, "")
-        .replace(/\/.*$/, "");
-      if (cleaned) rawHosts.push(cleaned);
-    }
-    for (const s of form.surfaces) {
-      if (s.applicable !== "Sim") continue;
-      for (const piece of s.specificScope.split(/[,;\s]+/)) {
-        const cleaned = piece
-          .trim()
-          .replace(/^https?:\/\//i, "")
-          .replace(/\/.*$/, "");
-        if (cleaned && cleaned.includes(".")) rawHosts.push(cleaned);
-      }
-    }
+    // Mesma leitura de escopo usada no resto do plugin: sem protocolo, porta nem caminho.
+    const rawHosts = declaredScopePatterns(form);
     const allowlist = Array.from(new Set(rawHosts));
     if (allowlist.length === 0) {
       sdk.window.showToast("Informe ao menos um domínio em Hosts ou Superfície antes de sincronizar o escopo.", {
@@ -300,7 +284,7 @@ async function syncScopeToCaido(): Promise<void> {
         <tbody>
           <tr v-for="(h, idx) in form.hosts" :key="h.id">
             <td><input v-model="h.asset" class="eht-input" placeholder="Ex.: Portal Web + API" /></td>
-            <td><input v-model="h.domainOrIp" class="eht-input" placeholder="https://..." /></td>
+            <td><input v-model="h.domainOrIp" class="eht-input" placeholder="app.exemplo.com ou *.exemplo.com" /></td>
             <td><input v-model="h.environment" class="eht-input" placeholder="HML / PRD" /></td>
             <td><input v-model="h.notes" class="eht-input" placeholder="Backends, gateways ou restrições" /></td>
             <td>

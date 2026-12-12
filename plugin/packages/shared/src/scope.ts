@@ -62,3 +62,54 @@ export function hostInDeclaredScope(host: string, patterns: string[]): boolean {
   }
   return false;
 }
+
+// Host digitado pelo auditor, como no Burp ou no Caido: aceita "app.exemplo.test",
+// "https://app.exemplo.test", "app.exemplo.test:8443" ou a URL inteira. O protocolo e a
+// porta só valem quando foram escritos; o resto fica a cargo de quem chama.
+export type HostInput = { host: string; scheme: "http" | "https" | null; port: number | null; path: string | null };
+
+export function parseHostInput(raw: string): HostInput {
+  let rest = raw.trim();
+  let scheme: HostInput["scheme"] = null;
+  const m = /^([a-z][a-z0-9+.-]*):\/\//i.exec(rest);
+  if (m) {
+    const s = m[1]!.toLowerCase();
+    if (s === "http" || s === "https") scheme = s;
+    rest = rest.slice(m[0].length);
+  }
+  const cut = rest.search(/[/?#]/);
+  const authority = cut >= 0 ? rest.slice(0, cut) : rest;
+  const pathPart = cut >= 0 ? rest.slice(cut) : "";
+  const hostPort = authority.replace(/^[^@]*@/, ""); // descarta usuário e senha
+  let host = hostPort;
+  let port: number | null = null;
+  const v6 = /^(\[[^\]]+\])(?::(\d+))?$/.exec(hostPort);
+  const v4 = /^([^:]+):(\d+)$/.exec(hostPort);
+  if (v6) {
+    host = v6[1]!;
+    if (v6[2]) port = Number(v6[2]);
+  } else if (v4) {
+    host = v4[1]!;
+    port = Number(v4[2]);
+  }
+  if (port !== null && (!Number.isInteger(port) || port < 1 || port > 65535)) port = null;
+  const path = pathPart && pathPart !== "/" ? pathPart.replace(/[?#].*$/, "") || null : null;
+  return { host: host.toLowerCase().replace(/\.$/, ""), scheme, port, path };
+}
+
+// Completa protocolo e porta que o auditor não escreveu. Sem nada escrito, usa o que o
+// inventário já viu para o host; sem isso, HTTPS na 443.
+export function resolveHostInput(
+  input: HostInput,
+  known: Array<{ host: string; scheme: string; port: number; hitCount?: number }>,
+): { host: string; scheme: string; port: number } {
+  let scheme: string | null = input.scheme;
+  let port = input.port;
+  if (!scheme && port === null) {
+    const seen = known.filter((k) => k.host === input.host).sort((a, b) => (b.hitCount ?? 0) - (a.hitCount ?? 0))[0];
+    if (seen) return { host: input.host, scheme: seen.scheme, port: seen.port };
+  }
+  if (!scheme) scheme = port === 80 ? "http" : "https";
+  if (port === null) port = scheme === "http" ? 80 : 443;
+  return { host: input.host, scheme, port };
+}

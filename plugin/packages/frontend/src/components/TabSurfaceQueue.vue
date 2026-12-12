@@ -10,7 +10,7 @@ import type {
   ScopeClass,
   SyncStatus,
 } from "@eht/shared";
-import { extractOpenApiOperations, type OpenApiExtraction } from "@eht/shared";
+import { extractOpenApiOperations, parseHostInput, resolveHostInput, type OpenApiExtraction } from "@eht/shared";
 import { parse as parseYaml } from "yaml";
 import { openEvidencePreview } from "../plugins/evidenceDialog.ts";
 import JsAnalysisPanel from "./JsAnalysisPanel.vue";
@@ -85,16 +85,17 @@ const openApiNeedsHost = computed(() => openApi.value?.data.operations.some((o) 
 async function confirmOpenApiImport(): Promise<void> {
   const spec = openApi.value;
   if (!spec) return;
-  const fallback = openApiHost.value.trim();
+  const typed = parseHostInput(openApiHost.value);
+  const fallback = typed.host ? resolveHostInput(typed, props.endpoints) : null;
   if (openApiNeedsHost.value && !fallback) {
     sdk.window.showToast("Informe o host para as rotas sem servidor definido na especificação.", { variant: "warning" });
     return;
   }
   const endpoints = spec.data.operations.map((o) => ({
     method: o.method,
-    scheme: o.host ? o.scheme : "https",
-    host: o.host || fallback,
-    port: o.host ? o.port : 443,
+    scheme: o.host ? o.scheme : (fallback?.scheme ?? "https"),
+    host: o.host || (fallback?.host ?? ""),
+    port: o.host ? o.port : (fallback?.port ?? 443),
     path: o.path,
   }));
   importingOpenApi.value = true;
@@ -126,7 +127,8 @@ const showManualEv = ref(false);
 const uniqueHosts = computed(() => Array.from(new Set(props.endpoints.map((e) => e.host))).sort());
 
 const filteredEndpoints = computed(() => {
-  const q = search.value.trim().toLowerCase();
+  // Quem cola uma URL na busca espera achar o host e o caminho, sem o protocolo.
+  const q = search.value.trim().toLowerCase().replace(/^https?:\/\//, "");
   return props.endpoints.filter((ep) => {
     if (hideStatic.value && ep.isStaticNoise) return false;
     if (hostFilter.value && ep.host !== hostFilter.value) return false;
@@ -136,6 +138,7 @@ const filteredEndpoints = computed(() => {
     return (
       ep.normalizedPath.toLowerCase().includes(q) ||
       ep.host.toLowerCase().includes(q) ||
+      `${ep.host}${ep.normalizedPath}`.toLowerCase().includes(q) ||
       ep.method.toLowerCase().includes(q) ||
       ep.operationDiscriminator.toLowerCase().includes(q)
     );

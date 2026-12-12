@@ -112,6 +112,17 @@ Uma revisão independente apontou sete problemas. Todos foram corrigidos:
 - a ordem dos endpoints dependia do idioma do runtime;
 - caminho vazio ou relativo passava na conferência da pasta.
 
+## Host com ou sem protocolo (11/12)
+
+A versão 0.2.0 foi conferida no Windows pelo responsável, sem problemas.
+
+Correção pedida depois do teste: o host passa a ser lido como no Burp e no Caido. Vale `app.exemplo.test`, `https://app.exemplo.test`, `app.exemplo.test:8443` ou a URL inteira.
+- Inclusão manual de endpoint: o protocolo e a porta escritos no host valem. Sem eles, o plugin usa o que o tráfego já mostrou para o host; sem tráfego, HTTPS na 443. Antes, `http://` era descartado e o endpoint saía duplicado em HTTPS, e a porta ficava grudada no host.
+- URL inteira colada no host: o caminho dela entra quando o campo de caminho ficou em `/`.
+- Host das rotas sem servidor no OpenAPI: mesma leitura.
+- Sincronizar escopo com o Caido: usa a mesma leitura de escopo do resto do plugin, sem porta nem caminho.
+- Busca do inventário: aceita URL colada, com ou sem protocolo.
+
 ### Conferir no Windows (Caido 0.60.0)
 
 1. Importar `plugin/dist/plugin_package.zip` sobre a versão anterior, com um projeto que já tenha dados. O plugin deve abrir sem erro e manter os dados (migração do banco).

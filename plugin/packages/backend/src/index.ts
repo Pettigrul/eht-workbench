@@ -9,6 +9,8 @@ import {
   WorkspaceSnapshotSchema,
   buildEndpointKey,
   hostInDeclaredScope,
+  parseHostInput,
+  resolveHostInput,
   err,
   normalizeExecution,
   ok,
@@ -392,11 +394,18 @@ export async function init(sdk: BackendSDK): Promise<void> {
 
   sdk.api.register("addManualEndpoint", async (_sdk, input): Promise<Result<EndpointRecord>> => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
-    const hostClean = input.host.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "");
-    if (!hostClean) return err("Informe o domínio ou IP do endpoint.");
-    const scheme = (input.scheme ?? "https").toLowerCase();
-    const port = scheme === "http" ? 80 : 443;
-    const rawPath = input.path.trim().startsWith("/") ? input.path.trim() : `/${input.path.trim()}`;
+    const parsed = parseHostInput(input.host);
+    if (!parsed.host) return err("Informe o domínio ou IP do endpoint.");
+    if (input.scheme && !parsed.scheme) parsed.scheme = input.scheme.toLowerCase() === "http" ? "http" : "https";
+    const dbForKnown = await getDb(sdk);
+    const known = await (
+      await dbForKnown.prepare("SELECT host, scheme, port, hit_count AS hitCount FROM endpoints WHERE caido_project_id = ? AND host = ?;")
+    ).all<{ host: string; scheme: string; port: number; hitCount: number }>(activeProjectId, parsed.host);
+    const { host: hostClean, scheme, port } = resolveHostInput(parsed, known.map((k) => ({ ...k, port: Number(k.port), hitCount: Number(k.hitCount) })));
+    // URL inteira colada no campo do host: o caminho dela vale quando o campo de caminho ficou no padrão.
+    const typedPath = input.path.trim();
+    const pathSource = parsed.path && (!typedPath || typedPath === "/") ? parsed.path : typedPath;
+    const rawPath = pathSource.startsWith("/") ? pathSource : `/${pathSource}`;
     const key = buildEndpointKey({ scheme, host: hostClean, port, method: input.method || "GET", path: rawPath });
     const nowIso = new Date().toISOString();
     const id = `ep-${crypto.createHash("sha256").update(`${activeProjectId}:${key.compositeKey}`).digest("hex").slice(0, 16)}`;
