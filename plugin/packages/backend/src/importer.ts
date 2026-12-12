@@ -4,6 +4,7 @@
 // outro projeto e um ID já pertence a esse outro projeto, a importação gera um ID novo e
 // atualiza os vínculos. Assim um backup nunca sobrescreve dados de outro projeto.
 
+import crypto from "crypto";
 import type { WorkspaceSnapshot } from "@eht/shared";
 
 // Subconjunto da API do módulo "sqlite" do Caido usado aqui. Facilita testar com outro driver.
@@ -30,6 +31,8 @@ export type ImportReport = {
   executions: number;
   findings: number;
   evidences: number;
+  endpoints: number;
+  queue: number;
   remappedIds: number;
 };
 
@@ -225,5 +228,71 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
     findings += res.changes;
   }
 
-  return { executions: snap.executions.length, findings, evidences, remappedIds };
+  // Endpoints: a chave é a mesma da sincronização. Endpoint que já existe aqui soma a decisão
+  // de escopo do backup, menos quando o backup ainda o tinha como Pendente.
+  const epStmt = await db.prepare(`
+    INSERT INTO endpoints (
+      id, caido_project_id, composite_key, scheme, host, port, method,
+      normalized_path, operation_discriminator, sample_url, origin_source,
+      scope_class, is_static_noise, hit_count, last_seen_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(caido_project_id, composite_key) DO UPDATE SET
+      scope_class = CASE WHEN excluded.scope_class <> 'pending' THEN excluded.scope_class ELSE endpoints.scope_class END,
+      hit_count = MAX(endpoints.hit_count, excluded.hit_count);
+  `);
+  let endpoints = 0;
+  for (const ep of snap.endpoints ?? []) {
+    const compositeKey = `${ep.scheme}://${ep.host}:${ep.port}|${ep.method}|${ep.normalizedPath}|${ep.operationDiscriminator}`;
+    const id = `ep-${crypto.createHash("sha256").update(`${projectId}:${compositeKey}`).digest("hex").slice(0, 16)}`;
+    const res = await epStmt.run(
+      id,
+      projectId,
+      compositeKey,
+      ep.scheme,
+      ep.host,
+      ep.port,
+      ep.method,
+      ep.normalizedPath,
+      ep.operationDiscriminator,
+      ep.sampleUrl,
+      ep.originSource,
+      ep.scopeClass,
+      ep.isStaticNoise ? 1 : 0,
+      ep.hitCount,
+      ep.lastSeenAt,
+    );
+    endpoints += res.changes;
+  }
+
+  // Fila: só na restauração do mesmo projeto. O identificador de requisição é local ao projeto
+  // do Caido; em outro projeto o mesmo número aponta para outra requisição. A evidência já leva
+  // requisição e resposta, por isso nada se perde. Identificador novo sempre, para não colidir.
+  const sameProject = snap.activeProjectId === projectId;
+  const qStmt = await db.prepare(`
+    INSERT INTO request_queue (
+      id, caido_project_id, caido_request_id, method, host, path,
+      status_code, profile_name, queue_status, notes, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(caido_project_id, caido_request_id) DO UPDATE SET
+      profile_name = excluded.profile_name, queue_status = excluded.queue_status, notes = excluded.notes;
+  `);
+  let queue = 0;
+  for (const q of sameProject ? (snap.queue ?? []) : []) {
+    const res = await qStmt.run(
+      ctx.newId("rq"),
+      projectId,
+      q.caidoRequestId,
+      q.method,
+      q.host,
+      q.path,
+      q.statusCode,
+      q.profileName,
+      q.queueStatus,
+      q.notes,
+      q.createdAt,
+    );
+    queue += res.changes;
+  }
+
+  return { executions: snap.executions.length, findings, evidences, endpoints, queue, remappedIds };
 }

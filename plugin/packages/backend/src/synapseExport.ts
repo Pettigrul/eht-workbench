@@ -3,13 +3,12 @@
 
 import crypto from "crypto";
 import path from "path";
-import type { WorkspaceSnapshot } from "@eht/shared";
+import { PLUGIN_VERSION, type WorkspaceSnapshot } from "@eht/shared";
 import { BundleRefusal, buildSynapseBundle, newBundleId, type BundleResult } from "@eht/shared/synapse";
 import { getDb, getSetting, setSetting, withSerializedWrite } from "./db.ts";
 import { checkEngagementDir, writeBundleInto, writePointer, type DirCheck } from "./synapseFs.ts";
 import type { BackendSDK } from "./types.ts";
 
-export const PLUGIN_VERSION = "0.2.0";
 const DIR_SETTING = (projectId: string) => `synapse_dir:${projectId}`;
 
 const sha256 = (text: string): string => crypto.createHash("sha256").update(text, "utf8").digest("hex");

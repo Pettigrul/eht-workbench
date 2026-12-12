@@ -294,3 +294,56 @@ test("vínculo de evidência no bundle ignora itens fora das checklists escolhid
   const idx = JSON.parse(file(r, "evidencias/indice.json")).items;
   assert.deepEqual(idx[0].linkedCatalogItemIds, ["WSTG-v42-ATHZ-04"]);
 });
+
+test("base de conhecimento: formato fixo, CWE, checklist, evidência vinculada e texto sanitizado", async () => {
+  const { buildKnowledgeRecord } = await import("../packages/shared/src/knowledge.ts");
+  const f = {
+    id: "fnd-1",
+    caidoProjectId: "proj-sint",
+    sequenceNo: 1,
+    auditIssueRef: "AP-01",
+    title: "Acesso a contrato de outro cliente",
+    owaspClassification: "A01:2025 - Broken Access Control",
+    cwe: "CWE-639",
+    criticality: "Alta" as const,
+    cvssScore: "7.5",
+    cvssVector: "",
+    status: "Confirmada" as const,
+    description: "Troca do id retorna contrato alheio. Token usado: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abcDEFghiJKL",
+    impact: "Exposição de dados de clientes.",
+    recommendation: "Validar o dono do recurso no servidor.",
+    affectedAssets: "GET /v1/contratos/{id}",
+    analystNote: "Perfil Cliente.",
+    linkedTestIds: ["WSTG-v42-ATHZ-04"],
+    linkedEvidenceIds: ["ev-1", "ev-sumiu"],
+    caidoFindingId: null,
+    updatedAt: "",
+    updatedBy: "",
+  };
+  const s = snap({
+    endpoints: [
+      endpoint("app.exemplo.test", "/v1/contratos/{id}", "authorized"),
+      endpoint("cdn.exemplo.test", "/a.js", "dependency"),
+    ],
+    evidences: [evidence("ev-1", "GET /v1/contratos/7 HTTP/1.1"), evidence("ev-2", "solta")],
+    findings: [f],
+  });
+  const r = buildKnowledgeRecord(s, { generatedAt: "2026-12-10T10:00:00.000Z", pluginVersion: "0.2.0", includeEvidence: true });
+  assert.equal(r.schema, "eht-base-conhecimento");
+  assert.equal(r.findings[0].cwe, "CWE-639");
+  assert.deepEqual(r.findings[0].checklistCodes, ["WSTG-ATHZ-04"]);
+  assert.deepEqual(r.findings[0].evidenceIds, ["ev-1"]);
+  assert.deepEqual(r.evidences.map((e) => e.id), ["ev-1"], "só evidência vinculada e existente");
+  assert.ok(!r.findings[0].description.includes("eyJzdWIiOiIxIn0"), "token sai ocultado");
+  assert.equal(r.checklist.items.length, 107);
+  assert.equal(r.checklist.totals.Pendente, 107);
+  assert.deepEqual(r.hosts.map((h) => h.host), ["app.exemplo.test"]);
+  assert.deepEqual(r.surface.authorizedEndpoints.map((e) => e.path), ["/v1/contratos/{id}"]);
+  const json = JSON.stringify(r);
+  for (const privado of ["usuario.ficticio", "cofre-ficticio", "Auditora Fictícia", "nota-host-privada", "amostra-privada"]) {
+    assert.ok(!json.includes(privado), `não deveria sair: ${privado}`);
+  }
+  const semEv = buildKnowledgeRecord(s, { generatedAt: "x", pluginVersion: "0.2.0", includeEvidence: false });
+  assert.equal(semEv.evidences.length, 0);
+  assert.deepEqual(semEv.findings[0].evidenceIds, []);
+});

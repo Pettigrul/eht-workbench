@@ -13,6 +13,7 @@ import type {
 import { extractOpenApiOperations, parseHostInput, resolveHostInput, type OpenApiExtraction, qtd } from "@eht/shared";
 import { parse as parseYaml } from "yaml";
 import { openEvidencePreview } from "../plugins/evidenceDialog.ts";
+import HttpPairView from "./HttpPairView.vue";
 import JsAnalysisPanel from "./JsAnalysisPanel.vue";
 import { useSDK } from "../plugins/sdk.ts";
 
@@ -515,16 +516,25 @@ async function removeEvidence(id: string): Promise<void> {
           Nenhum endpoint listado ainda. Clique em <strong>Sincronizar histórico</strong> para importar as rotas observadas no projeto atual.
         </div>
 
-        <table v-else class="eht-table">
+        <table v-else class="eht-table eht-table--fixed">
+          <colgroup>
+            <col style="width: 84px;" />
+            <col style="width: 24%;" />
+            <col />
+            <col style="width: 150px;" />
+            <col style="width: 64px;" />
+            <col style="width: 150px;" />
+            <col style="width: 52px;" />
+          </colgroup>
           <thead>
             <tr>
-              <th style="width: 64px;">Método</th>
-              <th style="width: 22%;">Host</th>
+              <th>Método</th>
+              <th>Host</th>
               <th>Endpoint normalizado</th>
-              <th style="width: 150px;">Origem</th>
-              <th style="width: 56px; text-align: right;">Hits</th>
-              <th style="width: 140px;">Escopo</th>
-              <th style="width: 44px;"></th>
+              <th>Origem</th>
+              <th style="text-align: right;">Hits</th>
+              <th>Escopo</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -544,7 +554,7 @@ async function removeEvidence(id: string): Promise<void> {
               <td>
                 <select
                   class="eht-select"
-                  style="padding: 3px 6px; font-size: 12px;"
+                  style="padding: 3px 24px 3px 6px; font-size: 12px;"
                   :value="ep.scopeClass"
                   @change="changeScope(ep, ($event.target as HTMLSelectElement).value as ScopeClass)"
                 >
@@ -677,7 +687,7 @@ async function removeEvidence(id: string): Promise<void> {
           </div>
           <div v-if="viewer.loading" class="eht-note">Carregando a requisição do histórico do Caido…</div>
           <div v-else-if="viewer.error" class="eht-note" style="color: var(--eht-err-fg);">{{ viewer.error }}</div>
-          <pre v-else class="eht-pre" style="max-height: 520px; overflow: auto;">{{ viewer.text }}</pre>
+          <HttpPairView v-else :text="viewer.text" max-height="520px" />
         </div>
       </div>
       <datalist id="eht-profiles-list">
@@ -771,7 +781,7 @@ async function removeEvidence(id: string): Promise<void> {
           </select>
           <button class="eht-btn eht-btn--sm" @click="createFindingFromEvidence(ev)">Criar vulnerabilidade com esta evidência</button>
         </div>
-        <pre class="eht-pre">{{ ev.sanitizedText }}</pre>
+        <HttpPairView :text="ev.sanitizedText" max-height="260px" />
       </div>
     </div>
   </div>

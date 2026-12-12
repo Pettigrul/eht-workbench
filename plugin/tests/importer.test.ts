@@ -251,3 +251,71 @@ test("migração descarta o cursor da 0.1.0 para a primeira leitura recomeçar d
   assert.equal(cp.last_cursor, null);
   assert.equal(cp.t, 0);
 });
+
+test("backup leva endpoints para outro projeto sem perder decisão de escopo; fila só no mesmo projeto", async () => {
+  const { raw, db } = await freshDb();
+  // O projeto de destino já tem o mesmo endpoint vindo da sincronização, ainda Pendente.
+  raw
+    .prepare(
+      `INSERT INTO endpoints (id, caido_project_id, composite_key, scheme, host, port, method, normalized_path,
+        operation_discriminator, sample_url, origin_source, scope_class, is_static_noise, hit_count, last_seen_at)
+       VALUES ('ep-x', 'B', 'https://app.exemplo.test:443|GET|/v1/contratos/{id}|', 'https', 'app.exemplo.test', 443, 'GET',
+        '/v1/contratos/{id}', '', '', 'history', 'pending', 0, 2, 'x');`,
+    )
+    .run();
+  const snap = snapshotFrom("A");
+  const ep = (path: string, scopeClass: "authorized" | "pending", origin: "history" | "openapi") => ({
+    id: `ep-${path}`,
+    caidoProjectId: "A",
+    scheme: "https",
+    host: "app.exemplo.test",
+    port: 443,
+    method: "GET",
+    normalizedPath: path,
+    operationDiscriminator: "",
+    sampleUrl: "",
+    originSource: origin,
+    scopeClass,
+    isStaticNoise: false,
+    hitCount: 5,
+    lastSeenAt: "2026-12-01T00:00:00.000Z",
+  });
+  snap.endpoints = [ep("/v1/contratos/{id}", "authorized", "history"), ep("/v1/boletos", "pending", "openapi")];
+  snap.queue = [
+    {
+      id: "rq-1",
+      caidoProjectId: "A",
+      caidoRequestId: "42",
+      method: "GET",
+      host: "app.exemplo.test",
+      path: "/v1/contratos/7",
+      statusCode: 200,
+      profileName: "Cliente",
+      queueStatus: "in_analysis",
+      notes: "Testar troca de id",
+      createdAt: "2026-12-01T00:00:00.000Z",
+    },
+  ];
+  const report = await withTransaction(db, () => writeImportedSnapshot(db, snap, ctx("B")));
+  assert.equal(report.endpoints, 2);
+  assert.equal(report.queue, 0, "em outro projeto o id de requisição aponta para outra requisição");
+  const rows = raw
+    .prepare("SELECT normalized_path AS p, scope_class AS s, hit_count AS h, origin_source AS o FROM endpoints WHERE caido_project_id = 'B' ORDER BY p;")
+    .all() as Array<{ p: string; s: string; h: number; o: string }>;
+  assert.deepEqual(
+    rows.map((r) => [r.p, r.s, Number(r.h), r.o]),
+    [
+      ["/v1/boletos", "pending", 5, "openapi"],
+      ["/v1/contratos/{id}", "authorized", 5, "history"],
+    ],
+  );
+  // Restauração no próprio projeto A traz a fila com as anotações.
+  const back = await withTransaction(db, () => writeImportedSnapshot(db, snap, ctx("A")));
+  assert.equal(back.queue, 1);
+  const q = raw.prepare("SELECT queue_status AS s, notes AS n FROM request_queue WHERE caido_project_id = 'A';").get() as {
+    s: string;
+    n: string;
+  };
+  assert.deepEqual([q.s, q.n], ["in_analysis", "Testar troca de id"]);
+
+});

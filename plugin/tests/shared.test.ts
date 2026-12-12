@@ -323,20 +323,24 @@ test("host digitado com ou sem protocolo, porta e caminho", async () => {
   assert.deepEqual(resolveHostInput(parseHostInput("novo.exemplo.test:80"), []), { host: "novo.exemplo.test", scheme: "http", port: 80 });
 });
 
-test("situação única cobre as nove combinações e mantém a gravada quando não muda", async () => {
+test("situação OK, NOK, N/A e OOS e registro parcial de versão anterior", async () => {
   const { CHECKLIST_SITUATIONS, applySituation, situationOf, deriveSpreadsheetStatus, normalizeExecution } = await import(
     "../packages/shared/src/index.ts"
   );
+  assert.deepEqual([...CHECKLIST_SITUATIONS], ["Pendente", "OK", "NOK", "N/A", "OOS"]);
   for (const st of CHECKLIST_SITUATIONS) {
     const ex = applySituation({ ...base }, st);
     assert.equal(situationOf(ex), st, st);
+    assert.equal(deriveSpreadsheetStatus(ex), st, st);
     assert.ok(normalizeExecution(ex).ok, `combinação recusada: ${st}`);
   }
-  assert.equal(deriveSpreadsheetStatus(applySituation({ ...base }, "Bloqueado")), "Parcial");
-  assert.equal(deriveSpreadsheetStatus(applySituation({ ...base }, "Fora de escopo")), "OOS");
-  // Falha encontrada no meio da execução continua parcial ao escolher Falha de novo.
+  // Registro antigo em andamento ou bloqueado aparece como Parcial e vira OK ao escolher OK.
+  const bloqueado: ChecklistExecution = { ...base, applicability: "applicable", executionStatus: "blocked", outcome: "none" };
+  assert.equal(situationOf(bloqueado), "Parcial");
+  assert.equal(situationOf(applySituation(bloqueado, "OK")), "OK");
+  // NOK achado no meio da execução continua como estava ao escolher NOK de novo.
   const antigo: ChecklistExecution = { ...base, applicability: "applicable", executionStatus: "partial", outcome: "issue_found" };
-  assert.deepEqual(applySituation(antigo, "Falha"), antigo);
+  assert.deepEqual(applySituation(antigo, "NOK"), antigo);
 });
 
 test("checklists Web e API escolhem os itens do catálogo", async () => {
@@ -465,4 +469,15 @@ test("vulnerabilidade confirmada com detalhes faltando aparece na conferência",
   };
   const msgs = evaluateQualityGates(snap({ findings: [confirmada] })).map((w) => w.message);
   assert.ok(msgs.some((m) => m.includes("1 vulnerabilidade confirmada está com detalhes faltando")));
+});
+
+test("requisição e resposta: separar e juntar devolve o mesmo texto", async () => {
+  const { joinHttpPair, splitHttpPair } = await import("../packages/shared/src/index.ts");
+  const req = "GET / HTTP/1.1\r\nHost: app.exemplo.test\r\n\r\n";
+  const resp = "HTTP/1.1 200 OK\r\n\r\ncorpo\n";
+  const text = joinHttpPair(req, resp);
+  const p = splitHttpPair(text);
+  assert.deepEqual([p.request, p.response, p.hasResponse], [req, resp, true]);
+  assert.equal(joinHttpPair(p.request, p.response), text);
+  assert.equal(splitHttpPair("texto manual").hasResponse, false);
 });

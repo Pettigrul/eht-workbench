@@ -10,7 +10,9 @@ import {
   WorkspaceSnapshotSchema,
   buildEndpointKey,
   hostInDeclaredScope,
+  joinHttpPair,
   parseHostInput,
+  splitHttpPair,
   resolveHostInput,
   err,
   normalizeExecution,
@@ -81,7 +83,7 @@ function buildEvidenceRaw(pair: { request: { getRaw: () => { toText: () => strin
 } {
   const reqRaw = pair.request.getRaw().toText();
   const respRaw = pair.response ? pair.response.getRaw().toText() : "(Sem resposta registrada)";
-  const combined = `${reqRaw}\r\n\r\n--- Resposta HTTP ---\r\n\r\n${respRaw}`;
+  const combined = joinHttpPair(reqRaw, respRaw);
   const t = truncateWithMarker(combined, EVIDENCE_MAX_CHARS);
   return { raw: t.text, truncated: t.truncated };
 }
@@ -685,7 +687,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
     let redactionsCount = base.redactionsCount;
     if (typeof input.reviewedText === "string") {
       // Texto vazio é engano na prévia, não pedido para usar a captura inteira.
-      if (!input.reviewedText.trim()) {
+      const parts = splitHttpPair(input.reviewedText);
+      if (!parts.request.trim() && !parts.response.trim()) {
         return err("O texto da evidência ficou vazio. Restaure o conteúdo ou cancele a captura.");
       }
       // Texto revisado na prévia: passa de novo pelo sanitizador, que não mexe no que já foi ocultado
@@ -1046,7 +1049,13 @@ export async function init(sdk: BackendSDK): Promise<void> {
       sourceProjectId: snap.activeProjectId,
       sourceProjectName: snap.activeProjectName,
       sameProject: snap.activeProjectId === activeProjectId,
-      counts: { executions: snap.executions.length, findings: snap.findings.length, evidences: snap.evidences.length },
+      counts: {
+        executions: snap.executions.length,
+        findings: snap.findings.length,
+        evidences: snap.evidences.length,
+        endpoints: snap.endpoints.length,
+        queue: snap.queue.length,
+      },
     });
   });
 
@@ -1077,7 +1086,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
           ),
         );
         sdk.console.log(
-          `EHT Workbench: importação concluída (itens: ${report.executions}, vulnerabilidades: ${report.findings}, evidências: ${report.evidences}, identificadores renovados: ${report.remappedIds}).`,
+          `EHT Workbench: importação concluída (itens: ${report.executions}, vulnerabilidades: ${report.findings}, evidências: ${report.evidences}, endpoints: ${report.endpoints}, fila: ${report.queue}, identificadores renovados: ${report.remappedIds}).`,
         );
       } catch (e) {
         return err(`A importação foi desfeita e nada foi gravado: ${e instanceof Error ? e.message : String(e)}`);

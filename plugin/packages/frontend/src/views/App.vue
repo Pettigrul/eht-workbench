@@ -14,10 +14,11 @@ import TabChecklist from "../components/TabChecklist.vue";
 import TabEngagement from "../components/TabEngagement.vue";
 import TabExport from "../components/TabExport.vue";
 import TabFindings from "../components/TabFindings.vue";
+import TabIntelligence from "../components/TabIntelligence.vue";
 import TabSurfaceQueue from "../components/TabSurfaceQueue.vue";
 import { useSDK } from "../plugins/sdk.ts";
 
-type ActiveTab = "engagement" | "surface" | "checklist" | "findings" | "export";
+type ActiveTab = "engagement" | "intelligence" | "surface" | "checklist" | "findings" | "export";
 
 const sdk = useSDK();
 const activeTab = ref<ActiveTab>("engagement");
@@ -155,6 +156,9 @@ onUnmounted(() => {
         <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'engagement' }" @click="activeTab = 'engagement'">
           Alvo e escopo
         </button>
+        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'intelligence' }" @click="activeTab = 'intelligence'">
+          Inteligência
+        </button>
         <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'surface' }" @click="activeTab = 'surface'">
           Endpoints e fila
         </button>
@@ -190,6 +194,8 @@ onUnmounted(() => {
             @saved="onEngagementSaved"
             @auditor-saved="onAuditorSaved"
           />
+
+          <TabIntelligence v-else-if="activeTab === 'intelligence'" />
 
           <TabSurfaceQueue
             v-else-if="activeTab === 'surface'"

@@ -57,7 +57,7 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
         .filter(Boolean)
         .join(" | ");
       const stClass =
-        st === "Ok" ? "st-ok" : st === "Falha" ? "st-fail" : st === "Parcial" ? "st-warn" : "st-neutral";
+        st === "OK" ? "st-ok" : st === "NOK" ? "st-fail" : st === "Parcial" ? "st-warn" : "st-neutral";
       return `<tr>
         <td class="mono">${escapeHtml(item.code)}</td>
         <td>${escapeHtml(item.title)}</td>

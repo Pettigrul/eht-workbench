@@ -315,6 +315,20 @@
   vertical-align: top;
 }
 
+/* Largura fixa por coluna: texto longo quebra dentro da célula e não empurra as outras. */
+#plugin--eht-workbench .eht-table--fixed {
+  table-layout: fixed;
+}
+
+#plugin--eht-workbench .eht-table--fixed td {
+  overflow-wrap: anywhere;
+}
+
+#plugin--eht-workbench .eht-table--fixed td .eht-select {
+  width: 100%;
+  min-width: 0;
+}
+
 #plugin--eht-workbench .eht-table tr.eht-row--clickable {
   cursor: pointer;
 }
@@ -455,6 +469,22 @@
 #plugin--eht-workbench .eht-mono {
   font-family: Consolas, ui-monospace, monospace;
   font-size: 12px;
+}
+
+#plugin--eht-workbench .eht-http-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 10px;
+}
+
+#plugin--eht-workbench .eht-http-pane {
+  min-width: 0;
+}
+
+#plugin--eht-workbench .eht-http-label {
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.85;
 }
 
 #plugin--eht-workbench .eht-pre {

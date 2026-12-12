@@ -2,6 +2,7 @@
 
 **Versão do contrato:** 1.0 (proposta)
 **Data:** 11/12/2026
+**Revisões antes da entrega (11/12/2026):** `checklist.json` segue as checklists escolhidas e ganhou o campo `checklists`; `sheetStatus` passou de `Ok`/`Falha` para `OK`/`NOK`. A versão continua 1.0 porque o contrato ainda não foi entregue ao SYNAPSE. Depois da entrega, toda mudança sobe a versão (seção 8).
 **Situação:** proposta para decisão do responsável. Nada deste documento está implementado.
 **Base:** plugin `0.1.0`, árvore de trabalho da branch `fix/estabilizacao-p0-p1` sobre o commit `ad73b73`, com alterações ainda não commitadas (entre elas `shared/src/scope.ts`, usado na seção 5.5), SDK do Caido em `Referencias/caido-sdk` (commit `0788cf7`, `sdk-backend` e `sdk-frontend` `0.60.0`, `sdk-client` `0.5.3`).
 **Escopo deste documento:** o lado do plugin e o formato de troca. O que precisa mudar no SYNAPSE está num documento separado, fora do Git.
@@ -265,7 +266,7 @@ Traz todos os itens das checklists escolhidas no cadastro do alvo, inclusive os 
 | `items[].applicability` | enum `to_evaluate`, `applicable`, `not_applicable`, `out_of_scope` | `to_evaluate` quando não houver execução |
 | `items[].executionStatus` | enum `not_started`, `in_progress`, `partial`, `completed`, `blocked` | |
 | `items[].outcome` | enum `none`, `no_issue_observed`, `issue_found`, `inconclusive` | |
-| `items[].sheetStatus` | enum `Ok`, `Falha`, `N/A`, `OOS`, `Parcial`, `Pendente` | Saída de `deriveSpreadsheetStatus` |
+| `items[].sheetStatus` | enum `OK`, `NOK`, `N/A`, `OOS`, `Parcial`, `Pendente` | Saída de `deriveSpreadsheetStatus`. O auditor escolhe OK, NOK, N/A ou OOS; `Parcial` só aparece em registro de versão anterior |
 | `items[].justification` | string | Passa pelo sanitizador |
 | `items[].limitations` | string | Passa pelo sanitizador |
 | `items[].linkedEvidenceIds` | array de string | Só IDs de evidências presentes neste bundle |

@@ -515,9 +515,9 @@ function buildSheet2ChecklistWeb(snapshot: WorkspaceSnapshot): string {
     const ex = execMap.get(item.id);
     const status = deriveSpreadsheetStatus(ex);
     const statusStyle =
-      status === "Ok"
+      status === "OK"
         ? S_STATUS_OK
-        : status === "Falha"
+        : status === "NOK"
           ? S_STATUS_FAIL
           : status === "Parcial"
             ? S_STATUS_WARN

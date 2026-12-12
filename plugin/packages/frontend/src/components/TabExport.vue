@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { evaluateQualityGates, type Engagement, type ImportInspection, type WorkspaceSnapshot, qtd } from "@eht/shared";
+import { PLUGIN_VERSION, evaluateQualityGates, type Engagement, type ImportInspection, type WorkspaceSnapshot, qtd } from "@eht/shared";
+import { buildKnowledgeRecord } from "@eht/shared/knowledge";
 import { useSDK } from "../plugins/sdk.ts";
 import SynapseExportPanel from "./SynapseExportPanel.vue";
 import { generateAuditReportDocx } from "../renderer/docx.ts";
@@ -116,6 +117,26 @@ async function exportZip(): Promise<void> {
     sdk.window.showToast(`Erro ao gerar pacote ZIP: ${String(e)}`, { variant: "error" });
   } finally {
     busy.value = false;
+  }
+}
+
+// Desmarcado por padrão: o texto da evidência pode ter usuário de teste e dado de cliente.
+const kbIncludeEvidence = ref(false);
+
+function exportKnowledge(): void {
+  try {
+    const record = buildKnowledgeRecord(props.snapshot, {
+      generatedAt: new Date().toISOString(),
+      pluginVersion: PLUGIN_VERSION,
+      includeEvidence: kbIncludeEvidence.value,
+    });
+    const bytes = new TextEncoder().encode(JSON.stringify(record, null, 2));
+    const fileName = `${baseSlug.value}_Base_Conhecimento_EHT.json`;
+    downloadBlob(bytes, fileName, "application/json");
+    statusMessage.value = `Registro para a base de conhecimento exportado: ${fileName}.`;
+    sdk.window.showToast("Registro para a base de conhecimento exportado.", { variant: "success" });
+  } catch (e) {
+    sdk.window.showToast(e instanceof Error ? e.message : String(e), { variant: "error" });
   }
 }
 
@@ -282,8 +303,32 @@ async function onVerifyZip(event: Event): Promise<void> {
 
     <div class="eht-section">
       <div class="eht-section-head">
-        <h3 class="eht-section-title">Backup, restauração e conferência de integridade</h3>
+        <h3 class="eht-section-title">Base de conhecimento</h3>
       </div>
+      <p class="eht-note" style="margin: 0 0 10px 0;">
+        Um arquivo JSON por trabalho, sempre no mesmo formato: alvo, hosts, endpoints autorizados, situação da checklist e
+        vulnerabilidades com CWE, OWASP, descrição e recomendação. Guarde os arquivos numa pasta só. Um script ou a IA junta
+        tudo depois para contar trabalhos, hosts, vulnerabilidades e recorrência. Textos livres passam de novo pela sanitização.
+        Formato em <span class="eht-mono">docs/integration/BASE_CONHECIMENTO.md</span>.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center;">
+        <button class="eht-btn" :disabled="busy" @click="exportKnowledge">Exportar para a base de conhecimento</button>
+        <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;">
+          <input v-model="kbIncludeEvidence" type="checkbox" />
+          Incluir as evidências vinculadas às vulnerabilidades (revise antes de guardar: podem ter usuário de teste e dado de cliente)
+        </label>
+      </div>
+    </div>
+
+    <div class="eht-section">
+      <div class="eht-section-head">
+        <h3 class="eht-section-title">Backup e continuação em outro Caido</h3>
+      </div>
+      <p class="eht-note" style="margin: 0 0 10px 0;">
+        O backup leva o trabalho inteiro: alvo, endpoints, evidências, checklist, vulnerabilidades e fila. Para continuar
+        a análise em outro Caido, exporte aqui, abra um projeto lá e importe o arquivo. Em outro projeto, a fila fica de
+        fora, porque aponta para o histórico deste Caido; as evidências vão completas, com requisição e resposta.
+      </p>
       <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
         <button class="eht-btn" :disabled="busy" @click="exportJsonSnapshot">Exportar backup JSON</button>
         <label class="eht-btn" style="cursor: pointer;">
@@ -305,20 +350,25 @@ async function onVerifyZip(event: Event): Promise<void> {
         <strong style="display: block; margin-bottom: 6px;">Confirmar importação de {{ pendingImport.fileName }}</strong>
         <p class="eht-note" style="margin: 0 0 6px 0;">
           <template v-if="pendingImport.info.sameProject">
-            O backup é deste mesmo projeto. Dados do alvo, checklist e vulnerabilidades voltam ao conteúdo do arquivo.
-            Evidências que já existem ficam como estão; as que faltam são recriadas.
+            O backup é deste mesmo projeto. Dados do alvo, checklist, vulnerabilidades e anotações da fila voltam ao
+            conteúdo do arquivo. Evidências que já existem ficam como estão; as que faltam são recriadas. Endpoints do
+            arquivo entram; os que já existem recebem a decisão de escopo do arquivo, menos quando ela é Pendente.
           </template>
           <template v-else>
             O backup veio de outro projeto
             <template v-if="pendingImport.info.sourceProjectName">({{ pendingImport.info.sourceProjectName }})</template>.
-            Os dados serão copiados para o projeto atual com novos identificadores. O projeto de origem não é alterado.
-            Importar o mesmo arquivo outra vez cria cópias repetidas.
+            Alvo, checklist, vulnerabilidades e evidências são copiados com novos identificadores; importar o mesmo
+            arquivo outra vez cria cópias repetidas. Endpoints entram sem repetir os que já existem. A fila fica de
+            fora, porque aponta para requisições do histórico do outro Caido; as evidências já levam requisição e
+            resposta. O projeto de origem não é alterado.
           </template>
         </p>
         <p class="eht-note" style="margin: 0 0 10px 0; font-variant-numeric: tabular-nums;">
           Conteúdo: {{ qtd(pendingImport.info.counts.executions, "item da checklist", "itens da checklist") }},
-          {{ qtd(pendingImport.info.counts.findings, "vulnerabilidade", "vulnerabilidades") }} e
-          {{ qtd(pendingImport.info.counts.evidences, "evidência", "evidências") }}. Versão do formato: {{ pendingImport.info.schemaVersion }}.
+          {{ qtd(pendingImport.info.counts.findings, "vulnerabilidade", "vulnerabilidades") }},
+          {{ qtd(pendingImport.info.counts.evidences, "evidência", "evidências") }},
+          {{ qtd(pendingImport.info.counts.endpoints, "endpoint", "endpoints") }} e
+          {{ qtd(pendingImport.info.counts.queue, "requisição na fila", "requisições na fila") }}. Versão do formato: {{ pendingImport.info.schemaVersion }}.
           Depois da importação, o relatório volta para rascunho.
         </p>
         <div style="display: flex; gap: 8px;">

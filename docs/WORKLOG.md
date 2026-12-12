@@ -19,6 +19,38 @@ Fase 1 do roteiro (limpeza e simplificação) implementada no ramo `fix/estabili
 | 11/12 | Fatia de estabilização P0-1 a P0-3 e P1-1 a P1-6, com ícone B2 aplicado | ramo `fix/estabilizacao-p0-p1`, seção abaixo |
 | 11/12 | Fase 1: visual opção A, campo único de situação, formulário rápido de vulnerabilidade, checklists Web e API, OWASP Top 10:2025 | seção abaixo |
 
+## Fase 1, segunda leva (11/12)
+
+Pedidos do responsável depois da primeira conferência da fase 1.
+
+| Mudança | Onde |
+|---|---|
+| Checklist com OK, NOK, N/A e OOS, mais Pendente para item não avaliado. Registro antigo em andamento, parcial, bloqueado ou inconclusivo aparece como "Parcial (registro anterior)" até o auditor escolher outra situação. Planilha, Word, HTML e bundle usam OK e NOK. | `shared/src/index.ts`, `TabChecklist.vue`, `renderer/*.ts` |
+| Requisição e resposta lado a lado na fila, nas evidências e na prévia antes de salvar. A resposta já era gravada; ficava escondida no fim do texto. | `HttpPairView.vue`, `EvidencePreviewDialog.vue`, `shared/src/scope.ts` |
+| Tabela de endpoints com largura fixa: Hits e Escopo não cortam, e o host não deixa espaço vazio. | `TabSurfaceQueue.vue`, `styles/index.css` |
+| Só Web e API no cadastro do alvo. Mobile, Wi-Fi e Active Directory ficam só no roteiro. | `TabEngagement.vue` |
+| A importação de backup passou a trazer os endpoints. Na restauração do mesmo projeto, traz também a fila. | `backend/src/importer.ts` |
+| Exportação para a base de conhecimento: um JSON por trabalho, em formato fixo. | `shared/src/knowledge.ts`, `docs/integration/BASE_CONHECIMENTO.md` |
+| Aba Inteligência reservada para ASM e CMDB. | `TabIntelligence.vue` |
+
+A revisão independente apontou seis problemas, todos corrigidos:
+
+- a fila importada de outro projeto ia parar em outras requisições, porque o identificador de requisição é local ao projeto do Caido; agora a fila só volta na restauração do mesmo projeto;
+- a base de conhecimento levava o perfil da evidência e vinha com evidências marcadas; o perfil saiu e as evidências vêm desmarcadas;
+- a prévia aceitava salvar evidência vazia;
+- separar e juntar requisição e resposta tirava quebras de linha do texto; agora volta byte a byte;
+- os valores de `sheetStatus` mudaram sem registro no contrato; a revisão está anotada no topo, antes da entrega;
+- o filtro da checklist podia ficar preso em "Parcial".
+
+Conferir no Windows:
+
+1. Checklist só com Pendente, OK, NOK, N/A e OOS. Justificativa pedida em N/A e OOS.
+2. Fila e evidências com requisição à esquerda e resposta à direita.
+3. Tabela de endpoints sem corte em Hits e Escopo.
+4. Backup exportado e importado em outro projeto: endpoints e decisões de escopo aparecem lá.
+5. Base de conhecimento exportada com e sem evidências.
+6. Aba Inteligência entre Alvo e Endpoints.
+
 ## Fase 1: limpeza e simplificação (11/12)
 
 | Mudança | Onde |

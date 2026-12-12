@@ -161,8 +161,8 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
     }
     entry.total++;
     const st = deriveSpreadsheetStatus(execMap.get(item.id));
-    if (st === "Ok") entry.ok++;
-    else if (st === "Falha") entry.fail++;
+    if (st === "OK") entry.ok++;
+    else if (st === "NOK") entry.fail++;
     else if (st === "N/A" || st === "OOS") entry.na++;
     else entry.pending++;
   }
@@ -524,8 +524,8 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
           children: [
             tableHeaderCell("Categoria", 48),
             tableHeaderCell("Total", 10),
-            tableHeaderCell("Ok", 10),
-            tableHeaderCell("Falha", 10),
+            tableHeaderCell("OK", 10),
+            tableHeaderCell("NOK", 10),
             tableHeaderCell("N/A · OOS", 11),
             tableHeaderCell("Pendente", 11),
           ],

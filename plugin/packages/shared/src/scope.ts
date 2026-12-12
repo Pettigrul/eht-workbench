@@ -114,6 +114,27 @@ export function resolveHostInput(
   return { host: input.host, scheme, port };
 }
 
+// Evidência e fila guardam requisição e resposta no mesmo texto, separadas por esta linha.
+export const HTTP_RESPONSE_SEPARATOR = "--- Resposta HTTP ---";
+const HTTP_PAIR_JOIN = `\r\n\r\n${HTTP_RESPONSE_SEPARATOR}\r\n\r\n`;
+
+// Separar e juntar de novo devolve o mesmo texto, byte a byte, quando ele veio de joinHttpPair.
+export function splitHttpPair(text: string): { request: string; response: string; hasResponse: boolean } {
+  const j = text.indexOf(HTTP_PAIR_JOIN);
+  if (j >= 0) return { request: text.slice(0, j), response: text.slice(j + HTTP_PAIR_JOIN.length), hasResponse: true };
+  const i = text.indexOf(HTTP_RESPONSE_SEPARATOR);
+  if (i < 0) return { request: text, response: "", hasResponse: false };
+  return {
+    request: text.slice(0, i).replace(/(\r?\n)+$/, ""),
+    response: text.slice(i + HTTP_RESPONSE_SEPARATOR.length).replace(/^(\r?\n)+/, ""),
+    hasResponse: true,
+  };
+}
+
+export function joinHttpPair(request: string, response: string): string {
+  return `${request}${HTTP_PAIR_JOIN}${response}`;
+}
+
 // Contagem com plural correto: qtd(1, "evidência", "evidências") → "1 evidência".
 export function qtd(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;

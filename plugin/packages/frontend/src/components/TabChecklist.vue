@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import {
   CHECKLIST_SITUATIONS,
+  SITUATION_LABELS,
   applySituation,
   catalogItemsFor,
   deriveSpreadsheetStatus,
@@ -11,6 +12,7 @@ import {
   type ChecklistKind,
   type ChecklistSituation,
   type EvidenceRecord,
+  type SpreadsheetChecklistStatus,
 } from "@eht/shared";
 import { useDirty } from "../composables/useDirty.ts";
 import { useSDK } from "../plugins/sdk.ts";
@@ -132,21 +134,27 @@ async function saveAndContinue(): Promise<void> {
 
 const pendingCode = computed(() => items.value.find((i) => i.id === selectedId.value)?.code ?? "este item");
 
-const derivedStatus = computed(() => deriveSpreadsheetStatus(form));
-
-// Um campo na tela. Aplicabilidade, execução e resultado saem dele.
-const situation = computed<ChecklistSituation>({
+// Um campo na tela: OK, NOK, N/A ou OOS. Aplicabilidade, execução e resultado saem dele.
+// "Parcial" só aparece em registro de versão anterior e não pode ser escolhido de novo.
+const situation = computed<SpreadsheetChecklistStatus>({
   get: () => situationOf(form),
-  set: (value) => Object.assign(form, applySituation(form, value)),
+  set: (value) => {
+    if (value !== "Parcial") Object.assign(form, applySituation(form, value as ChecklistSituation));
+  },
 });
-const needsJustification = computed(() => situation.value === "N/A" || situation.value === "Fora de escopo");
-const needsLimitation = computed(() => situation.value === "Parcial" || situation.value === "Bloqueado");
+const needsJustification = computed(() => situation.value === "N/A" || situation.value === "OOS");
+const needsLimitation = computed(() => situation.value === "Parcial");
+const hasLegacyPartial = computed(() => items.value.some((i) => situationOf(execMap.value.get(i.id)) === "Parcial"));
+// Sem item parcial, a opção some do filtro; o filtro não pode ficar preso nela.
+watch(hasLegacyPartial, (has) => {
+  if (!has && statusFilter.value === "Parcial") statusFilter.value = "";
+});
 
-function situationClass(st: ChecklistSituation): string {
-  if (st === "Ok") return "eht-status--ok";
-  if (st === "Falha") return "eht-status--fail";
-  if (st === "Parcial" || st === "Em andamento" || st === "Inconclusivo" || st === "Bloqueado") return "eht-status--warn";
-  if (st === "N/A" || st === "Fora de escopo") return "eht-status--neutral";
+function situationClass(st: SpreadsheetChecklistStatus): string {
+  if (st === "OK") return "eht-status--ok";
+  if (st === "NOK") return "eht-status--fail";
+  if (st === "Parcial") return "eht-status--warn";
+  if (st === "N/A" || st === "OOS") return "eht-status--neutral";
   return "eht-status--none";
 }
 
@@ -185,8 +193,8 @@ const coverageRows = computed(() => {
     }
     row.total++;
     const st = deriveSpreadsheetStatus(execMap.value.get(item.id));
-    if (st === "Ok") row.ok++;
-    else if (st === "Falha") row.fail++;
+    if (st === "OK") row.ok++;
+    else if (st === "NOK") row.fail++;
     else if (st === "Parcial") row.partial++;
     else if (st === "N/A" || st === "OOS") row.na++;
     else row.pending++;
@@ -219,6 +227,7 @@ const coverageRows = computed(() => {
             <select v-model="statusFilter" class="eht-select">
               <option value="">Todas as situações</option>
               <option v-for="st in CHECKLIST_SITUATIONS" :key="st" :value="st">{{ st }}</option>
+              <option v-if="hasLegacyPartial" value="Parcial">{{ SITUATION_LABELS.Parcial }}</option>
             </select>
           </div>
         </div>
@@ -252,7 +261,6 @@ const coverageRows = computed(() => {
                 {{ selectedItem.code }} — {{ selectedItem.title }}
               </h3>
             </div>
-            <span class="eht-note" style="margin: 0; white-space: nowrap;">Na planilha: {{ derivedStatus }}</span>
           </div>
 
           <div v-if="pendingSelect" class="eht-section" style="border-color: #F4A800; margin-bottom: 12px;">
@@ -273,6 +281,7 @@ const coverageRows = computed(() => {
             <label class="eht-label">Situação</label>
             <select v-model="situation" class="eht-select">
               <option v-for="st in CHECKLIST_SITUATIONS" :key="st" :value="st">{{ st }}</option>
+              <option v-if="situation === 'Parcial'" value="Parcial" disabled>{{ SITUATION_LABELS.Parcial }}</option>
             </select>
           </div>
 
@@ -286,12 +295,12 @@ const coverageRows = computed(() => {
           </div>
 
           <div v-if="needsJustification || form.justification.trim()" class="eht-field" style="margin-bottom: 12px;">
-            <label class="eht-label">{{ needsJustification ? "Justificativa (obrigatória para N/A ou fora de escopo)" : "Justificativa (sai no relatório; apague se não vale mais)" }}</label>
+            <label class="eht-label">{{ needsJustification ? "Justificativa (obrigatória para N/A ou OOS)" : "Justificativa (sai no relatório; apague se não vale mais)" }}</label>
             <input v-model="form.justification" class="eht-input" placeholder="Explique por que o cenário não se aplica ou está fora do escopo." />
           </div>
 
           <div class="eht-field" style="margin-bottom: 12px;">
-            <label class="eht-label">{{ needsLimitation ? "Limitação ou bloqueio (obrigatório nesta situação)" : "Limitações ou bloqueios (opcional)" }}</label>
+            <label class="eht-label">{{ needsLimitation ? "Limitação (registro anterior marcado como parcial)" : "Limitações (opcional)" }}</label>
             <input v-model="form.limitations" class="eht-input" placeholder="Ex.: massa de dados indisponível, WAF bloqueou payloads..." />
           </div>
 
@@ -338,9 +347,9 @@ const coverageRows = computed(() => {
           <tr>
             <th>Categoria</th>
             <th style="width: 72px;">Total</th>
-            <th style="width: 72px;">Ok</th>
-            <th style="width: 72px;">Falha</th>
-            <th style="width: 76px;">Parcial</th>
+            <th style="width: 72px;">OK</th>
+            <th style="width: 72px;">NOK</th>
+            <th v-if="hasLegacyPartial" style="width: 76px;">Parcial</th>
             <th style="width: 88px;">N/A · OOS</th>
             <th style="width: 86px;">Pendente</th>
             <th style="width: 110px;">Andamento</th>
@@ -352,7 +361,7 @@ const coverageRows = computed(() => {
             <td>{{ row.total }}</td>
             <td>{{ row.ok }}</td>
             <td :style="row.fail > 0 ? 'font-weight: 700;' : ''">{{ row.fail }}</td>
-            <td>{{ row.partial }}</td>
+            <td v-if="hasLegacyPartial">{{ row.partial }}</td>
             <td>{{ row.na }}</td>
             <td>{{ row.pending }}</td>
             <td>{{ Math.round(((row.total - row.pending) / row.total) * 100) }}%</td>

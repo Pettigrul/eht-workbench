@@ -13,6 +13,9 @@ export * from "./scope.ts";
 export * from "./openapi.ts";
 export * from "./jsextract.ts";
 
+// Versão do plugin; acompanha caido.config.ts.
+export const PLUGIN_VERSION = "0.2.0";
+
 export type Result<T> = { kind: "Ok"; value: T } | { kind: "Error"; error: string };
 export const ok = <T>(value: T): Result<T> => ({ kind: "Ok", value });
 export const err = (error: string): Result<never> => ({ kind: "Error", error });
@@ -81,12 +84,10 @@ export const OWASP_CLASSIFICATION_OPTIONS = OWASP_CLASSIFICATIONS.filter((c) => 
 // Web: os 97 itens do WSTG. API: os itens complementares de API e os itens do WSTG que valem
 // para API sem navegador. Mobile, Wi-Fi e Active Directory estão planejados.
 export type ChecklistKind = "web" | "api";
-export const CHECKLIST_KINDS: Array<{ id: ChecklistKind | "mobile" | "wifi" | "ad"; label: string; available: boolean }> = [
-  { id: "web", label: "Web", available: true },
-  { id: "api", label: "API", available: true },
-  { id: "mobile", label: "Mobile", available: false },
-  { id: "wifi", label: "Wi-Fi", available: false },
-  { id: "ad", label: "Active Directory", available: false },
+// Mobile, Wi-Fi e Active Directory estão no roteiro (docs/roadmap/LEAN_ROADMAP.md), fora da tela.
+export const CHECKLIST_KINDS: Array<{ id: ChecklistKind; label: string }> = [
+  { id: "web", label: "Web" },
+  { id: "api", label: "API" },
 ];
 const WSTG_ALSO_API = new Set(
   (
@@ -241,14 +242,16 @@ export const ChecklistExecutionSchema = z.object({
 });
 export type ChecklistExecution = z.infer<typeof ChecklistExecutionSchema>;
 
-export type SpreadsheetChecklistStatus = "Ok" | "Falha" | "N/A" | "OOS" | "Parcial" | "Pendente";
+// OK, NOK, N/A e OOS são as situações que o auditor escolhe. "Parcial" só aparece em registro
+// de versão anterior (em andamento, parcial, bloqueado ou inconclusivo).
+export type SpreadsheetChecklistStatus = "OK" | "NOK" | "N/A" | "OOS" | "Parcial" | "Pendente";
 
 export function deriveSpreadsheetStatus(exec: ChecklistExecution | undefined): SpreadsheetChecklistStatus {
   if (!exec) return "Pendente";
   if (exec.applicability === "out_of_scope") return "OOS";
   if (exec.applicability === "not_applicable") return "N/A";
-  if (exec.outcome === "issue_found") return "Falha";
-  if (exec.executionStatus === "completed" && exec.outcome === "no_issue_observed") return "Ok";
+  if (exec.outcome === "issue_found") return "NOK";
+  if (exec.executionStatus === "completed" && exec.outcome === "no_issue_observed") return "OK";
   if (
     exec.executionStatus === "in_progress" ||
     exec.executionStatus === "partial" ||
@@ -402,55 +405,42 @@ export type ImportInspection = {
   sourceProjectId: string | null;
   sourceProjectName: string | null;
   sameProject: boolean;
-  counts: { executions: number; findings: number; evidences: number };
+  counts: { executions: number; findings: number; evidences: number; endpoints: number; queue: number };
 };
 
 // Regras de coerência de uma execução da checklist. Devolve a execução normalizada
 // ou a mensagem que explica a contradição. "A avaliar" com execução iniciada passa
 // a "Aplicável", porque o auditor já decidiu testar o item.
 // ---------- Situação do item ----------
-// Um campo na tela; aplicabilidade, execução e resultado continuam guardados como antes.
-export const CHECKLIST_SITUATIONS = [
-  "Pendente",
-  "Em andamento",
-  "Parcial",
-  "Ok",
-  "Falha",
-  "Inconclusivo",
-  "Bloqueado",
-  "N/A",
-  "Fora de escopo",
-] as const;
+// Um campo na tela com OK, NOK, N/A ou OOS. Aplicabilidade, execução e resultado continuam
+// guardados como antes; a situação é a mesma que sai na planilha.
+export const CHECKLIST_SITUATIONS = ["Pendente", "OK", "NOK", "N/A", "OOS"] as const;
 export type ChecklistSituation = (typeof CHECKLIST_SITUATIONS)[number];
 
-export function situationOf(ex: ChecklistExecution | undefined): ChecklistSituation {
-  if (!ex) return "Pendente";
-  if (ex.applicability === "out_of_scope") return "Fora de escopo";
-  if (ex.applicability === "not_applicable") return "N/A";
-  if (ex.outcome === "issue_found") return "Falha";
-  if (ex.outcome === "inconclusive") return "Inconclusivo";
-  if (ex.executionStatus === "completed" && ex.outcome === "no_issue_observed") return "Ok";
-  if (ex.executionStatus === "blocked") return "Bloqueado";
-  if (ex.executionStatus === "partial") return "Parcial";
-  if (ex.executionStatus === "in_progress") return "Em andamento";
-  return "Pendente";
+export const SITUATION_LABELS: Record<SpreadsheetChecklistStatus, string> = {
+  Pendente: "Pendente",
+  OK: "OK",
+  NOK: "NOK",
+  "N/A": "N/A",
+  OOS: "OOS",
+  Parcial: "Parcial (registro anterior)",
+};
+
+export function situationOf(ex: ChecklistExecution | undefined): SpreadsheetChecklistStatus {
+  return deriveSpreadsheetStatus(ex);
 }
 
 const SITUATION_FIELDS: Record<ChecklistSituation, Pick<ChecklistExecution, "applicability" | "executionStatus" | "outcome">> = {
   Pendente: { applicability: "to_evaluate", executionStatus: "not_started", outcome: "none" },
-  "Em andamento": { applicability: "applicable", executionStatus: "in_progress", outcome: "none" },
-  Parcial: { applicability: "applicable", executionStatus: "partial", outcome: "none" },
-  Ok: { applicability: "applicable", executionStatus: "completed", outcome: "no_issue_observed" },
-  Falha: { applicability: "applicable", executionStatus: "completed", outcome: "issue_found" },
-  Inconclusivo: { applicability: "applicable", executionStatus: "completed", outcome: "inconclusive" },
-  Bloqueado: { applicability: "applicable", executionStatus: "blocked", outcome: "none" },
+  OK: { applicability: "applicable", executionStatus: "completed", outcome: "no_issue_observed" },
+  NOK: { applicability: "applicable", executionStatus: "completed", outcome: "issue_found" },
   "N/A": { applicability: "not_applicable", executionStatus: "not_started", outcome: "none" },
-  "Fora de escopo": { applicability: "out_of_scope", executionStatus: "not_started", outcome: "none" },
+  OOS: { applicability: "out_of_scope", executionStatus: "not_started", outcome: "none" },
 };
 
 export function applySituation(ex: ChecklistExecution, situation: ChecklistSituation): ChecklistExecution {
-  // Mesma situação e combinação válida: mantém os campos como estão (por exemplo, falha achada
-  // no meio da execução). Combinação inconsistente gravada por versão antiga é refeita.
+  // Mesma situação e combinação válida: mantém os campos como estão (por exemplo, NOK achado
+  // no meio da execução por versão anterior). Combinação inconsistente é refeita.
   if (situationOf(ex) === situation && normalizeExecution(ex).ok) return { ...ex };
   return { ...ex, ...SITUATION_FIELDS[situation] };
 }

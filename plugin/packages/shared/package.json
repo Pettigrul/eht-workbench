@@ -7,7 +7,8 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./synapse": "./src/synapse.ts"
+    "./synapse": "./src/synapse.ts",
+    "./knowledge": "./src/knowledge.ts"
   },
   "dependencies": {
     "@caido/sdk-shared": "0.2.2",
