@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import {
   CHECKLIST_SITUATIONS,
   SITUATION_LABELS,
@@ -7,6 +7,8 @@ import {
   catalogItemsFor,
   deriveSpreadsheetStatus,
   situationOf,
+  suggestChecklist,
+  type AnalysisSignals,
   type CatalogItem,
   type ChecklistExecution,
   type ChecklistKind,
@@ -38,6 +40,26 @@ const categoryFilter = ref("");
 const statusFilter = ref("");
 const selectedId = ref<string>(items.value[0]?.id ?? "");
 const saving = ref(false);
+const onlyWithSignals = ref(false);
+
+// Sinais do tráfego (análise do histórico e leitura de JavaScript). Só orientam; nada é marcado sozinho.
+const signals = ref<AnalysisSignals | null>(null);
+const loadingSignals = ref(false);
+async function loadSignals(): Promise<void> {
+  loadingSignals.value = true;
+  try {
+    const res = await sdk.backend.getAnalysisSignals();
+    if (res.kind === "Ok") signals.value = res.value;
+  } finally {
+    loadingSignals.value = false;
+  }
+}
+onMounted(() => void loadSignals());
+const suggestions = computed(() => (signals.value ? suggestChecklist(signals.value) : new Map()));
+function hasSignals(code: string): boolean {
+  return (suggestions.value.get(code)?.reasons.length ?? 0) > 0;
+}
+const showAllPoints = ref(false);
 
 const execMap = computed(() => {
   const m = new Map<string, ChecklistExecution>();
@@ -58,6 +80,7 @@ const filteredItems = computed(() => {
   return items.value.filter((item) => {
     if (categoryFilter.value && item.categoryCode !== categoryFilter.value) return false;
     if (statusFilter.value && situationOf(execMap.value.get(item.id)) !== statusFilter.value) return false;
+    if (onlyWithSignals.value && !hasSignals(item.code)) return false;
     if (!q) return true;
     return (
       item.code.toLowerCase().includes(q) ||
@@ -68,6 +91,10 @@ const filteredItems = computed(() => {
 });
 
 const selectedItem = computed<CatalogItem | undefined>(() => items.value.find((i) => i.id === selectedId.value));
+const currentSuggestion = computed(() => (selectedItem.value ? suggestions.value.get(selectedItem.value.code) : undefined));
+watch(selectedId, () => {
+  showAllPoints.value = false;
+});
 // Checklist trocada no cadastro do alvo: o item aberto pode ter saído da lista.
 watch(items, (list) => {
   if (!list.some((i) => i.id === selectedId.value) && !isDirty.value) selectedId.value = list[0]?.id ?? "";
@@ -157,6 +184,15 @@ watch(hasLegacyPartial, (has) => {
   if (!has && statusFilter.value === "Parcial") statusFilter.value = "";
 });
 
+// Preenche N/A e o rascunho da justificativa no formulário. Só grava quando o auditor salvar.
+function useNaSuggestion(): void {
+  const text = currentSuggestion.value?.notApplicable;
+  if (!text) return;
+  situation.value = "N/A";
+  if (!form.justification.trim()) form.justification = text;
+  else sdk.window.showToast("Justificativa já preenchida. O texto sugerido não substituiu o seu.", { variant: "info" });
+}
+
 function situationClass(st: SpreadsheetChecklistStatus): string {
   if (st === "OK") return "eht-status--ok";
   if (st === "NOK") return "eht-status--fail";
@@ -237,6 +273,14 @@ const coverageRows = computed(() => {
               <option v-if="hasLegacyPartial" value="Parcial">{{ SITUATION_LABELS.Parcial }}</option>
             </select>
           </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
+              <input v-model="onlyWithSignals" type="checkbox" /> Só itens com sinais do tráfego
+            </label>
+            <button class="eht-btn eht-btn--sm" :disabled="loadingSignals" @click="loadSignals">
+              {{ loadingSignals ? "Atualizando..." : "Atualizar sinais" }}
+            </button>
+          </div>
         </div>
         <div class="eht-pane-scroll" style="padding: 0;">
           <button
@@ -249,6 +293,7 @@ const coverageRows = computed(() => {
             <div style="min-width: 0;">
               <div class="eht-mono" style="font-weight: 700;">{{ item.code }}</div>
               <div style="font-size: 12.5px; opacity: 0.9;">{{ item.title }}</div>
+              <div v-if="hasSignals(item.code)" class="eht-note" style="margin: 2px 0 0 0; color: #1953D7;">Sinais do tráfego</div>
             </div>
             <span class="eht-status" :class="situationClass(situationOf(execMap.get(item.id)))">
               {{ situationOf(execMap.get(item.id)) }}
@@ -284,6 +329,43 @@ const coverageRows = computed(() => {
             <li v-for="(o, i) in selectedItem.objectives.slice(1)" :key="i">{{ o }}</li>
           </ul>
           <p v-if="selectedItem.titleOriginal" class="eht-note" style="margin: 0 0 12px 0;">No guia original: {{ selectedItem.titleOriginal }}</p>
+          <div v-if="currentSuggestion && (currentSuggestion.reasons.length > 0 || currentSuggestion.notApplicable)" class="eht-section" style="margin: 0 0 12px 0; border-color: #8CAEE2;">
+            <template v-if="currentSuggestion.reasons.length > 0">
+              <strong style="display: block; margin-bottom: 4px;">Sinais do tráfego</strong>
+              <ul style="margin: 0 0 6px 0; padding-left: 18px; font-size: 13px;">
+                <li v-for="r in currentSuggestion.reasons" :key="r">{{ r }}</li>
+              </ul>
+              <template v-if="currentSuggestion.points.length > 0">
+                <div class="eht-label" style="margin-bottom: 2px;">Por onde começar</div>
+                <div
+                  v-for="pt in showAllPoints ? currentSuggestion.points : currentSuggestion.points.slice(0, 5)"
+                  :key="pt"
+                  class="eht-mono"
+                  style="font-size: 12px; word-break: break-all;"
+                >
+                  {{ pt }}
+                </div>
+                <button
+                  v-if="currentSuggestion.points.length > 5"
+                  class="eht-btn eht-btn--sm"
+                  style="margin-top: 4px;"
+                  @click="showAllPoints = !showAllPoints"
+                >
+                  {{ showAllPoints ? "Mostrar menos" : `Mostrar todos (${currentSuggestion.points.length})` }}
+                </button>
+              </template>
+            </template>
+            <template v-else-if="currentSuggestion.notApplicable">
+              <strong style="display: block; margin-bottom: 4px;">Sugestão de N/A</strong>
+              <p style="font-size: 13px; margin: 0 0 6px 0;">{{ currentSuggestion.notApplicable }}</p>
+              <button class="eht-btn eht-btn--sm" @click="useNaSuggestion">Usar como N/A</button>
+              <span class="eht-note" style="margin-left: 8px;">Preenche a situação e a justificativa. Revise e salve.</span>
+            </template>
+            <p class="eht-note" style="margin: 6px 0 0 0;">
+              Vem da análise do histórico e da leitura de JavaScript. Orienta o teste; a situação continua sendo decisão sua.
+            </p>
+          </div>
+
           <p v-if="form.updatedAt" class="eht-note" style="margin: -6px 0 12px 0;">
             Última alteração por {{ form.updatedBy || "autor não declarado" }} em {{ new Date(form.updatedAt).toLocaleString("pt-BR") }}.
           </p>

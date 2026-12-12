@@ -13,6 +13,7 @@ export * from "./normalize.ts";
 export * from "./scope.ts";
 export * from "./openapi.ts";
 export * from "./jsextract.ts";
+export * from "./assist.ts";
 export * from "./passive.ts";
 
 // Versão do plugin; acompanha caido.config.ts.
@@ -726,6 +727,7 @@ export type API = {
   reanalyzeJs: () => Promise<Result<{ cleared: number; scanned: number; enqueued: number }>>;
   runPassiveAnalysis: () => Promise<Result<PassiveReport>>;
   getPassiveReport: () => Promise<Result<PassiveReport | null>>;
+  getAnalysisSignals: () => Promise<Result<import("./assist.ts").AnalysisSignals>>;
   setJsAutoAnalysis: (enabled: boolean) => Promise<Result<boolean>>;
   analyzeJsFromHistory: () => Promise<Result<{ scanned: number; enqueued: number }>>;
   getSynapseExportState: () => Promise<Result<SynapseExportState>>;

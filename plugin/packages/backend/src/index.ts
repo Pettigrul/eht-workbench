@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import {
+  summarizeJs,
   ChecklistExecutionSchema,
   EngagementSchema,
   FindingRecordSchema,
@@ -566,6 +567,13 @@ export async function init(sdk: BackendSDK): Promise<void> {
   sdk.api.register("getPassiveReport", async () => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
     return ok(await loadPassiveReport(sdk, activeProjectId));
+  });
+
+  sdk.api.register("getAnalysisSignals", async () => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const projectId = activeProjectId;
+    const [passive, js] = await Promise.all([loadPassiveReport(sdk, projectId), loadJsState(sdk, projectId)]);
+    return ok({ passive, js: summarizeJs(js.assets) });
   });
 
   sdk.api.register("setJsAutoAnalysis", async (_sdk, enabled: boolean) => {
