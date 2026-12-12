@@ -347,3 +347,63 @@ test("base de conhecimento: formato fixo, CWE, checklist, evidência vinculada e
   assert.equal(semEv.evidences.length, 0);
   assert.deepEqual(semEv.findings[0].evidenceIds, []);
 });
+
+test("contrato 1.1: vulnerabilidades e sinais só entram quando escolhidos, sem texto livre sensível", () => {
+  const finding = {
+    id: "f-1",
+    caidoProjectId: "proj-sint",
+    sequenceNo: 1,
+    auditIssueRef: "REF-INTERNA-9",
+    title: "Referência direta a objeto em /contas",
+    owaspClassification: "A01:2021",
+    cwe: "CWE-639",
+    criticality: "Alta",
+    cvssScore: "8.1",
+    cvssVector: "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+    status: "Confirmada",
+    description: "descricao-que-nao-sai",
+    impact: "impacto-que-nao-sai",
+    recommendation: "recomendacao-que-nao-sai",
+    affectedAssets: "app.exemplo.test/contas",
+    analystNote: "nota-que-nao-sai",
+    linkedTestIds: ["WSTG-v42-ATHZ-04", "id-fora-do-catalogo"],
+    linkedEvidenceIds: [],
+    caidoFindingId: null,
+    updatedAt: "2026-12-12T10:00:00.000Z",
+    updatedBy: "Auditora Fictícia Líder",
+  } as unknown as WorkspaceSnapshot["findings"][number];
+  const s = snap({ findings: [finding] });
+
+  const padrao = buildSynapseBundle(s, opts());
+  assert.ok(!padrao.files.some((f) => f.path === "vulnerabilidades.json" || f.path === "sinais.json"));
+  assert.equal(padrao.counts.findings, 0);
+  assert.equal(JSON.parse(file(padrao, "manifesto.json")).schemaVersion, "1.1");
+
+  const signals = {
+    passive: {
+      createdAt: "2026-12-12T10:00:00.000Z",
+      requestsAnalyzed: 80,
+      truncated: false,
+      params: [{ name: "contaId", location: "query" as const, count: 2, endpoints: ["GET app.exemplo.test/contas"], shapes: ["número"], tags: [{ label: "Referência a objeto", wstg: ["WSTG-ATHZ-04"] }] }],
+      hosts: [],
+      session: [],
+      signals: { graphql: 0, websocket: 0, fileUpload: 0, xmlBody: 0, htmlPages: 1, jsonApi: 5, plainHttp: 0 },
+    },
+    js: { files: 0, filesWithClientReading: 0, sinks: [], listeners: 0, listenersNoOrigin: 0, postMessageWildcard: 0, sensitiveStorage: [], storageUses: 0, routes: 0, sourceMaps: 0, sourceMapSources: 0, secrets: 0 },
+  };
+  const r = buildSynapseBundle(s, opts({ includeFindings: true, signals }));
+  const v = JSON.parse(file(r, "vulnerabilidades.json"));
+  assert.equal(r.counts.findings, 1);
+  assert.deepEqual(v.items[0].linkedCatalogItemIds, ["WSTG-v42-ATHZ-04"]);
+  const vText = file(r, "vulnerabilidades.json");
+  for (const proibido of ["descricao-que-nao-sai", "impacto-que-nao-sai", "recomendacao-que-nao-sai", "nota-que-nao-sai", "REF-INTERNA-9", "Fictícia"]) {
+    assert.ok(!vText.includes(proibido), proibido);
+  }
+  const sinais = JSON.parse(file(r, "sinais.json"));
+  assert.equal(sinais.historyAnalysis.params[0].name, "contaId");
+  const hint = sinais.checklistHints.find((h: { code: string }) => h.code === "WSTG-ATHZ-04");
+  assert.match(hint.reasons[0], /contaId/);
+  const manifest = JSON.parse(file(r, "manifesto.json"));
+  assert.deepEqual(manifest.includes, { findings: true, signals: true });
+  assert.ok(manifest.files.some((f: { path: string }) => f.path === "sinais.json"));
+});

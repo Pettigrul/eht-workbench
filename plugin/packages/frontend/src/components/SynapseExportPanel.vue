@@ -14,6 +14,9 @@ const dirInput = ref("");
 const savingDir = ref(false);
 const selected = ref<Set<string>>(new Set(props.evidences.map((e) => e.id)));
 const internalConfirmed = ref(false);
+// Contrato 1.1: sinais do tráfego (só nomes e formas) e resumo das vulnerabilidades.
+const includeSignals = ref(true);
+const includeFindings = ref(false);
 const preview = ref<SynapseBundlePreview | null>(null);
 // Guarda os hosts internos da última conferência para a caixa de confirmação não sumir.
 const knownInternalHosts = ref<string[]>([]);
@@ -69,7 +72,12 @@ function selectAll(all: boolean): void {
 
 // Só conta e envia evidências que ainda existem.
 const selectedIds = computed(() => props.evidences.filter((e) => selected.value.has(e.id)).map((e) => e.id));
-const input = computed(() => ({ evidenceIds: selectedIds.value, internalScopeConfirmed: internalConfirmed.value }));
+const input = computed(() => ({
+  evidenceIds: selectedIds.value,
+  internalScopeConfirmed: internalConfirmed.value,
+  includeSignals: includeSignals.value,
+  includeFindings: includeFindings.value,
+}));
 
 async function runPreview(): Promise<void> {
   busy.value = true;
@@ -111,7 +119,7 @@ async function runExport(): Promise<void> {
 }
 
 // A confirmação muda allowPrivate: confere de novo para a tela mostrar o que vai ser gravado.
-watch(internalConfirmed, () => {
+watch([internalConfirmed, includeSignals, includeFindings], () => {
   if (preview.value && !busy.value) void runPreview();
 });
 </script>
@@ -170,6 +178,21 @@ watch(internalConfirmed, () => {
       O escopo autorizado inclui destinos internos ({{ knownInternalHosts.join(", ") }})
     </label>
 
+    <label style="display: flex; align-items: flex-start; gap: 6px; font-size: 13px; margin-bottom: 6px; cursor: pointer;">
+      <input v-model="includeSignals" type="checkbox" style="margin-top: 3px;" />
+      <span>
+        Incluir os sinais do tráfego (análise do histórico, leitura de JavaScript e motivos por item da checklist).
+        <span class="eht-note">Só nomes de parâmetros, cookies e cabeçalhos; nenhum valor.</span>
+      </span>
+    </label>
+    <label style="display: flex; align-items: flex-start; gap: 6px; font-size: 13px; margin-bottom: 12px; cursor: pointer;">
+      <input v-model="includeFindings" type="checkbox" style="margin-top: 3px;" />
+      <span>
+        Incluir o resumo das vulnerabilidades registradas, para o SYNAPSE não propor o que já existe.
+        <span class="eht-note">Título, situação, criticidade, CWE, ativos e itens vinculados. Descrição, impacto e notas ficam fora.</span>
+      </span>
+    </label>
+
     <div style="display: flex; gap: 8px; margin-bottom: 12px;">
       <button class="eht-btn" :disabled="busy" @click="runPreview">Conferir antes de exportar</button>
       <button class="eht-btn eht-btn--primary" :disabled="busy || !preview" @click="runExport">Exportar bundle</button>
@@ -181,8 +204,9 @@ watch(internalConfirmed, () => {
       <p class="eht-note" style="margin: 0 0 6px 0; font-variant-numeric: tabular-nums;">
         {{ qtd(preview.counts.endpoints, "endpoint", "endpoints") }}
         ({{ qtd(preview.counts.endpointsOmittedStaticNoise, "estático fica fora", "estáticos ficam fora") }}),
-        {{ qtd(preview.counts.checklistItems, "item da checklist", "itens da checklist") }} e
-        {{ qtd(preview.counts.evidences, "evidência", "evidências") }}.
+        {{ qtd(preview.counts.checklistItems, "item da checklist", "itens da checklist") }},
+        {{ qtd(preview.counts.evidences, "evidência", "evidências") }}<template v-if="includeFindings">
+          e {{ qtd(preview.counts.findings, "vulnerabilidade", "vulnerabilidades") }}</template>.
       </p>
       <p class="eht-note" style="margin: 0 0 6px 0;">
         Hosts autorizados para o SYNAPSE: <span class="eht-mono">{{ preview.allowHosts.join(", ") }}</span>.

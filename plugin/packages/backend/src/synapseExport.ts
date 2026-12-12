@@ -3,7 +3,7 @@
 
 import crypto from "crypto";
 import path from "path";
-import { PLUGIN_VERSION, type WorkspaceSnapshot } from "@eht/shared";
+import { PLUGIN_VERSION, type AnalysisSignals, type WorkspaceSnapshot } from "@eht/shared";
 import { BundleRefusal, buildSynapseBundle, newBundleId, type BundleResult } from "@eht/shared/synapse";
 import { getDb, getSetting, setSetting, withSerializedWrite } from "./db.ts";
 import { checkEngagementDir, writeBundleInto, writePointer, type DirCheck } from "./synapseFs.ts";
@@ -47,7 +47,7 @@ export async function lastBundle(sdk: BackendSDK, projectId: string): Promise<La
 
 export function buildBundle(
   snapshot: WorkspaceSnapshot,
-  input: { evidenceIds: string[]; internalScopeConfirmed: boolean },
+  input: BundleInput,
   previousBundleHash: string | null,
 ): BundleResult {
   const now = new Date();
@@ -59,8 +59,17 @@ export function buildBundle(
     internalScopeConfirmed: input.internalScopeConfirmed,
     previousBundleHash,
     sha256,
+    includeFindings: input.includeFindings,
+    signals: input.signals,
   });
 }
+
+export type BundleInput = {
+  evidenceIds: string[];
+  internalScopeConfirmed: boolean;
+  includeFindings: boolean;
+  signals: AnalysisSignals | null;
+};
 
 // Falha de gravação: a mensagem já diz ao auditor o que foi e o que não foi gravado.
 export class ExportFailure extends Error {}
@@ -80,7 +89,7 @@ export async function exportBundle(
   sdk: BackendSDK,
   projectId: string,
   snapshot: WorkspaceSnapshot,
-  input: { evidenceIds: string[]; internalScopeConfirmed: boolean },
+  input: BundleInput,
 ): Promise<ExportOutcome> {
   const prev = await lastBundle(sdk, projectId);
   const bundle = buildBundle(snapshot, input, prev?.bundleHash ?? null);

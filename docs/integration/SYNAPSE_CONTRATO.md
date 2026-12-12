@@ -1,7 +1,8 @@
 # Contrato de troca entre o EHT Workbench e o SYNAPSE
 
-**Versão do contrato:** 1.0 (proposta)
-**Data:** 11/12/2026
+**Versão do contrato:** 1.1 (proposta)
+**Data:** 12/12/2026
+**Versão 1.1 (12/12/2026):** dois arquivos opcionais no bundle, `vulnerabilidades.json` (seção 5.11) e `sinais.json` (seção 5.12), e os campos `counts.findings` e `includes` no manifesto. Todos os arquivos de dados passam a gravar `schemaVersion` `"1.1"`. Quem lê 1.0 continua lendo 1.1 pela regra L1. O arquivo de propostas segue em 1.0.
 **Revisões antes da entrega (11/12/2026):** `checklist.json` segue as checklists escolhidas e ganhou o campo `checklists`; `sheetStatus` passou de `Ok`/`Falha` para `OK`/`NOK`; `modality` passou a `Blackbox`, `Graybox` e `Whitebox`. A versão continua 1.0 porque o contrato ainda não foi entregue ao SYNAPSE. Depois da entrega, toda mudança sobe a versão (seção 8).
 **Situação:** proposta para decisão do responsável. Nada deste documento está implementado.
 **Base:** plugin `0.1.0`, árvore de trabalho da branch `fix/estabilizacao-p0-p1` sobre o commit `ad73b73`, com alterações ainda não commitadas (entre elas `shared/src/scope.ts`, usado na seção 5.5), SDK do Caido em `Referencias/caido-sdk` (commit `0788cf7`, `sdk-backend` e `sdk-frontend` `0.60.0`, `sdk-client` `0.5.3`).
@@ -112,7 +113,7 @@ Ainda não está comprovado que o backend grava fora de `sdk.meta.path()` no Cai
 
 | Campo | Tipo | Obrigatório | Regra |
 |---|---|---|---|
-| `schemaVersion` | literal `"1.0"` | sim | Versão deste contrato |
+| `schemaVersion` | literal `"1.1"` | sim | Versão deste contrato |
 | `kind` | literal `"eht-bundle"` | sim | |
 | `bundleId` | string | sim | `^eht-\d{8}-\d{6}-[0-9a-f]{6}$` (data e hora UTC + 6 hex aleatórios) |
 | `createdAt` | datetime | sim | |
@@ -128,6 +129,8 @@ Ainda não está comprovado que o backend grava fora de `sdk.meta.path()` no Cai
 | `counts.endpointsOmittedStaticNoise` | inteiro ≥ 0 | sim | Endpoints de arquivo estático deixados de fora |
 | `counts.checklistItems` | inteiro ≥ 0 | sim | |
 | `counts.evidences` | inteiro ≥ 0 | sim | |
+| `counts.findings` | inteiro ≥ 0 | não (1.1) | Itens de `vulnerabilidades.json`; `0` quando o arquivo não foi incluído |
+| `includes.findings`, `includes.signals` | boolean | não (1.1) | Dizem se `vulnerabilidades.json` e `sinais.json` estão no bundle |
 | `previousBundleHash` | sha256 ou `null` | sim | `bundleHash` da exportação anterior do mesmo projeto |
 | `bundleHash` | sha256 | sim | Seção 5.3 |
 
@@ -156,7 +159,7 @@ Quem lê o bundle confere, nesta ordem:
 
 | Campo | Tipo | Origem no plugin | Regra |
 |---|---|---|---|
-| `schemaVersion` | literal `"1.0"` | | |
+| `schemaVersion` | literal `"1.1"` | | |
 | `caidoProjectId` | string | `Engagement.caidoProjectId` | Chave de ligação entre os dois lados |
 | `caidoProjectName` | string | `Engagement.caidoProjectName` | |
 | `workName` | string | `Engagement.workName` | |
@@ -187,7 +190,7 @@ O objetivo é entregar o escopo no formato que o Execution Context do SYNAPSE j�
 
 | Campo | Tipo | Regra |
 |---|---|---|
-| `schemaVersion` | literal `"1.0"` | |
+| `schemaVersion` | literal `"1.1"` | |
 | `executionContextScope.allowHosts` | array de string | Regras de conversão abaixo. Nunca vazio: se não houver host autorizado, a exportação é recusada |
 | `executionContextScope.allowUrls` | array de string | Vazio na versão 1.0. O plugin não tem escopo por URL |
 | `executionContextScope.allowPrivate` | boolean | Regra própria, abaixo |
@@ -230,7 +233,7 @@ O plugin nunca grava o restante do Execution Context: capacidades, aprovações,
 
 | Campo | Tipo | Regra |
 |---|---|---|
-| `schemaVersion` | literal `"1.0"` | |
+| `schemaVersion` | literal `"1.1"` | |
 | `items` | array | Ordenado por `host`, `normalizedPath`, `method` |
 | `items[].endpointId` | string | `EndpointRecord.id`. Usado nas propostas |
 | `items[].scheme` | string | |
@@ -254,7 +257,7 @@ Traz todos os itens das checklists escolhidas no cadastro do alvo, inclusive os 
 
 | Campo | Tipo | Regra |
 |---|---|---|
-| `schemaVersion` | literal `"1.0"` | |
+| `schemaVersion` | literal `"1.1"` | |
 | `catalog.catalogId`, `catalog.version`, `catalog.license` | string | Do catálogo embarcado |
 | `checklists` | array com `web` e/ou `api` | Checklists escolhidas no cadastro do alvo. Mobile, Wi-Fi e Active Directory estão planejadas |
 | `items[].catalogItemId` | string | ID interno, fixo por versão. Ex.: `WSTG-v42-ATHZ-04`, `INST-API-01`. É o ID que as propostas usam |
@@ -280,7 +283,7 @@ Ficam de fora: `evidenceNotes` e `updatedBy`.
 
 | Campo | Tipo | Regra |
 |---|---|---|
-| `schemaVersion` | literal `"1.0"` | |
+| `schemaVersion` | literal `"1.1"` | |
 | `items[].evidenceId` | string | `EvidenceRecord.id` |
 | `items[].file` | string | `evidencias/<evidenceId>.txt` |
 | `items[].title` | string ≤ 200 | Passa pelo sanitizador |
@@ -317,8 +320,46 @@ Nada é truncado em silêncio na exportação.
 - Nomes de pessoas: `leadAuditor`, `reviewer`, `updatedBy`, `capturedBy`, `auditorName`.
 - `username` e `credentialOrigin` de perfil.
 - Notas livres de hosts e superfícies, `evidenceNotes` e a fila de requisições.
-- Vulnerabilidades registradas, na versão 1.0 (ponto em aberto 10.4).
+- Descrição, impacto, recomendação, nota do analista e referência interna das vulnerabilidades. Desde a versão 1.1, só o resumo da seção 5.11 pode sair, e só com a escolha do auditor.
+- Valores de parâmetros, cookies, cabeçalhos e tokens. `sinais.json` leva só nomes e formas.
 - Token do Caido, caminho do banco SQLite e qualquer parte do Execution Context além do escopo.
+
+### 5.11 `vulnerabilidades.json` (opcional, 1.1)
+
+Resumo das vulnerabilidades registradas, para o SYNAPSE não propor o que já existe. Só entra quando o auditor marca a opção na tela de exportação. Por padrão, fica de fora.
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `schemaVersion` | literal `"1.1"` | |
+| `items[].findingId` | string | `FindingRecord.id` |
+| `items[].sequenceNo` | inteiro | |
+| `items[].title` | string ≤ 200 | Passa pelo sanitizador |
+| `items[].status` | enum `Rascunho`, `Confirmada`, `Falso positivo`, `Rejeitada` | Situação no plugin. Falso positivo e rejeitada também saem, para o SYNAPSE não propor de novo |
+| `items[].criticality` | string | |
+| `items[].cwe`, `items[].owaspClassification` | string | Passam pelo sanitizador |
+| `items[].cvssScore`, `items[].cvssVector` | string | |
+| `items[].affectedAssets` | string ≤ 2.000 | Passa pelo sanitizador |
+| `items[].linkedCatalogItemIds` | array de string | Só itens de `checklist.json` |
+| `items[].linkedEvidenceIds` | array de string | Só IDs de evidências presentes neste bundle |
+| `items[].updatedAt` | datetime ou `null` | |
+
+Ficam de fora: `description`, `impact`, `recommendation`, `analystNote`, `auditIssueRef`, `caidoFindingId` e `updatedBy`.
+
+### 5.12 `sinais.json` (opcional, 1.1)
+
+O que a análise passiva do histórico e a leitura de JavaScript encontraram, mais os motivos por item da checklist. Vem marcado por padrão na tela de exportação. Nada aqui foi obtido com requisição ao alvo: tudo sai do histórico do Caido.
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `schemaVersion` | literal `"1.1"` | |
+| `historyAnalysis` | objeto ou `null` | `null` quando a análise do histórico nunca rodou no projeto |
+| `historyAnalysis.createdAt`, `requestsAnalyzed`, `truncated` | | Quando e sobre quantas requisições a análise rodou |
+| `historyAnalysis.traffic` | objeto | Contagens: `graphql`, `websocket`, `fileUpload`, `xmlBody`, `htmlPages`, `jsonApi`, `plainHttp` |
+| `historyAnalysis.params[]` | `{ name, location, count, shapes, tags, endpoints }` | Nome do parâmetro, onde aparece (`query`, `formulário`, `JSON`), forma do valor (número, UUID, e-mail...) e motivos com códigos do WSTG. Nunca o valor |
+| `historyAnalysis.hosts[]` | `{ host, samples, issues[] }` | Pontos de atenção por host (`key`, `label`, `wstg`, `detail`, `count`, `examples`). Exemplos passam pelo sanitizador |
+| `historyAnalysis.session[]` | `{ kind, label, where, details, tests, examples }` | Mecanismos de sessão (`cookie`, `jwt`, `oauth`, `saml`, `apikey`, `basic`, `bearer`), atributos observados e testes sugeridos com códigos do WSTG. Do JWT, só algoritmo e nomes de claims |
+| `javascript` | objeto | Resumo da leitura de JavaScript: arquivos lidos, sinks por tipo, ouvintes de `postMessage` com e sem conferência de origem, chaves sensíveis do armazenamento local (só o nome), rotas, source maps e indícios de segredo (só a contagem) |
+| `checklistHints[]` | `{ code, reasons, points, notApplicableDraft }` | Por item das checklists exportadas: motivos para testar, pontos de partida e, quando houver, rascunho de justificativa de N/A. São orientações; a situação do item continua em `checklist.json` |
 
 ---
 
@@ -631,7 +672,7 @@ Os itens 1 a 6 entregam a exportação sozinha, útil mesmo antes de o SYNAPSE g
 1. **Local da troca.** Proposta: `4-Analysis/eht/`, para respeitar a regra de raiz limpa do SYNAPSE. A alternativa seria uma pasta `eht/` na raiz, o que exige mudança na regra do SYNAPSE.
 2. **`allowPrivate`.** Proposta: derivado dos hosts e confirmado pelo auditor a cada exportação. A alternativa é um campo fixo no cadastro do alvo.
 3. **Curinga sem domínio raiz.** Proposta: expandir para os hosts já vistos. Isso deixa de fora subdomínios ainda não observados até o SYNAPSE aceitar curinga só de subdomínios.
-4. **Vulnerabilidades no bundle.** Fora da versão 1.0. Incluir um resumo (título, status, itens vinculados) ajudaria o SYNAPSE a não propor duplicadas, mas leva mais dado para o ambiente de IA.
+4. **Vulnerabilidades no bundle.** Decidido na 1.1: resumo opcional (seção 5.11), desmarcado por padrão. Na 1.0 ficavam fora. O resumo ajuda o SYNAPSE a não propor duplicadas; deixá-lo desmarcado evita levar mais dado para o ambiente de IA sem decisão do auditor.
 5. **Seleção de evidências.** Proposta: todas marcadas por padrão. A alternativa conservadora é nenhuma marcada.
 6. **`violacao-observada`.** Proposta: tratar como `inconclusive`, porque não houve reprodução. Pode ser tratada como `issue_found` se a metodologia do banco aceitar observação única.
 7. **Proposta baseada em bundle desconhecido.** Proposta: recusar. Se o banco local do plugin for perdido, propostas antigas deixam de importar.

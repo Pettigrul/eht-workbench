@@ -401,8 +401,19 @@ export type JsAnalysisState = {
 };
 
 // Exportação para o SYNAPSE (docs/integration/SYNAPSE_CONTRATO.md).
-export type SynapseExportInput = { evidenceIds: string[]; internalScopeConfirmed: boolean };
-export type SynapseBundleCounts = { endpoints: number; endpointsOmittedStaticNoise: number; checklistItems: number; evidences: number };
+export type SynapseExportInput = {
+  evidenceIds: string[];
+  internalScopeConfirmed: boolean;
+  includeFindings?: boolean;
+  includeSignals?: boolean;
+};
+export type SynapseBundleCounts = {
+  endpoints: number;
+  endpointsOmittedStaticNoise: number;
+  checklistItems: number;
+  evidences: number;
+  findings: number;
+};
 export type SynapseExportState = {
   engagementDir: string;
   dirProblem: string; // vazio quando a pasta salva passa na conferência

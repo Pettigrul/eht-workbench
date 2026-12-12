@@ -13,8 +13,9 @@ import {
   type EndpointRecord,
   type WorkspaceSnapshot,
 } from "./index.ts";
+import { suggestChecklist, type AnalysisSignals } from "./assist.ts";
 
-export const SYNAPSE_CONTRACT_VERSION = "1.0";
+export const SYNAPSE_CONTRACT_VERSION = "1.1";
 export const SYNAPSE_LIMITS = { endpoints: 20_000, evidences: 500, totalBytes: 64 * 1024 * 1024 };
 
 export type BundleOptions = {
@@ -25,6 +26,9 @@ export type BundleOptions = {
   internalScopeConfirmed: boolean;
   previousBundleHash: string | null;
   sha256: (text: string) => string;
+  // Contrato 1.1: arquivos opcionais, só com escolha do auditor.
+  includeFindings?: boolean;
+  signals?: AnalysisSignals | null;
 };
 
 export type BundleFile = { path: string; content: string };
@@ -32,7 +36,7 @@ export type BundleFile = { path: string; content: string };
 export type BundleResult = {
   files: BundleFile[]; // inclui SHA256SUMS.txt e manifesto.json
   bundleHash: string;
-  counts: { endpoints: number; endpointsOmittedStaticNoise: number; checklistItems: number; evidences: number };
+  counts: { endpoints: number; endpointsOmittedStaticNoise: number; checklistItems: number; evidences: number; findings: number };
   allowHosts: string[];
   internalHosts: string[];
   allowPrivate: boolean;
@@ -345,6 +349,93 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
 
   files.push({ path: "evidencias/indice.json", content: json({ schemaVersion: SYNAPSE_CONTRACT_VERSION, items: evIndex }) });
 
+  // ---------- Vulnerabilidades (1.1, opcional) ----------
+  // Resumo para o SYNAPSE não propor o que já está registrado. Sem descrição, impacto,
+  // recomendação, nota do analista, autor nem referência interna.
+  let findingsCount = 0;
+  if (opts.includeFindings) {
+    const items = [...snapshot.findings]
+      .sort((a, b) => a.sequenceNo - b.sequenceNo || cmp(a.id, b.id))
+      .map((f) => ({
+        findingId: f.id,
+        sequenceNo: f.sequenceNo,
+        title: clean(f.title).text.slice(0, 200),
+        status: f.status,
+        criticality: f.criticality,
+        cwe: clean(f.cwe).text.slice(0, 40),
+        owaspClassification: clean(f.owaspClassification).text.slice(0, 200),
+        cvssScore: clean(f.cvssScore).text.slice(0, 10),
+        cvssVector: clean(f.cvssVector).text.slice(0, 200),
+        affectedAssets: clean(f.affectedAssets).text.slice(0, 2000),
+        linkedCatalogItemIds: f.linkedTestIds.filter((id) => exportedItems.has(id)),
+        linkedEvidenceIds: f.linkedEvidenceIds.filter((id) => evIds.has(id)),
+        updatedAt: f.updatedAt || null,
+      }));
+    findingsCount = items.length;
+    files.push({ path: "vulnerabilidades.json", content: json({ schemaVersion: SYNAPSE_CONTRACT_VERSION, items }) });
+  }
+
+  // ---------- Sinais do tráfego (1.1, opcional) ----------
+  // Nomes e formas, nunca valores. Exemplos de URL passam pelo sanitizador.
+  if (opts.signals) {
+    const sg = opts.signals;
+    const p = sg.passive;
+    const hints = suggestChecklist(sg);
+    const exportedCodes = new Set(checklistItems.map((i) => i.code));
+    files.push({
+      path: "sinais.json",
+      content: json({
+        schemaVersion: SYNAPSE_CONTRACT_VERSION,
+        historyAnalysis: p
+          ? {
+              createdAt: p.createdAt,
+              requestsAnalyzed: p.requestsAnalyzed,
+              truncated: p.truncated,
+              traffic: p.signals,
+              params: p.params.map((x) => ({
+                name: clean(x.name).text,
+                location: x.location,
+                count: x.count,
+                shapes: x.shapes,
+                tags: x.tags,
+                endpoints: x.endpoints.map((e) => clean(e).text),
+              })),
+              hosts: p.hosts.map((h) => ({
+                host: h.host,
+                samples: h.samples,
+                issues: h.issues.map((i) => ({
+                  key: i.key,
+                  label: i.label,
+                  wstg: i.wstg,
+                  detail: clean(i.detail).text,
+                  count: i.count,
+                  examples: i.examples.map((e) => clean(e).text),
+                })),
+              })),
+              session: p.session.map((m) => ({
+                kind: m.kind,
+                label: m.label,
+                where: m.where,
+                details: m.details.map((d) => clean(d).text),
+                tests: m.tests,
+                examples: m.examples.map((e) => clean(e).text),
+              })),
+            }
+          : null,
+        javascript: sg.js,
+        checklistHints: Array.from(hints.entries())
+          .filter(([code, h]) => exportedCodes.has(code) && (h.reasons.length > 0 || h.notApplicable))
+          .sort((a, b) => cmp(a[0], b[0]))
+          .map(([code, h]) => ({
+            code,
+            reasons: h.reasons.map((r) => clean(r).text),
+            points: h.points.map((x) => clean(x).text),
+            notApplicableDraft: h.notApplicable,
+          })),
+      }),
+    });
+  }
+
   // ---------- Integridade ----------
   const dataFiles = [...files].sort((a, b) => cmp(a.path, b.path));
   const sums = dataFiles.map((f) => `${opts.sha256(f.content)}  ${f.path}\n`).join("");
@@ -358,6 +449,7 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
     endpointsOmittedStaticNoise: endpoints.length - nonStatic.length,
     checklistItems: checklistItems.length,
     evidences: evs.length,
+    findings: findingsCount,
   };
   const manifest = {
     schemaVersion: SYNAPSE_CONTRACT_VERSION,
@@ -380,6 +472,7 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
       mediaType: f.path.endsWith(".json") ? "application/json" : "text/plain; charset=utf-8",
     })),
     counts,
+    includes: { findings: opts.includeFindings === true, signals: Boolean(opts.signals) },
     previousBundleHash: opts.previousBundleHash,
     bundleHash,
   };

@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import {
   summarizeJs,
+  type AnalysisSignals,
   ChecklistExecutionSchema,
   EngagementSchema,
   FindingRecordSchema,
@@ -53,6 +54,7 @@ import {
   buildBundle,
   checkEngagementDir,
   exportBundle,
+  type BundleInput,
   getEngagementDir,
   lastBundle,
   saveEngagementDir,
@@ -516,16 +518,26 @@ export async function init(sdk: BackendSDK): Promise<void> {
     return check.ok ? ok({ dir: check.dir }) : err(check.reason);
   });
 
-  const synapseInput = (input: { evidenceIds?: unknown; internalScopeConfirmed?: unknown }) => ({
+  const loadSignals = async (projectId: string): Promise<AnalysisSignals> => {
+    const [passive, js] = await Promise.all([loadPassiveReport(sdk, projectId), loadJsState(sdk, projectId)]);
+    return { passive, js: summarizeJs(js.assets) };
+  };
+
+  const synapseInput = async (
+    projectId: string,
+    input: { evidenceIds?: unknown; internalScopeConfirmed?: unknown; includeFindings?: unknown; includeSignals?: unknown },
+  ): Promise<BundleInput> => ({
     evidenceIds: Array.isArray(input?.evidenceIds) ? input.evidenceIds.map(String).slice(0, 1000) : [],
     internalScopeConfirmed: input?.internalScopeConfirmed === true,
+    includeFindings: input?.includeFindings === true,
+    signals: input?.includeSignals === true ? await loadSignals(projectId) : null,
   });
 
   sdk.api.register("previewSynapseBundle", async (_sdk, input) => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
     try {
       const snap = await loadWorkspaceSnapshot(sdk, activeProjectId, activeProjectName);
-      const b = buildBundle(snap, synapseInput(input), null);
+      const b = buildBundle(snap, await synapseInput(activeProjectId, input), null);
       return ok({ counts: b.counts, allowHosts: b.allowHosts, internalHosts: b.internalHosts, allowPrivate: b.allowPrivate, warnings: b.warnings });
     } catch (e) {
       return err(e instanceof BundleRefusal ? e.message : `Não foi possível montar o bundle: ${String(e)}`);
@@ -537,7 +549,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
     const projectId = activeProjectId;
     try {
       const snap = await loadWorkspaceSnapshot(sdk, projectId, activeProjectName);
-      return ok(await exportBundle(sdk, projectId, snap, synapseInput(input)));
+      return ok(await exportBundle(sdk, projectId, snap, await synapseInput(projectId, input)));
     } catch (e) {
       if (e instanceof BundleRefusal || e instanceof ExportFailure) return err(e.message);
       return err(`A exportação falhou antes de gravar o bundle: ${String(e)}`);
@@ -571,9 +583,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
 
   sdk.api.register("getAnalysisSignals", async () => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
-    const projectId = activeProjectId;
-    const [passive, js] = await Promise.all([loadPassiveReport(sdk, projectId), loadJsState(sdk, projectId)]);
-    return ok({ passive, js: summarizeJs(js.assets) });
+    return ok(await loadSignals(activeProjectId));
   });
 
   sdk.api.register("setJsAutoAnalysis", async (_sdk, enabled: boolean) => {
