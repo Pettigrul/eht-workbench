@@ -1,6 +1,6 @@
 # Lean Roadmap & Delivery Status — EHT Workbench
 
-**Última atualização:** 11/12/2026  
+**Última atualização:** 12/12/2026  
 **Abordagem:** **Lean Spec-Driven Development + Vertical Slicing + Just-in-Time Specification** (sem backlog exaustivo especulativo; detalhar cada bloco na hora de construir).  
 **Estado vivo detalhado:** ver [`PROJECT_STATE.md`](../../PROJECT_STATE.md) e [`WORKLOG.md`](../WORKLOG.md).
 
@@ -15,18 +15,35 @@
 | **MVP v0.1.0** | 5 abas, checklist 97 WSTG + 10 API, relatórios XLSX/DOCX/HTML/ZIP | `npm run verify` |
 | **v0.2.0** | Estabilização, vínculo evidência e vulnerabilidade, escopo declarado, fila integrada, OpenAPI, leitura de JavaScript, exportação para o SYNAPSE | Conferida no Windows em 11/12/2026 |
 
-## Plano atual (decidido em 11/12/2026)
+## Plano atual (decidido em 11 e 12/12/2026)
 
 Base: [`R13`](../research/R13-features-interatividade.md) (recursos e interatividade) e [`R14`](../research/R14-checklist-assistido.md) (checklist assistida).
 
 | Fase | Escopo | Situação |
 |---|---|---|
 | **1. Limpeza e simplificação** | Visual opção A (marcador de cor e texto, sem etiquetas), checklist com OK, NOK, N/A e OOS, formulário rápido de vulnerabilidade com criticidade "A definir", checklists Web e API por trabalho, OWASP Top 10 2025, requisição e resposta lado a lado, backup que leva endpoints para outro Caido, exportação para a base de conhecimento, aba Inteligência reservada | Entregue em 11/12; aguarda conferência no Windows |
-| **2. Checklist assistida** | Sugestões de aplicabilidade e N/A com pontos de teste, a partir dos sinais do tráfego; coleta leve de nomes de cabeçalhos, cookies e parâmetros | Planejada |
-| **3. JavaScript ampliado** | Sinks de DOM e `postMessage`, busca de source maps e chunks no escopo autorizado, rotas de SPA, inventário de parâmetros | Planejada |
-| **4. Integração com o Caido e teste ativo** | Envio ao Replay, "Salvar como evidência" no Replay, paleta de comandos, progresso no rodapé, matriz de autorização ativa por perfil | Planejada |
-| **5. IA** | Contrato SYNAPSE 1.1 (vulnerabilidades no bundle, sugestão de texto por campo), guia para o SYNAPSE usar o plugin, entrega do contrato | Planejada |
+| **2. Caido e autorização** | Enviar ao Replay a partir da fila e da vulnerabilidade; "Salvar como evidência" e "Salvar na fila" dentro do Replay, com requisição e resposta; matriz de autorização por perfil (teste ativo: reenvia a requisição com a sessão de outro perfil, só em host Autorizado, com limite de taxa e registro) | Aprovada em 12/12; próxima |
+| **3. Análise passiva do histórico** | Inventário de parâmetros com os suspeitos (`id`, `url`, `redirect`, `file`, `callback`) ligados ao WSTG; conferência por host de cabeçalhos de segurança, flags de cookie, CORS, mensagens de erro e versões expostas; análise de sessão (abaixo) | Aprovada em 12/12 |
+| **4. JavaScript ampliado** | Sinks de DOM e `postMessage`, busca de source maps e chunks no escopo autorizado, rotas de SPA | Aprovada em 12/12 |
+| **5. Checklist assistida** | Sugestões de N/A e pontos de teste a partir dos sinais das fases 3 e 4 | Aprovada em 12/12, depois das fases 3 e 4 |
+| **6. IA** | Contrato SYNAPSE 1.1 (vulnerabilidades no bundle, sugestão de texto por campo), guia para o SYNAPSE usar o plugin, entrega do contrato | Planejada |
 | **Inteligência** | Importação de dados do ASM e do CMDB na aba Inteligência | Em estudo pelo responsável; formato a definir |
+
+### Análise de sessão (fase 3)
+
+Pedido do responsável em 12/12. Identifica no histórico como a aplicação mantém a sessão e monta a lista do que testar em cada caso. Não envia nada sozinha.
+
+| Mecanismo | Como reconhece | O que sugere testar |
+|---|---|---|
+| Cookie de sessão (`JSESSIONID`, `ASP.NET_SessionId`, `PHPSESSID` e nomes parecidos) | Nome do cookie e `Set-Cookie` no login | Flags `Secure`, `HttpOnly` e `SameSite`; fixação de sessão; troca do identificador no login; logout que invalida no servidor; tempo de expiração |
+| JWT | Três partes base64url em `Authorization`, cookie ou corpo | Algoritmo e `alg: none`; troca de RS para HS; `exp` ausente ou longo; `kid` e `jku`; assinatura não conferida; dados sensíveis no payload |
+| OAuth 2.0 e OpenID Connect | Rotas `authorize` e `token`, parâmetros `state`, `code`, `redirect_uri`, `code_challenge` | `state` ausente ou fixo; `redirect_uri` aceito sem conferência; PKCE ausente; token na URL; escopo maior que o pedido |
+| SAML | `SAMLRequest` e `SAMLResponse` | Assinatura conferida; reuso da asserção; validade |
+| Chave de API | Cabeçalhos como `X-API-Key` | Chave em URL ou JS; mesma chave para perfis diferentes |
+
+Cada sugestão aponta o item do WSTG (SESS, ATHN, ATHZ) e não marca nada sozinha. O payload de JWT aparece decodificado, com assinatura e valores sensíveis ocultados como nas evidências.
+
+Fora do plano: comparar duas respostas lado a lado. O responsável quer só guardar requisição e resposta na evidência e na fila, o que já existe desde 11/12.
 
 ## Checklists
 

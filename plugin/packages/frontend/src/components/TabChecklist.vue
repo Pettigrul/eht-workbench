@@ -142,7 +142,14 @@ const situation = computed<SpreadsheetChecklistStatus>({
     if (value !== "Parcial") Object.assign(form, applySituation(form, value as ChecklistSituation));
   },
 });
-const needsJustification = computed(() => situation.value === "N/A" || situation.value === "OOS");
+// Justificativa opcional em todas as situações, obrigatória em NOK.
+const needsJustification = computed(() => situation.value === "NOK");
+const justificationHint = computed(() => {
+  if (situation.value === "NOK") return "Explique o que não está ok: o que foi testado, com qual perfil e o que aconteceu.";
+  if (situation.value === "N/A") return "Por que o cenário não se aplica a este sistema.";
+  if (situation.value === "OOS") return "Por que o cenário ficou fora do escopo.";
+  return "Opcional.";
+});
 const needsLimitation = computed(() => situation.value === "Parcial");
 const hasLegacyPartial = computed(() => items.value.some((i) => situationOf(execMap.value.get(i.id)) === "Parcial"));
 // Sem item parcial, a opção some do filtro; o filtro não pode ficar preso nela.
@@ -294,9 +301,9 @@ const coverageRows = computed(() => {
             ></textarea>
           </div>
 
-          <div v-if="needsJustification || form.justification.trim()" class="eht-field" style="margin-bottom: 12px;">
-            <label class="eht-label">{{ needsJustification ? "Justificativa (obrigatória para N/A ou OOS)" : "Justificativa (sai no relatório; apague se não vale mais)" }}</label>
-            <input v-model="form.justification" class="eht-input" placeholder="Explique por que o cenário não se aplica ou está fora do escopo." />
+          <div class="eht-field" style="margin-bottom: 12px;">
+            <label class="eht-label">{{ needsJustification ? "Justificativa (obrigatória em NOK)" : "Justificativa (opcional)" }}</label>
+            <input v-model="form.justification" class="eht-input" :placeholder="justificationHint" />
           </div>
 
           <div class="eht-field" style="margin-bottom: 12px;">

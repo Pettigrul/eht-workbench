@@ -481,3 +481,12 @@ test("requisição e resposta: separar e juntar devolve o mesmo texto", async ()
   assert.equal(joinHttpPair(p.request, p.response), text);
   assert.equal(splitHttpPair("texto manual").hasResponse, false);
 });
+
+test("justificativa: conferência cobra só em NOK", () => {
+  const nok: ChecklistExecution = { ...base, catalogItemId: "WSTG-v42-ATHZ-04", applicability: "applicable", executionStatus: "completed", outcome: "issue_found" };
+  const na: ChecklistExecution = { ...base, catalogItemId: "WSTG-v42-INFO-01", applicability: "not_applicable" };
+  const msgs = evaluateQualityGates(snap({ executions: [nok, na] })).map((w) => w.message);
+  assert.ok(msgs.includes("1 item marcado como NOK sem justificativa."));
+  const ok = evaluateQualityGates(snap({ executions: [{ ...nok, justification: "Contrato de outro cliente retornado." }, na] })).map((w) => w.message);
+  assert.ok(!ok.some((m) => m.includes("sem justificativa")), "N/A sem justificativa não gera aviso");
+});

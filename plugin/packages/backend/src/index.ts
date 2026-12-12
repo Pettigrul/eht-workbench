@@ -819,6 +819,10 @@ export async function init(sdk: BackendSDK): Promise<void> {
     const coherent = normalizeExecution(parsed.data);
     if (!coherent.ok) return err(coherent.error);
     const ex = coherent.value;
+    // NOK é falha identificada: a justificativa explica o que não está ok. Nas outras situações é opcional.
+    if (ex.outcome === "issue_found" && !ex.justification.trim()) {
+      return err("Item NOK precisa de justificativa. Explique o que não está ok.");
+    }
     const db = await getDb(sdk);
     await withSerializedWrite(async () => {
       const stmt = await db.prepare(`

@@ -522,15 +522,13 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
   for (const ex of executions) {
     const st = deriveSpreadsheetStatus(ex);
     if (st !== "Pendente") evaluatedCount++;
-    if ((ex.applicability === "not_applicable" || ex.applicability === "out_of_scope") && !ex.justification.trim()) {
-      missingJustifications++;
-    }
+    if (st === "NOK" && !ex.justification.trim()) missingJustifications++;
   }
   if (missingJustifications > 0) {
     warnings.push({
       level: "aviso",
       section: "Checklist OWASP",
-      message: `${qtd(missingJustifications, "item marcado", "itens marcados")} como Não aplicável ou Fora de escopo sem justificativa.`,
+      message: `${qtd(missingJustifications, "item marcado", "itens marcados")} como NOK sem justificativa.`,
     });
   }
   if (evaluatedCount === 0) {

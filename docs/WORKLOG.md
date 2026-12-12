@@ -44,7 +44,7 @@ A revisão independente apontou seis problemas, todos corrigidos:
 
 Conferir no Windows:
 
-1. Checklist só com Pendente, OK, NOK, N/A e OOS. Justificativa pedida em N/A e OOS.
+1. Checklist só com Pendente, OK, NOK, N/A e OOS. Campo de justificativa sempre visível, opcional, e obrigatório em NOK (ajuste de 12/12: antes era obrigatório em N/A e OOS).
 2. Fila e evidências com requisição à esquerda e resposta à direita.
 3. Tabela de endpoints sem corte em Hits e Escopo.
 4. Backup exportado e importado em outro projeto: endpoints e decisões de escopo aparecem lá.
