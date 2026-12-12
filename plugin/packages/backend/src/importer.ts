@@ -74,8 +74,8 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
         caido_project_id, id, caido_project_name, work_name, system_name,
         start_date, end_date, lead_auditor, reviewer, modality, authorization_ref,
         classification, methodology_version, hosts_json, surfaces_json, profiles_json,
-        report_status, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Rascunho', ?)
+        report_status, checklists_json, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Rascunho', ?, ?)
       ON CONFLICT(caido_project_id) DO UPDATE SET
         work_name = excluded.work_name, system_name = excluded.system_name,
         start_date = excluded.start_date, end_date = excluded.end_date,
@@ -83,7 +83,7 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
         modality = excluded.modality, authorization_ref = excluded.authorization_ref,
         classification = excluded.classification, hosts_json = excluded.hosts_json,
         surfaces_json = excluded.surfaces_json, profiles_json = excluded.profiles_json,
-        report_status = 'Rascunho', updated_at = excluded.updated_at;
+        report_status = 'Rascunho', checklists_json = excluded.checklists_json, updated_at = excluded.updated_at;
     `);
     await stmt.run(
       projectId,
@@ -102,6 +102,7 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       JSON.stringify(eng.hosts),
       JSON.stringify(eng.surfaces),
       JSON.stringify(eng.profiles),
+      JSON.stringify(eng.checklists && eng.checklists.length > 0 ? eng.checklists : ["web", "api"]),
       nowIso,
     );
   }
@@ -172,8 +173,8 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       id, caido_project_id, sequence_no, audit_issue_ref, title,
       owasp_classification, cwe, criticality, cvss_score, cvss_vector,
       status, description, impact, recommendation, affected_assets,
-      linked_test_ids_json, linked_evidence_ids_json, caido_finding_id, updated_at, updated_by
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
+      linked_test_ids_json, linked_evidence_ids_json, caido_finding_id, updated_at, updated_by, analyst_note
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       audit_issue_ref = excluded.audit_issue_ref, title = excluded.title,
       owasp_classification = excluded.owasp_classification, cwe = excluded.cwe,
@@ -183,7 +184,8 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       recommendation = excluded.recommendation, affected_assets = excluded.affected_assets,
       linked_test_ids_json = excluded.linked_test_ids_json,
       linked_evidence_ids_json = excluded.linked_evidence_ids_json,
-      updated_at = excluded.updated_at, updated_by = excluded.updated_by
+      updated_at = excluded.updated_at, updated_by = excluded.updated_by,
+      analyst_note = excluded.analyst_note
     WHERE findings.caido_project_id = excluded.caido_project_id;
   `);
   // Vulnerabilidade que ainda não existe neste projeto recebe o próximo número da sequência,
@@ -215,6 +217,7 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       JSON.stringify(mapEv(f.linkedEvidenceIds)),
       f.updatedAt,
       f.updatedBy,
+      f.analystNote ?? "",
     );
     if (res.changes === 0) {
       throw new Error(`Conflito de identificador ao importar a vulnerabilidade "${f.title}". Nada foi gravado.`);

@@ -6,6 +6,7 @@ import {
   ChecklistExecutionSchema,
   EngagementSchema,
   FindingRecordSchema,
+  findingConfirmationProblems,
   WorkspaceSnapshotSchema,
   buildEndpointKey,
   hostInDeclaredScope,
@@ -153,8 +154,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
         INSERT INTO engagements (
           caido_project_id, id, caido_project_name, work_name, system_name,
           start_date, end_date, lead_auditor, reviewer, modality, authorization_ref,
-          classification, methodology_version, hosts_json, surfaces_json, profiles_json, report_status, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          classification, methodology_version, hosts_json, surfaces_json, profiles_json, report_status, checklists_json, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(caido_project_id) DO UPDATE SET
           caido_project_name = excluded.caido_project_name,
           work_name = excluded.work_name,
@@ -170,6 +171,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
           surfaces_json = excluded.surfaces_json,
           profiles_json = excluded.profiles_json,
           report_status = excluded.report_status,
+          checklists_json = excluded.checklists_json,
           updated_at = excluded.updated_at;
       `);
       await stmt.run(
@@ -190,6 +192,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
         JSON.stringify(eng.surfaces),
         JSON.stringify(eng.profiles),
         eng.reportStatus,
+        JSON.stringify(eng.checklists),
         eng.updatedAt,
       );
     });
@@ -852,7 +855,9 @@ export async function init(sdk: BackendSDK): Promise<void> {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
     const id = rawInput.id && rawInput.id.trim() ? rawInput.id : makeId("fnd");
     const db = await getDb(sdk);
-    const owner = await (await db.prepare("SELECT caido_project_id AS p FROM findings WHERE id = ?;")).get<{ p: string }>(id);
+    const owner = await (
+      await db.prepare("SELECT caido_project_id AS p, status FROM findings WHERE id = ?;")
+    ).get<{ p: string; status: string }>(id);
     if (owner && String(owner.p) !== activeProjectId) {
       return err("Esta vulnerabilidade pertence a outro projeto do Caido. Recarregue a tela antes de salvar.");
     }
@@ -875,6 +880,13 @@ export async function init(sdk: BackendSDK): Promise<void> {
     });
     if (!parsed.success) return err(`Dados inválidos na vulnerabilidade: ${parsed.error.message}`);
     const f = parsed.data;
+    // A regra vale na passagem para Confirmada. Vulnerabilidade confirmada antes dela continua
+    // editável; a conferência pré-entrega aponta o que falta.
+    const alreadyConfirmed = owner && String(owner.status) === "Confirmada";
+    const missing = alreadyConfirmed ? [] : findingConfirmationProblems(f);
+    if (missing.length > 0) {
+      return err(`Para confirmar a vulnerabilidade, preencha: ${missing.join(", ")}. Enquanto isso, salve como rascunho.`);
+    }
 
     await withSerializedWrite(async () => {
       const stmt = await db.prepare(`
@@ -882,8 +894,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
           id, caido_project_id, sequence_no, audit_issue_ref, title,
           owasp_classification, cwe, criticality, cvss_score, cvss_vector,
           status, description, impact, recommendation, affected_assets,
-          linked_test_ids_json, linked_evidence_ids_json, caido_finding_id, updated_at, updated_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          linked_test_ids_json, linked_evidence_ids_json, caido_finding_id, updated_at, updated_by, analyst_note
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           sequence_no = excluded.sequence_no,
           audit_issue_ref = excluded.audit_issue_ref,
@@ -902,7 +914,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
           linked_evidence_ids_json = excluded.linked_evidence_ids_json,
           caido_finding_id = excluded.caido_finding_id,
           updated_at = excluded.updated_at,
-          updated_by = excluded.updated_by
+          updated_by = excluded.updated_by,
+          analyst_note = excluded.analyst_note
         WHERE findings.caido_project_id = excluded.caido_project_id;
       `);
       await stmt.run(
@@ -926,6 +939,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
         f.caidoFindingId,
         f.updatedAt,
         f.updatedBy,
+        f.analystNote,
       );
     });
     return ok(f);
@@ -1063,7 +1077,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
           ),
         );
         sdk.console.log(
-          `EHT Workbench: importação concluída (${report.executions} item(ns), ${report.findings} vulnerabilidade(s), ${report.evidences} evidência(s), ${report.remappedIds} identificador(es) renovado(s)).`,
+          `EHT Workbench: importação concluída (itens: ${report.executions}, vulnerabilidades: ${report.findings}, evidências: ${report.evidences}, identificadores renovados: ${report.remappedIds}).`,
         );
       } catch (e) {
         return err(`A importação foi desfeita e nada foi gravado: ${e instanceof Error ? e.message : String(e)}`);

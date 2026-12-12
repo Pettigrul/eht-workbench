@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import {
-  DEFAULT_CATALOG,
+  CHECKLIST_SITUATIONS,
+  applySituation,
+  catalogItemsFor,
   deriveSpreadsheetStatus,
+  situationOf,
   type CatalogItem,
   type ChecklistExecution,
+  type ChecklistKind,
+  type ChecklistSituation,
   type EvidenceRecord,
 } from "@eht/shared";
 import { useDirty } from "../composables/useDirty.ts";
@@ -13,7 +18,11 @@ import { useSDK } from "../plugins/sdk.ts";
 const props = defineProps<{
   executions: ChecklistExecution[];
   evidences: EvidenceRecord[];
+  checklists: ChecklistKind[];
 }>();
+
+// Só os itens das checklists escolhidas no cadastro do alvo.
+const items = computed(() => catalogItemsFor(props.checklists));
 
 const emit = defineEmits<{
   saved: [exec: ChecklistExecution];
@@ -25,7 +34,7 @@ const subTab = ref<"checklist" | "coverage">("checklist");
 const search = ref("");
 const categoryFilter = ref("");
 const statusFilter = ref("");
-const selectedId = ref<string>(DEFAULT_CATALOG.items[0]?.id ?? "");
+const selectedId = ref<string>(items.value[0]?.id ?? "");
 const saving = ref(false);
 
 const execMap = computed(() => {
@@ -36,7 +45,7 @@ const execMap = computed(() => {
 
 const categories = computed(() => {
   const seen = new Map<string, string>();
-  for (const item of DEFAULT_CATALOG.items) {
+  for (const item of items.value) {
     if (!seen.has(item.categoryCode)) seen.set(item.categoryCode, item.categoryName);
   }
   return Array.from(seen.entries()).map(([code, name]) => ({ code, name }));
@@ -44,10 +53,9 @@ const categories = computed(() => {
 
 const filteredItems = computed(() => {
   const q = search.value.trim().toLowerCase();
-  return DEFAULT_CATALOG.items.filter((item) => {
+  return items.value.filter((item) => {
     if (categoryFilter.value && item.categoryCode !== categoryFilter.value) return false;
-    const st = deriveSpreadsheetStatus(execMap.value.get(item.id));
-    if (statusFilter.value && st !== statusFilter.value) return false;
+    if (statusFilter.value && situationOf(execMap.value.get(item.id)) !== statusFilter.value) return false;
     if (!q) return true;
     return (
       item.code.toLowerCase().includes(q) ||
@@ -57,9 +65,11 @@ const filteredItems = computed(() => {
   });
 });
 
-const selectedItem = computed<CatalogItem | undefined>(() =>
-  DEFAULT_CATALOG.items.find((i) => i.id === selectedId.value),
-);
+const selectedItem = computed<CatalogItem | undefined>(() => items.value.find((i) => i.id === selectedId.value));
+// Checklist trocada no cadastro do alvo: o item aberto pode ter saído da lista.
+watch(items, (list) => {
+  if (!list.some((i) => i.id === selectedId.value) && !isDirty.value) selectedId.value = list[0]?.id ?? "";
+});
 
 function emptyExecution(catalogItemId: string): ChecklistExecution {
   return {
@@ -120,35 +130,24 @@ async function saveAndContinue(): Promise<void> {
   if (okSaved && next) selectedId.value = next;
 }
 
-const pendingCode = computed(() => DEFAULT_CATALOG.items.find((i) => i.id === selectedId.value)?.code ?? "este item");
+const pendingCode = computed(() => items.value.find((i) => i.id === selectedId.value)?.code ?? "este item");
 
 const derivedStatus = computed(() => deriveSpreadsheetStatus(form));
 
-function statusBadgeClass(st: string): string {
-  if (st === "Ok") return "eht-badge--ok";
-  if (st === "Falha") return "eht-badge--fail";
-  if (st === "Parcial") return "eht-badge--parcial";
-  return "eht-badge--neutral";
-}
+// Um campo na tela. Aplicabilidade, execução e resultado saem dele.
+const situation = computed<ChecklistSituation>({
+  get: () => situationOf(form),
+  set: (value) => Object.assign(form, applySituation(form, value)),
+});
+const needsJustification = computed(() => situation.value === "N/A" || situation.value === "Fora de escopo");
+const needsLimitation = computed(() => situation.value === "Parcial" || situation.value === "Bloqueado");
 
-function applyQuickPreset(preset: "Ok" | "Falha" | "N/A" | "OOS"): void {
-  if (preset === "Ok") {
-    form.applicability = "applicable";
-    form.executionStatus = "completed";
-    form.outcome = "no_issue_observed";
-  } else if (preset === "Falha") {
-    form.applicability = "applicable";
-    form.executionStatus = "completed";
-    form.outcome = "issue_found";
-  } else if (preset === "N/A") {
-    form.applicability = "not_applicable";
-    form.executionStatus = "completed";
-    form.outcome = "none";
-  } else {
-    form.applicability = "out_of_scope";
-    form.executionStatus = "completed";
-    form.outcome = "none";
-  }
+function situationClass(st: ChecklistSituation): string {
+  if (st === "Ok") return "eht-status--ok";
+  if (st === "Falha") return "eht-status--fail";
+  if (st === "Parcial" || st === "Em andamento" || st === "Inconclusivo" || st === "Bloqueado") return "eht-status--warn";
+  if (st === "N/A" || st === "Fora de escopo") return "eht-status--neutral";
+  return "eht-status--none";
 }
 
 function toggleEvidenceLink(evId: string): void {
@@ -178,7 +177,7 @@ async function saveCurrent(): Promise<boolean> {
 
 const coverageRows = computed(() => {
   const map = new Map<string, { code: string; name: string; total: number; ok: number; fail: number; partial: number; na: number; pending: number }>();
-  for (const item of DEFAULT_CATALOG.items) {
+  for (const item of items.value) {
     let row = map.get(item.categoryCode);
     if (!row) {
       row = { code: item.categoryCode, name: item.categoryName, total: 0, ok: 0, fail: 0, partial: 0, na: 0, pending: 0 };
@@ -200,7 +199,7 @@ const coverageRows = computed(() => {
   <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;">
     <div class="eht-subtabs">
       <button class="eht-subtab" :class="{ 'eht-subtab--active': subTab === 'checklist' }" @click="subTab = 'checklist'">
-        Checklist OWASP ({{ DEFAULT_CATALOG.items.length }} cenários)
+        Checklist ({{ items.length }} itens)
       </button>
       <button class="eht-subtab" :class="{ 'eht-subtab--active': subTab === 'coverage' }" @click="subTab = 'coverage'">
         Cobertura por categoria
@@ -218,13 +217,8 @@ const coverageRows = computed(() => {
               <option v-for="c in categories" :key="c.code" :value="c.code">{{ c.code }} — {{ c.name }}</option>
             </select>
             <select v-model="statusFilter" class="eht-select">
-              <option value="">Todos os status</option>
-              <option value="Pendente">Pendente</option>
-              <option value="Ok">Ok</option>
-              <option value="Falha">Falha</option>
-              <option value="Parcial">Parcial</option>
-              <option value="N/A">N/A</option>
-              <option value="OOS">OOS</option>
+              <option value="">Todas as situações</option>
+              <option v-for="st in CHECKLIST_SITUATIONS" :key="st" :value="st">{{ st }}</option>
             </select>
           </div>
         </div>
@@ -240,8 +234,8 @@ const coverageRows = computed(() => {
               <div class="eht-mono" style="font-weight: 700;">{{ item.code }}</div>
               <div style="font-size: 12.5px; opacity: 0.9;">{{ item.title }}</div>
             </div>
-            <span class="eht-badge" :class="statusBadgeClass(deriveSpreadsheetStatus(execMap.get(item.id)))">
-              {{ deriveSpreadsheetStatus(execMap.get(item.id)) }}
+            <span class="eht-status" :class="situationClass(situationOf(execMap.get(item.id)))">
+              {{ situationOf(execMap.get(item.id)) }}
             </span>
           </button>
         </div>
@@ -258,9 +252,7 @@ const coverageRows = computed(() => {
                 {{ selectedItem.code }} — {{ selectedItem.title }}
               </h3>
             </div>
-            <span class="eht-badge" :class="statusBadgeClass(derivedStatus)">
-              Planilha: {{ derivedStatus }}
-            </span>
+            <span class="eht-note" style="margin: 0; white-space: nowrap;">Na planilha: {{ derivedStatus }}</span>
           </div>
 
           <div v-if="pendingSelect" class="eht-section" style="border-color: #F4A800; margin-bottom: 12px;">
@@ -277,43 +269,11 @@ const coverageRows = computed(() => {
             Última alteração por {{ form.updatedBy || "autor não declarado" }} em {{ new Date(form.updatedAt).toLocaleString("pt-BR") }}.
           </p>
 
-          <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center;">
-            <span class="eht-label" style="margin-right: 4px;">Marcação rápida:</span>
-            <button class="eht-btn eht-btn--sm" @click="applyQuickPreset('Ok')">Marcar como Ok</button>
-            <button class="eht-btn eht-btn--sm" @click="applyQuickPreset('Falha')">Marcar como Falha</button>
-            <button class="eht-btn eht-btn--sm" @click="applyQuickPreset('N/A')">Marcar como N/A</button>
-            <button class="eht-btn eht-btn--sm" @click="applyQuickPreset('OOS')">Marcar como OOS</button>
-          </div>
-
-          <div class="eht-grid-3" style="margin-bottom: 12px;">
-            <div class="eht-field">
-              <label class="eht-label">Aplicabilidade</label>
-              <select v-model="form.applicability" class="eht-select">
-                <option value="to_evaluate">A avaliar</option>
-                <option value="applicable">Aplicável</option>
-                <option value="not_applicable">Não aplicável (N/A)</option>
-                <option value="out_of_scope">Fora de escopo (OOS)</option>
-              </select>
-            </div>
-            <div class="eht-field">
-              <label class="eht-label">Execução</label>
-              <select v-model="form.executionStatus" class="eht-select">
-                <option value="not_started">Não iniciado</option>
-                <option value="in_progress">Em andamento</option>
-                <option value="partial">Parcial</option>
-                <option value="completed">Concluído</option>
-                <option value="blocked">Bloqueado</option>
-              </select>
-            </div>
-            <div class="eht-field">
-              <label class="eht-label">Resultado</label>
-              <select v-model="form.outcome" class="eht-select">
-                <option value="none">Sem veredito</option>
-                <option value="no_issue_observed">Sem falha observada</option>
-                <option value="issue_found">Falha identificada</option>
-                <option value="inconclusive">Inconclusivo</option>
-              </select>
-            </div>
+          <div class="eht-field" style="margin-bottom: 12px; max-width: 280px;">
+            <label class="eht-label">Situação</label>
+            <select v-model="situation" class="eht-select">
+              <option v-for="st in CHECKLIST_SITUATIONS" :key="st" :value="st">{{ st }}</option>
+            </select>
           </div>
 
           <div class="eht-field" style="margin-bottom: 12px;">
@@ -325,17 +285,13 @@ const coverageRows = computed(() => {
             ></textarea>
           </div>
 
-          <div
-            v-if="form.applicability === 'not_applicable' || form.applicability === 'out_of_scope'"
-            class="eht-field"
-            style="margin-bottom: 12px;"
-          >
-            <label class="eht-label">Justificativa obrigatória para N/A ou OOS</label>
+          <div v-if="needsJustification || form.justification.trim()" class="eht-field" style="margin-bottom: 12px;">
+            <label class="eht-label">{{ needsJustification ? "Justificativa (obrigatória para N/A ou fora de escopo)" : "Justificativa (sai no relatório; apague se não vale mais)" }}</label>
             <input v-model="form.justification" class="eht-input" placeholder="Explique por que o cenário não se aplica ou está fora do escopo." />
           </div>
 
           <div class="eht-field" style="margin-bottom: 12px;">
-            <label class="eht-label">Limitações ou bloqueios (opcional)</label>
+            <label class="eht-label">{{ needsLimitation ? "Limitação ou bloqueio (obrigatório nesta situação)" : "Limitações ou bloqueios (opcional)" }}</label>
             <input v-model="form.limitations" class="eht-input" placeholder="Ex.: massa de dados indisponível, WAF bloqueou payloads..." />
           </div>
 
@@ -394,8 +350,8 @@ const coverageRows = computed(() => {
           <tr v-for="row in coverageRows" :key="row.code">
             <td><strong>{{ row.code }}</strong> — {{ row.name }}</td>
             <td>{{ row.total }}</td>
-            <td><span v-if="row.ok > 0" class="eht-badge eht-badge--ok">{{ row.ok }}</span><span v-else>0</span></td>
-            <td><span v-if="row.fail > 0" class="eht-badge eht-badge--fail">{{ row.fail }}</span><span v-else>0</span></td>
+            <td>{{ row.ok }}</td>
+            <td :style="row.fail > 0 ? 'font-weight: 700;' : ''">{{ row.fail }}</td>
             <td>{{ row.partial }}</td>
             <td>{{ row.na }}</td>
             <td>{{ row.pending }}</td>

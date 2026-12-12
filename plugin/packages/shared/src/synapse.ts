@@ -5,6 +5,7 @@
 import {
   DEFAULT_CATALOG,
   SANITIZER_VERSION,
+  catalogItemsFor,
   declaredScopePatterns,
   deriveSpreadsheetStatus,
   sanitizeHttpText,
@@ -215,7 +216,9 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
   }
   const evIds = new Set(evs.map((e) => e.id));
   const linkedCatalog = new Map<string, string[]>();
+  const exportedItems = new Set(catalogItemsFor(eng.checklists).map((i) => i.id));
   for (const ex of snapshot.executions) {
+    if (!exportedItems.has(ex.catalogItemId)) continue;
     for (const id of ex.linkedEvidenceIds) {
       if (!evIds.has(id)) continue;
       linkedCatalog.set(id, [...(linkedCatalog.get(id) ?? []), ex.catalogItemId]);
@@ -311,12 +314,14 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
   });
 
   const execByItem = new Map(snapshot.executions.map((x) => [x.catalogItemId, x]));
+  const checklistItems = catalogItemsFor(eng.checklists);
   files.push({
     path: "checklist.json",
     content: json({
       schemaVersion: SYNAPSE_CONTRACT_VERSION,
       catalog: { catalogId: DEFAULT_CATALOG.catalogId, version: DEFAULT_CATALOG.version, license: DEFAULT_CATALOG.license },
-      items: DEFAULT_CATALOG.items.map((item) => {
+      checklists: eng.checklists,
+      items: checklistItems.map((item) => {
         const ex = execByItem.get(item.id);
         return {
           catalogItemId: item.id,
@@ -351,7 +356,7 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
   const counts = {
     endpoints: sortedEps.length,
     endpointsOmittedStaticNoise: endpoints.length - nonStatic.length,
-    checklistItems: DEFAULT_CATALOG.items.length,
+    checklistItems: checklistItems.length,
     evidences: evs.length,
   };
   const manifest = {

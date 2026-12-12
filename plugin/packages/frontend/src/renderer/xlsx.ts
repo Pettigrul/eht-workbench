@@ -1,7 +1,9 @@
 import { strToU8, zipSync } from "fflate";
 import {
-  DEFAULT_CATALOG,
+  catalogItemsFor,
+  checklistLabel,
   deriveSpreadsheetStatus,
+  qtd,
   sanitizeSpreadsheetCell,
   type ChecklistExecution,
   type WorkspaceSnapshot,
@@ -62,13 +64,24 @@ function draftSuffix(snapshot: WorkspaceSnapshot): string {
   return snapshot.engagement?.reportStatus === "Final" ? "" : " · Rascunho, versão não submetida";
 }
 
+// Referencial conforme as checklists escolhidas no cadastro do alvo.
+function checklistBasis(snapshot: WorkspaceSnapshot): string {
+  const items = catalogItemsFor(snapshot.engagement?.checklists);
+  const web = items.filter((i) => i.platform !== "api" && i.code.startsWith("WSTG-")).length;
+  const api = items.filter((i) => i.platform === "api").length;
+  const parts: string[] = [];
+  if (web > 0) parts.push(`OWASP Web Security Testing Guide v4.2 (${qtd(web, "cenário", "cenários")})`);
+  if (api > 0) parts.push(`testes complementares de API (${qtd(api, "cenário", "cenários")})`);
+  return `Referencial base: ${parts.join(" e ")}.`;
+}
+
 function coverageLine(snapshot: WorkspaceSnapshot): string {
   const st = snapshot.syncStatus;
   if (!st) return "Cobertura da leitura do histórico: o histórico do Caido não foi lido neste projeto; o inventário contém apenas endpoints incluídos manualmente.";
   const state = st.historyComplete
     ? "a leitura chegou ao fim do histórico"
     : "a leitura não chegou ao fim do histórico; o inventário pode estar incompleto";
-  return `Cobertura da leitura do histórico: ${st.requestsScannedTotal} requisição(ões) lidas, ${state}. Última leitura em ${st.lastSyncedAt.slice(0, 16).replace("T", " ")} (UTC).`;
+  return `Cobertura da leitura do histórico: ${qtd(st.requestsScannedTotal, "requisição lida", "requisições lidas")}, ${state}. Última leitura em ${st.lastSyncedAt.slice(0, 16).replace("T", " ")} (UTC).`;
 }
 
 type CellSpec = { v: string | number; s: number; rawNoSanitize?: boolean };
@@ -446,7 +459,7 @@ function buildSheet2ChecklistWeb(snapshot: WorkspaceSnapshot): string {
     r: 1,
     ht: 34,
     cells: [
-      { v: `${"Checklist web — OWASP WSTG v4.2 e API"}${draftSuffix(snapshot)}`, s: S_TITLE_BAR, rawNoSanitize: true },
+      { v: `Checklist: ${checklistLabel(snapshot.engagement?.checklists)}${draftSuffix(snapshot)}`, s: S_TITLE_BAR, rawNoSanitize: true },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
@@ -458,7 +471,7 @@ function buildSheet2ChecklistWeb(snapshot: WorkspaceSnapshot): string {
     ht: 20,
     cells: [
       {
-        v: "Referencial base: OWASP Web Security Testing Guide v4.2 (97 cenários) e testes complementares de API (10 cenários).",
+        v: checklistBasis(snapshot),
         s: S_SUBTITLE,
         rawNoSanitize: true,
       },
@@ -480,7 +493,7 @@ function buildSheet2ChecklistWeb(snapshot: WorkspaceSnapshot): string {
   let lastCategory = "";
   let zebra = 0;
 
-  for (const item of DEFAULT_CATALOG.items) {
+  for (const item of catalogItemsFor(snapshot.engagement?.checklists)) {
     if (item.categoryCode !== lastCategory) {
       lastCategory = item.categoryCode;
       zebra = 0;
@@ -563,7 +576,7 @@ function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
     ht: 20,
     cells: [
       {
-        v: `Total listado: ${visibleEndpoints.length} endpoint(s) funcionais (arquivos estáticos e itens excluídos omitidos desta visão).`,
+        v: `Total listado: ${qtd(visibleEndpoints.length, "endpoint funcional", "endpoints funcionais")} (arquivos estáticos e itens excluídos omitidos desta visão).`,
         s: S_SUBTITLE,
         rawNoSanitize: true,
       },
@@ -642,7 +655,7 @@ function buildSheet4Vulnerabilidades(snapshot: WorkspaceSnapshot): string {
     ht: 20,
     cells: [
       {
-        v: `Achados consolidados no trabalho: ${activeFindings.length} registro(s) ativo(s).`,
+        v: `Achados consolidados no trabalho: ${qtd(activeFindings.length, "registro ativo", "registros ativos")}.`,
         s: S_SUBTITLE,
         rawNoSanitize: true,
       },
@@ -675,7 +688,9 @@ function buildSheet4Vulnerabilidades(snapshot: WorkspaceSnapshot): string {
             ? S_CRIT_MED
             : f.criticality === "Baixa"
               ? S_CRIT_LOW
-              : S_CRIT_INFO;
+              : f.criticality === "A definir"
+                ? S_STATUS_NEUTRAL
+                : S_CRIT_INFO;
 
     const baseTitle = f.status === "Rascunho" ? `${f.title} (rascunho)` : f.title;
     const fullTitle = f.auditIssueRef.trim() ? `${f.auditIssueRef.trim()}\n${baseTitle}` : baseTitle;

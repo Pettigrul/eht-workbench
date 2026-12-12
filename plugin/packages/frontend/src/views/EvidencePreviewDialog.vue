@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { qtd } from "@eht/shared";
 // Prévia da evidência antes de salvar. Abre via sdk.window.showDialog, fora da raiz do plugin;
 // por isso usa só estilos inline e não depende das classes escopadas em #plugin--eht-workbench.
 import { computed, onMounted, ref } from "vue";
@@ -46,7 +47,7 @@ const summary = computed(() => {
   const p = preview.value;
   if (!p || p.redactionsCount === 0) return "Nenhum dado sensível reconhecido automaticamente. Revise o texto com atenção.";
   const parts = Object.entries(p.byKind).map(([k, n]) => `${n} ${KIND_LABELS[k] ?? `cabeçalho ${k.toLowerCase()}`}`);
-  return `${p.redactionsCount} ocultação(ões): ${parts.join(", ")}.`;
+  return `${qtd(p.redactionsCount, "trecho ocultado", "trechos ocultados")}: ${parts.join(", ")}.`;
 });
 
 onMounted(async () => {
@@ -93,7 +94,7 @@ async function save(): Promise<void> {
             rawText: props.rawText ?? "",
           });
     if (res.kind === "Ok") {
-      props.sdk.window.showToast(`Evidência salva com ${res.value.redactionsCount} ocultação(ões).`, { variant: "success" });
+      props.sdk.window.showToast(`Evidência salva com ${qtd(res.value.redactionsCount, "trecho ocultado", "trechos ocultados")}.`, { variant: "success" });
       emit("saved", res.value);
       emit("close");
     } else {

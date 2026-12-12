@@ -114,18 +114,15 @@
   font-size: 12.5px;
 }
 
-#plugin--eht-workbench .eht-metric-pill {
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid rgba(140, 174, 226, 0.28);
-  display: flex;
-  align-items: center;
-  gap: 6px;
+#plugin--eht-workbench .eht-metric {
+  white-space: nowrap;
+  opacity: 0.8;
 }
 
-#plugin--eht-workbench .eht-metric-pill strong {
+#plugin--eht-workbench .eht-metric strong {
   font-family: var(--eht-font-title);
   font-weight: 700;
+  opacity: 1;
 }
 
 #plugin--eht-workbench .eht-tabs {
@@ -330,24 +327,58 @@
   background: rgba(34, 128, 236, 0.16);
 }
 
-#plugin--eht-workbench .eht-badge {
-  display: inline-block;
-  padding: 2px 9px;
-  border-radius: 9999px;
-  font-size: 11.5px;
-  font-weight: 700;
+/* Situação (opção A): quadradinho de cor e texto, sem etiqueta. A cor fica só no marcador,
+   para o texto ler bem nos temas claro e escuro do Caido. */
+#plugin--eht-workbench .eht-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 400;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#plugin--eht-workbench .eht-status::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--eht-mark, transparent);
+  outline: 1px solid rgba(140, 174, 226, 0.55);
+}
+#plugin--eht-workbench .eht-status--ok { --eht-mark: #00672d; }
+#plugin--eht-workbench .eht-status--fail { --eht-mark: #c22729; }
+#plugin--eht-workbench .eht-status--critical { --eht-mark: #a30015; }
+#plugin--eht-workbench .eht-status--warn { --eht-mark: #f4a800; }
+#plugin--eht-workbench .eht-status--low { --eht-mark: #7b4700; }
+#plugin--eht-workbench .eht-status--info { --eht-mark: #8caee2; }
+#plugin--eht-workbench .eht-status--neutral { --eht-mark: #5c5c5c; }
+#plugin--eht-workbench .eht-status--none { --eht-mark: transparent; }
+
+#plugin--eht-workbench .eht-dirty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  font-family: var(--eht-font-body);
+  font-size: 12px;
+  font-weight: 400;
+}
+#plugin--eht-workbench .eht-dirty::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: #f4a800;
 }
 
-#plugin--eht-workbench .eht-badge--ok { background: var(--eht-ok-bg); color: var(--eht-ok-fg); }
-#plugin--eht-workbench .eht-badge--fail,
-#plugin--eht-workbench .eht-badge--alta { background: var(--eht-err-bg); color: var(--eht-err-fg); }
-#plugin--eht-workbench .eht-badge--critica { background: var(--eht-err-strong); color: #ffffff; }
-#plugin--eht-workbench .eht-badge--media { background: var(--eht-warn-strong); color: #333333; }
-#plugin--eht-workbench .eht-badge--baixa,
-#plugin--eht-workbench .eht-badge--parcial { background: var(--eht-warn-bg); color: var(--eht-warn-fg); }
-#plugin--eht-workbench .eht-badge--info { background: var(--eht-mist-20); color: var(--eht-atlantic); }
-#plugin--eht-workbench .eht-badge--neutral { background: rgba(140, 174, 226, 0.16); color: inherit; }
+#plugin--eht-workbench .eht-details > summary {
+  cursor: pointer;
+  font-family: var(--eht-font-title);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(140, 174, 226, 0.25);
+}
 
 #plugin--eht-workbench .eht-split {
   display: grid;

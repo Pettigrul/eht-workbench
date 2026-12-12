@@ -1,27 +1,46 @@
 # Lean Roadmap & Delivery Status — EHT Workbench
 
-**Última atualização:** 10/12/2026  
+**Última atualização:** 12/12/2026  
 **Abordagem:** **Lean Spec-Driven Development + Vertical Slicing + Just-in-Time Specification** (sem backlog exaustivo especulativo; detalhar cada bloco na hora de construir).  
-**Estado vivo detalhado:** ver [`PROJECT_STATE.md`](../../PROJECT_STATE.md).
+**Estado vivo detalhado:** ver [`PROJECT_STATE.md`](../../PROJECT_STATE.md) e [`WORKLOG.md`](../WORKLOG.md).
 
 ---
 
-## Painel de Fases
+## Entregue
 
-| Fase | Escopo | Status Atual | Evidência |
-|---|---|---|---|
-| **R&A** | 12 frentes de pesquisa (`R01`–`R12`), triagem de 56+ referências, inspeção do SYNAPSE, arquitetura enxuta | **Concluída** | `docs/research/*`, `docs/architecture/*` |
-| **F0** | Technical Spikes Go/No-Go (`S01`–`S06`): Caido `0.60.0` Windows, SQLite, Sync 813 endpoints, XLSX OOXML/`fflate`, DOCX | **Concluída** | **`VALIDADO REAL`** ([`SPIKE_F0_RESULTS.md`](../validation/SPIKE_F0_RESULTS.md)) |
-| **F1 (MVP v0.1.0)** | Plugin real em `plugin/` com Design System BV 3.0.0: 5 abas (`Alvo e escopo`, `Endpoints e fila`, `Checklist OWASP` 97 WSTG + 10 API, `Vulnerabilidades`, `Exportar` XLSX/DOCX/HTML/ZIP) + menu contextual + ViewMode `EHT` | **Construída** (aguardando avaliação visual no Windows) | **`VALIDADO OFFLINE`** (`npm run verify` + verificador BV `0 erros`) |
-| **F1.5 (Bloco 1)** | Refino imediato do MVP: 97 itens WSTG traduzidos para pt-BR, screenshots/prints com remoção de EXIF e tarja opcional embutidos no Word/HTML/ZIP, editores HTTP nativos + comparação lado a lado + ajustes visuais pós-teste | **Próximo** | — |
-| **F2 (Bloco 2)** | Modo revisão por snapshot ZIP dentro do Caido (comentários ancorados, aceite/devolução sem `.caidobak`), importação OpenAPI (JSON/YAML via `js-yaml`) e Postman, gráficos SVG BV nos relatórios | **Planejado** | — |
-| **F3 (Bloco 3)** | Catálogos pós-MVP (**Mobile MASVS/MASTG**, **Wi-Fi**, **Active Directory**), biblioteca de modelos de vulnerabilidade e controle de retestes preservando evidências originais | **Planejado** | — |
-| **F4 (Bloco 4)** | Integração opcional com **SYNAPSE** (offline primeiro via bundle `ai-safe` + importação de `propostas.json`, live opt-in se autorizado) e detecção passiva de tecnologias/WAF (`wafw00f` passivo BSD-3) | **Planejado** | — |
+| Fase | Escopo | Evidência |
+|---|---|---|
+| **R&A** | 12 frentes de pesquisa (`R01`–`R12`), arquitetura enxuta | `docs/research/*`, `docs/architecture/*` |
+| **F0** | Spikes no Caido `0.60.0` Windows | [`SPIKE_F0_RESULTS.md`](../validation/SPIKE_F0_RESULTS.md) |
+| **MVP v0.1.0** | 5 abas, checklist 97 WSTG + 10 API, relatórios XLSX/DOCX/HTML/ZIP | `npm run verify` |
+| **v0.2.0** | Estabilização, vínculo evidência e vulnerabilidade, escopo declarado, fila integrada, OpenAPI, leitura de JavaScript, exportação para o SYNAPSE | Conferida no Windows em 11/12/2026 |
+
+## Plano atual (decidido em 11 e 12/12/2026)
+
+Base: [`R13`](../research/R13-features-interatividade.md) (recursos e interatividade) e [`R14`](../research/R14-checklist-assistido.md) (checklist assistida).
+
+| Fase | Escopo | Situação |
+|---|---|---|
+| **1. Limpeza e simplificação** | Visual opção A (marcador de cor e texto, sem etiquetas), campo único "Situação" na checklist, formulário rápido de vulnerabilidade com criticidade "A definir", checklists Web e API por trabalho, OWASP Top 10 2025 | Em construção |
+| **2. Checklist assistida** | Sugestões de aplicabilidade e N/A com pontos de teste, a partir dos sinais do tráfego; coleta leve de nomes de cabeçalhos, cookies e parâmetros | Planejada |
+| **3. JavaScript ampliado** | Sinks de DOM e `postMessage`, busca de source maps e chunks no escopo autorizado, rotas de SPA, inventário de parâmetros | Planejada |
+| **4. Integração com o Caido e teste ativo** | Envio ao Replay, "Salvar como evidência" no Replay, paleta de comandos, progresso no rodapé, matriz de autorização ativa por perfil | Planejada |
+| **5. IA** | Contrato SYNAPSE 1.1 (vulnerabilidades no bundle, sugestão de texto por campo), guia para o SYNAPSE usar o plugin, entrega do contrato | Planejada |
+
+## Checklists
+
+| Checklist | Situação |
+|---|---|
+| Web (OWASP WSTG v4.2, 97 itens) | Disponível |
+| API (itens complementares OWASP API Top 10:2023 e itens do WSTG que valem sem navegador) | Disponível |
+| Mobile (OWASP MASVS e MASTG) | Planejada; aparece desabilitada no cadastro do alvo |
+| Wi-Fi | Planejada; aparece desabilitada no cadastro do alvo |
+| Active Directory | Planejada; aparece desabilitada no cadastro do alvo |
 
 ---
 
 ## Fora do Escopo (Guardrail Anti-Overengineering)
 - Qualquer processo auxiliar, servidor externo, Docker, banco em rede SMB, DocFactory, Chromium headless ou CLI externa na estação Windows.
-- Tráfego ativo automatizado / scanner ofensivo ou aprovação autônoma por IA.
+- Scanner que roda sozinho ou aprovação autônoma por IA. Teste ativo entra disparado pelo auditor, só em host do escopo declarado marcado como Autorizado, com limite de taxa e registro do que foi enviado (decisão de 11/12/2026: o responsável testa com autorização explícita).
 - Colaboração em tempo real ou designer visual de templates no plugin.
-- Cópia de código/regras GPL (`wappalyzer`, `whatweb`, `faraday`, `dradis`), restritivos (`sysreptor`), non-commercial (`caido-ai-driven`) ou sem licença (`deepbug`, `h1-caido`).
+- Cópia de código/regras GPL (`wappalyzer`, `whatweb`, `faraday`, `dradis`, `jxscout`), restritivos (`sysreptor`), non-commercial (`caido-ai-driven`) ou sem licença (`deepbug`, `h1-caido`).

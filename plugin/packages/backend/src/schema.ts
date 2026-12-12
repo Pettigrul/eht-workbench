@@ -90,6 +90,15 @@ export const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX IF NOT EXISTS idx_synapse_bundles_project ON synapse_bundles (caido_project_id, created_at);
     `,
   },
+  {
+    version: 5,
+    sql: `
+      -- Checklists aplicáveis ao trabalho (Web, API). Trabalhos existentes ficam com as duas.
+      ALTER TABLE engagements ADD COLUMN checklists_json TEXT NOT NULL DEFAULT '["web","api"]';
+      -- Nota curta do analista no formulário rápido de vulnerabilidade.
+      ALTER TABLE findings ADD COLUMN analyst_note TEXT NOT NULL DEFAULT '';
+    `,
+  },
 ];
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
 

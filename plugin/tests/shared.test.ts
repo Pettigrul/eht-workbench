@@ -82,7 +82,7 @@ test("texto revisado com segredo colado volta a ser sanitizado", () => {
 test("corte da captura deixa marcador visível", () => {
   const t = truncateWithMarker("x".repeat(120), 100);
   assert.equal(t.truncated, true);
-  assert.match(t.text, /\[TRUNCADO: 20 caractere\(s\) omitido\(s\) da captura\]$/);
+  assert.match(t.text, /\[TRUNCADO: 20 caracteres omitidos da captura\]$/);
   assert.equal(truncateWithMarker("curto", 100).truncated, false);
 });
 
@@ -149,7 +149,7 @@ test("conferências: falha sem vulnerabilidade, bloqueio sem limitação e vínc
   ).map((w) => w.message);
   assert.ok(warnings.some((m) => m.includes("falha identificada sem vulnerabilidade")));
   assert.ok(warnings.some((m) => m.includes("sem a limitação descrita")));
-  assert.ok(warnings.some((m) => m.includes("vínculo(s) apontam")));
+  assert.ok(warnings.some((m) => m.includes("para evidência ou teste que não existe mais")));
 });
 
 test("conferências: autoria não declarada gera aviso", () => {
@@ -321,4 +321,148 @@ test("host digitado com ou sem protocolo, porta e caminho", async () => {
   });
   assert.deepEqual(resolveHostInput(parseHostInput("novo.exemplo.test"), known), { host: "novo.exemplo.test", scheme: "https", port: 443 });
   assert.deepEqual(resolveHostInput(parseHostInput("novo.exemplo.test:80"), []), { host: "novo.exemplo.test", scheme: "http", port: 80 });
+});
+
+test("situação única cobre as nove combinações e mantém a gravada quando não muda", async () => {
+  const { CHECKLIST_SITUATIONS, applySituation, situationOf, deriveSpreadsheetStatus, normalizeExecution } = await import(
+    "../packages/shared/src/index.ts"
+  );
+  for (const st of CHECKLIST_SITUATIONS) {
+    const ex = applySituation({ ...base }, st);
+    assert.equal(situationOf(ex), st, st);
+    assert.ok(normalizeExecution(ex).ok, `combinação recusada: ${st}`);
+  }
+  assert.equal(deriveSpreadsheetStatus(applySituation({ ...base }, "Bloqueado")), "Parcial");
+  assert.equal(deriveSpreadsheetStatus(applySituation({ ...base }, "Fora de escopo")), "OOS");
+  // Falha encontrada no meio da execução continua parcial ao escolher Falha de novo.
+  const antigo: ChecklistExecution = { ...base, applicability: "applicable", executionStatus: "partial", outcome: "issue_found" };
+  assert.deepEqual(applySituation(antigo, "Falha"), antigo);
+});
+
+test("checklists Web e API escolhem os itens do catálogo", async () => {
+  const { catalogItemsFor } = await import("../packages/shared/src/index.ts");
+  const web = catalogItemsFor(["web"]);
+  const api = catalogItemsFor(["api"]);
+  assert.equal(web.length, 97);
+  assert.ok(api.every((i) => i.platform === "api" || i.code.startsWith("WSTG-")));
+  assert.equal(api.filter((i) => i.platform === "api").length, 10);
+  assert.ok(!api.some((i) => i.code === "WSTG-CLNT-01"), "XSS em DOM fica só na Web");
+  assert.ok(api.some((i) => i.code === "WSTG-ATHZ-04"), "IDOR vale para API");
+  assert.equal(catalogItemsFor(["web", "api"]).length, 107);
+  assert.equal(catalogItemsFor([]).length, 107, "lista vazia volta ao padrão");
+});
+
+test("confirmar vulnerabilidade exige os campos do relatório", async () => {
+  const { findingConfirmationProblems } = await import("../packages/shared/src/index.ts");
+  const rascunho = {
+    id: "f1",
+    caidoProjectId: "p",
+    sequenceNo: 1,
+    auditIssueRef: "",
+    title: "Acesso a contrato de outro cliente",
+    owaspClassification: "",
+    cwe: "",
+    criticality: "A definir" as const,
+    cvssScore: "",
+    cvssVector: "",
+    status: "Rascunho" as const,
+    description: "",
+    impact: "",
+    recommendation: "",
+    affectedAssets: "",
+    analystNote: "Troquei o id do contrato com o perfil Cliente e vi dados de outro cliente.",
+    linkedTestIds: [],
+    linkedEvidenceIds: ["ev-1"],
+    caidoFindingId: null,
+    updatedAt: "",
+    updatedBy: "",
+  };
+  assert.deepEqual(findingConfirmationProblems(rascunho), [], "rascunho não exige nada além do formulário rápido");
+  const faltas = findingConfirmationProblems({ ...rascunho, status: "Confirmada" });
+  assert.deepEqual(faltas, ["criticidade", "classificação OWASP", "descrição técnica", "impacto", "recomendação", "endpoint ou ativo afetado"]);
+  const completa = {
+    ...rascunho,
+    status: "Confirmada" as const,
+    criticality: "Alta" as const,
+    owaspClassification: "A01:2025 - Broken Access Control",
+    description: "d",
+    impact: "i",
+    recommendation: "r",
+    affectedAssets: "GET https://app.exemplo.test/api/v1/contratos/{id}",
+  };
+  assert.deepEqual(findingConfirmationProblems(completa), []);
+});
+
+test("situação repara combinação inconsistente gravada por versão antiga", async () => {
+  const { applySituation, normalizeExecution, situationOf } = await import("../packages/shared/src/index.ts");
+  const ruins: ChecklistExecution[] = [
+    { ...base, applicability: "applicable", executionStatus: "not_started", outcome: "issue_found" },
+    { ...base, applicability: "not_applicable", executionStatus: "not_started", outcome: "issue_found" },
+    { ...base, applicability: "applicable", executionStatus: "completed", outcome: "none" },
+  ];
+  for (const ex of ruins) {
+    assert.equal(normalizeExecution(ex).ok, false);
+    const fixed = applySituation(ex, situationOf(ex));
+    assert.ok(normalizeExecution(fixed).ok, `continua inconsistente: ${JSON.stringify(ex)}`);
+  }
+});
+
+test("conferências contam só os itens das checklists escolhidas", async () => {
+  const engagement = {
+    id: "e",
+    caidoProjectId: "p",
+    caidoProjectName: "p",
+    workName: "Trabalho sintético",
+    systemName: "Sistema sintético",
+    startDate: "",
+    endDate: "",
+    leadAuditor: "Auditor Sintético",
+    reviewer: "",
+    modality: "Caixa cinza" as const,
+    authorizationRef: "",
+    classification: "INTERNO" as const,
+    methodologyVersion: "",
+    hosts: [],
+    surfaces: [],
+    profiles: [],
+    reportStatus: "Rascunho" as const,
+    checklists: ["api" as const],
+    updatedAt: "",
+  };
+  const executions: ChecklistExecution[] = [
+    // XSS em DOM é só da Web: não deve gerar aviso num trabalho só de API.
+    { ...base, catalogItemId: "WSTG-v42-CLNT-01", applicability: "applicable", executionStatus: "completed", outcome: "issue_found" },
+  ];
+  const soApi = evaluateQualityGates(snap({ engagement, executions })).map((w) => w.message);
+  assert.ok(!soApi.some((m) => m.includes("falha identificada sem vulnerabilidade")));
+  const ambas = evaluateQualityGates(snap({ executions })).map((w) => w.message);
+  assert.ok(ambas.some((m) => m.includes("falha identificada sem vulnerabilidade")));
+});
+
+test("vulnerabilidade confirmada com detalhes faltando aparece na conferência", () => {
+  const confirmada = {
+    id: "f1",
+    caidoProjectId: "p",
+    sequenceNo: 1,
+    auditIssueRef: "",
+    title: "Acesso a contrato de outro cliente",
+    owaspClassification: "",
+    cwe: "",
+    criticality: "Alta" as const,
+    cvssScore: "",
+    cvssVector: "",
+    status: "Confirmada" as const,
+    description: "",
+    impact: "",
+    recommendation: "",
+    affectedAssets: "",
+    analystNote: "",
+    linkedTestIds: [],
+    linkedEvidenceIds: [],
+    caidoFindingId: null,
+    updatedAt: "",
+    updatedBy: "",
+  };
+  const msgs = evaluateQualityGates(snap({ findings: [confirmada] })).map((w) => w.message);
+  assert.ok(msgs.some((m) => m.includes("1 vulnerabilidade confirmada está com detalhes faltando")));
 });

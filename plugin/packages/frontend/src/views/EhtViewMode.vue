@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import type { EditorView } from "@codemirror/view";
 import type { ResponseFull } from "@caido/sdk-frontend";
-import { sanitizeHttpText } from "@eht/shared";
+import { sanitizeHttpText, qtd } from "@eht/shared";
 
 const props = defineProps<{
   response: ResponseFull;
@@ -21,7 +21,7 @@ const preview = computed(() => {
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
       <strong style="font-family: 'BV Leve Titulos', Inter, Arial, sans-serif;">Prévia sanitizada de evidência (EHT)</strong>
       <span style="opacity: 0.78; font-size: 12px;">
-        Status HTTP {{ props.response.statusCode }} · {{ preview.redactionsCount }} dado(s) sensível(is) ocultado(s)
+        Status HTTP {{ props.response.statusCode }}. {{ qtd(preview.redactionsCount, "dado sensível ocultado", "dados sensíveis ocultados") }}
       </span>
     </div>
     <pre style="white-space: pre-wrap; font-family: Consolas, ui-monospace, monospace; font-size: 12px; padding: 10px; border-radius: 6px; border: 1px solid rgba(140,174,226,0.28);">{{ preview.sanitized || "(Sem conteúdo de resposta)" }}</pre>

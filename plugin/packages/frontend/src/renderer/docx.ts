@@ -16,7 +16,8 @@ import {
   WidthType,
 } from "docx";
 import {
-  DEFAULT_CATALOG,
+  catalogItemsFor,
+  checklistLabel,
   deriveSpreadsheetStatus,
   type ChecklistExecution,
   type Criticality,
@@ -57,6 +58,8 @@ function criticalityStyle(crit: Criticality): { fill: string; text: string } {
       return { fill: "F4A800", text: "333333" };
     case "Baixa":
       return { fill: "FBF3E3", text: "7B4700" };
+    case "A definir":
+      return { fill: "F2F2F2", text: "333333" };
     default:
       return { fill: BV_MIST_20, text: BV_ATLANTIC };
   }
@@ -142,13 +145,15 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
   const execMap = new Map<string, ChecklistExecution>(snapshot.executions.map((ex) => [ex.catalogItemId, ex]));
 
   // Contagem por criticidade
-  const critOrder: Criticality[] = ["Crítica", "Alta", "Média", "Baixa", "Informativa"];
-  const critCounts: Record<Criticality, number> = { Crítica: 0, Alta: 0, Média: 0, Baixa: 0, Informativa: 0 };
+  const critCounts: Record<Criticality, number> = { Crítica: 0, Alta: 0, Média: 0, Baixa: 0, Informativa: 0, "A definir": 0 };
   for (const f of activeFindings) critCounts[f.criticality]++;
+  // "A definir" só aparece no quadro quando existe.
+  const critOrder: Criticality[] = ["Crítica", "Alta", "Média", "Baixa", "Informativa"];
+  if (critCounts["A definir"] > 0) critOrder.push("A definir");
 
   // Cobertura por categoria
   const catStats = new Map<string, { name: string; total: number; ok: number; fail: number; na: number; pending: number }>();
-  for (const item of DEFAULT_CATALOG.items) {
+  for (const item of catalogItemsFor(snapshot.engagement?.checklists)) {
     let entry = catStats.get(item.categoryCode);
     if (!entry) {
       entry = { name: `${item.categoryName} (${item.categoryCode})`, total: 0, ok: 0, fail: 0, na: 0, pending: 0 };
@@ -242,7 +247,7 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
     headingSection("1. Resumo das vulnerabilidades identificadas"),
     bodyParagraph(
       activeFindings.length > 0
-        ? `Foram consolidados ${activeFindings.length} apontamento(s) ativo(s) durante a avaliação de ${systemTitle}. A distribuição por criticidade está resumida na tabela abaixo.`
+        ? `${activeFindings.length === 1 ? "Foi consolidado 1 apontamento ativo" : `Foram consolidados ${activeFindings.length} apontamentos ativos`} durante a avaliação de ${systemTitle}. A distribuição por criticidade está resumida na tabela abaixo.`
         : `Não foram registradas vulnerabilidades confirmadas nas condições e no escopo avaliados durante o período do teste.`,
     ),
 
@@ -503,7 +508,7 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
   }
 
   // 3. Cobertura metodológica OWASP WSTG + API
-  children.push(headingSection("3. Cobertura metodológica (OWASP WSTG v4.2 e API)"));
+  children.push(headingSection(`3. Cobertura metodológica (${checklistLabel(snapshot.engagement?.checklists)})`));
   children.push(
     bodyParagraph(
       "O quadro abaixo consolida o andamento dos cenários metodológicos avaliados no escopo conhecido do trabalho. A ausência de falhas em um cenário reflete apenas as condições efetivamente testadas.",

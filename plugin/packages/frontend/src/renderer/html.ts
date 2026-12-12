@@ -1,5 +1,6 @@
 import {
-  DEFAULT_CATALOG,
+  catalogItemsFor,
+  checklistLabel,
   deriveSpreadsheetStatus,
   escapeHtml,
   type ChecklistExecution,
@@ -20,6 +21,8 @@ function critBadgeClass(c: Criticality): string {
       return "badge-media";
     case "Baixa":
       return "badge-baixa";
+    case "A definir":
+      return "badge-neutral";
     default:
       return "badge-info";
   }
@@ -36,11 +39,12 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
   const systemTitle = eng?.systemName.trim() || "Aplicação avaliada";
   const classification = eng?.classification ?? "CONFIDENCIAL";
 
-  const critCounts: Record<Criticality, number> = { Crítica: 0, Alta: 0, Média: 0, Baixa: 0, Informativa: 0 };
+  const critCounts: Record<Criticality, number> = { Crítica: 0, Alta: 0, Média: 0, Baixa: 0, Informativa: 0, "A definir": 0 };
+  const checklistItems = catalogItemsFor(snapshot.engagement?.checklists);
   for (const f of activeFindings) critCounts[f.criticality]++;
 
   let evaluatedCount = 0;
-  const checklistRowsHtml = DEFAULT_CATALOG.items
+  const checklistRowsHtml = checklistItems
     .map((item) => {
       const ex = execMap.get(item.id);
       const st = deriveSpreadsheetStatus(ex);
@@ -223,6 +227,7 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
     .badge-media { background: var(--bv-warn-strong); color: var(--bv-n800); }
     .badge-baixa, .st-warn { background: var(--bv-warn-bg); color: var(--bv-warn-fg); }
     .badge-info { background: var(--bv-mist-20); color: var(--bv-atlantic); }
+    .badge-neutral { background: #F2F2F2; color: #333333; }
     .st-ok { background: var(--bv-ok-bg); color: var(--bv-ok-fg); }
     .st-neutral { background: var(--bv-n50); color: var(--bv-n600); }
     .evidence-box {
@@ -311,13 +316,14 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
       <div class="kpi"><div class="num">${critCounts["Média"]}</div><div class="lbl">Média</div></div>
       <div class="kpi"><div class="num">${critCounts["Baixa"]}</div><div class="lbl">Baixa</div></div>
       <div class="kpi"><div class="num">${critCounts["Informativa"]}</div><div class="lbl">Informativa</div></div>
-      <div class="kpi"><div class="num">${evaluatedCount}/${DEFAULT_CATALOG.items.length}</div><div class="lbl">Checklist avaliada</div></div>
+      ${critCounts["A definir"] > 0 ? `<div class="kpi"><div class="num">${critCounts["A definir"]}</div><div class="lbl">A definir</div></div>` : ""}
+      <div class="kpi"><div class="num">${evaluatedCount}/${checklistItems.length}</div><div class="lbl">Checklist avaliada</div></div>
     </section>
 
     <h2>Vulnerabilidades identificadas</h2>
     ${findingsHtml}
 
-    <h2>Checklist OWASP WSTG v4.2 e API</h2>
+    <h2>Checklist ${escapeHtml(checklistLabel(snapshot.engagement?.checklists))}</h2>
     <table>
       <thead>
         <tr>

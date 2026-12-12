@@ -56,7 +56,7 @@ export const init = (sdk: FrontendSDK) => {
         }
         const res = await sdk.backend.addRequestsToQueue(ids);
         if (res.kind === "Ok") {
-          sdk.window.showToast(`${res.value.added} requisição(ões) enviada(s) para a fila de análise.`, { variant: "success" });
+          sdk.window.showToast(`${res.value.added === 1 ? "1 requisição enviada" : `${res.value.added} requisições enviadas`} para a fila de análise.`, { variant: "success" });
         } else {
           sdk.window.showToast(res.error, { variant: "error" });
         }

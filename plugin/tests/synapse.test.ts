@@ -263,3 +263,34 @@ test("nome do perfil na evidência passa pela sanitização", () => {
   const r = buildSynapseBundle(snap({ evidences: [ev] }), opts({ evidenceIds: ["ev-1"] }));
   assert.ok(!file(r, "evidencias/indice.json").includes("fulano.ficticio@exemplo.test"));
 });
+
+test("bundle leva só os itens das checklists escolhidas", () => {
+  const r = buildSynapseBundle(snap({ engagement: engagement(["app.exemplo.test"], { checklists: ["api"] }) }), opts());
+  const checklist = JSON.parse(file(r, "checklist.json"));
+  assert.deepEqual(checklist.checklists, ["api"]);
+  assert.equal(checklist.items.length, r.counts.checklistItems);
+  assert.ok(checklist.items.length < 107 && checklist.items.some((i: { code: string }) => i.code === "INST-API-01"));
+});
+
+test("vínculo de evidência no bundle ignora itens fora das checklists escolhidas", () => {
+  const ex = (catalogItemId: string) => ({
+    catalogItemId,
+    applicability: "applicable" as const,
+    executionStatus: "completed" as const,
+    outcome: "no_issue_observed" as const,
+    justification: "",
+    limitations: "",
+    evidenceNotes: "",
+    linkedEvidenceIds: ["ev-1"],
+    updatedAt: "",
+    updatedBy: "",
+  });
+  const s = snap({
+    engagement: engagement(["app.exemplo.test"], { checklists: ["api"] }),
+    evidences: [evidence("ev-1", "GET / HTTP/1.1")],
+    executions: [ex("WSTG-v42-CLNT-01"), ex("WSTG-v42-ATHZ-04")],
+  });
+  const r = buildSynapseBundle(s, opts({ evidenceIds: ["ev-1"] }));
+  const idx = JSON.parse(file(r, "evidencias/indice.json")).items;
+  assert.deepEqual(idx[0].linkedCatalogItemIds, ["WSTG-v42-ATHZ-04"]);
+});

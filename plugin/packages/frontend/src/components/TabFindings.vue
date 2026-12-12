@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import {
-  OWASP_CLASSIFICATIONS,
+  OWASP_CLASSIFICATION_OPTIONS,
+  findingConfirmationProblems,
   type Criticality,
   type EndpointRecord,
   type EvidenceRecord,
@@ -29,7 +30,7 @@ const selectedId = ref<string>("");
 const saving = ref(false);
 const creatingNative = ref(false);
 
-const critRank: Record<Criticality, number> = { Crítica: 0, Alta: 1, Média: 2, Baixa: 3, Informativa: 4 };
+const critRank: Record<Criticality, number> = { Crítica: 0, Alta: 1, Média: 2, Baixa: 3, Informativa: 4, "A definir": 5 };
 
 const sortedFindings = computed(() =>
   [...props.findings].sort((a, b) => {
@@ -45,9 +46,9 @@ function emptyFinding(): FindingRecord {
     sequenceNo: 0,
     auditIssueRef: "",
     title: "",
-    owaspClassification: OWASP_CLASSIFICATIONS[0],
+    owaspClassification: "",
     cwe: "",
-    criticality: "Média",
+    criticality: "A definir",
     cvssScore: "",
     cvssVector: "",
     // Toda vulnerabilidade nasce como rascunho; a confirmação é decisão explícita do auditor.
@@ -56,6 +57,7 @@ function emptyFinding(): FindingRecord {
     impact: "",
     recommendation: "",
     affectedAssets: "",
+    analystNote: "",
     linkedTestIds: [],
     linkedEvidenceIds: [],
     caidoFindingId: null,
@@ -88,6 +90,7 @@ function startNewFinding(seed?: FindingSeed): void {
     if (seed.evidenceIds) form.linkedEvidenceIds = [...seed.evidenceIds];
     if (seed.affectedAssets) form.affectedAssets = seed.affectedAssets;
     if (seed.description) form.description = seed.description;
+    if (seed.analystNote) form.analystNote = seed.analystNote;
   }
 }
 
@@ -148,13 +151,34 @@ watch(
   { immediate: true },
 );
 
-function critBadgeClass(c: Criticality): string {
-  if (c === "Crítica") return "eht-badge--critica";
-  if (c === "Alta") return "eht-badge--alta";
-  if (c === "Média") return "eht-badge--media";
-  if (c === "Baixa") return "eht-badge--baixa";
-  return "eht-badge--info";
+function critClass(c: Criticality): string {
+  if (c === "Crítica") return "eht-status--critical";
+  if (c === "Alta") return "eht-status--fail";
+  if (c === "Média") return "eht-status--warn";
+  if (c === "Baixa") return "eht-status--low";
+  if (c === "Informativa") return "eht-status--info";
+  return "eht-status--none";
 }
+
+// Classificação de 2021 gravada antes continua aparecendo na lista, para não sumir ao editar.
+const owaspOptions = computed(() => {
+  const list: string[] = [...OWASP_CLASSIFICATION_OPTIONS];
+  if (form.owaspClassification && !list.includes(form.owaspClassification)) list.unshift(form.owaspClassification);
+  return list;
+});
+
+// Formulário rápido em cima; o resto fica em "Detalhes para confirmar".
+const detailsOpen = ref(false);
+const confirmationMissing = computed(() => findingConfirmationProblems({ ...form, status: "Confirmada" }));
+watch(
+  () => [form.id, form.status] as const,
+  () => {
+    if (form.status === "Confirmada" || form.description.trim() || form.impact.trim() || form.recommendation.trim()) {
+      detailsOpen.value = true;
+    }
+  },
+  { immediate: true },
+);
 
 function toggleEvidence(evId: string): void {
   const idx = form.linkedEvidenceIds.indexOf(evId);
@@ -253,9 +277,9 @@ async function pushToNativeFindings(): Promise<void> {
             <div style="font-weight: 700; font-size: 13px;">
               {{ f.auditIssueRef ? `${f.auditIssueRef} — ` : "" }}{{ f.title }}
             </div>
-            <div class="eht-note" style="margin-top: 2px;">{{ f.cwe || "Sem CWE" }} · {{ f.status }}</div>
+            <div class="eht-note" style="margin-top: 2px;">{{ f.status }}{{ f.cwe ? `, ${f.cwe}` : "" }}</div>
           </div>
-          <span class="eht-badge" :class="critBadgeClass(f.criticality)">{{ f.criticality }}</span>
+          <span class="eht-status" :class="critClass(f.criticality)">{{ f.criticality }}</span>
         </button>
       </div>
     </div>
@@ -265,7 +289,7 @@ async function pushToNativeFindings(): Promise<void> {
         <div class="eht-section-head">
           <h3 class="eht-section-title">
             {{ form.id ? "Editar vulnerabilidade" : "Nova vulnerabilidade" }}
-            <span v-if="isDirty" class="eht-badge eht-badge--parcial" style="margin-left: 8px;">Alterações não salvas</span>
+            <span v-if="isDirty" class="eht-dirty">Alterações não salvas</span>
           </h3>
           <div style="display: flex; gap: 8px;">
             <button
@@ -296,31 +320,16 @@ async function pushToNativeFindings(): Promise<void> {
           Última alteração por {{ form.updatedBy || "autor não declarado" }} em {{ new Date(form.updatedAt).toLocaleString("pt-BR") }}.
         </p>
 
-        <div class="eht-grid-3" style="margin-bottom: 12px;">
-          <div class="eht-field">
-            <label class="eht-label">Ponto de auditoria (opcional)</label>
-            <input v-model="form.auditIssueRef" class="eht-input" placeholder="Ex.: Ponto 01 de auditoria" />
-          </div>
-          <div class="eht-field" style="grid-column: span 2;">
-            <label class="eht-label">Nome da vulnerabilidade</label>
-            <input v-model="form.title" class="eht-input" placeholder="Ex.: Acesso indevido a dados de outros usuários (IDOR / BOLA)" />
-          </div>
+        <div class="eht-field" style="margin-bottom: 12px;">
+          <label class="eht-label">Nome da vulnerabilidade</label>
+          <input v-model="form.title" class="eht-input" placeholder="Ex.: Acesso a contrato de outro cliente" />
         </div>
 
-        <div class="eht-grid-4" style="margin-bottom: 12px;">
-          <div class="eht-field" style="grid-column: span 2;">
-            <label class="eht-label">Classificação OWASP</label>
-            <select v-model="form.owaspClassification" class="eht-select">
-              <option v-for="c in OWASP_CLASSIFICATIONS" :key="c" :value="c">{{ c }}</option>
-            </select>
-          </div>
+        <div class="eht-grid-3" style="margin-bottom: 12px;">
           <div class="eht-field">
-            <label class="eht-label">CWE</label>
-            <input v-model="form.cwe" class="eht-input" placeholder="Ex.: CWE-639" />
-          </div>
-          <div class="eht-field">
-            <label class="eht-label">Criticidade institucional</label>
+            <label class="eht-label">Criticidade</label>
             <select v-model="form.criticality" class="eht-select">
+              <option value="A definir">A definir</option>
               <option value="Crítica">Crítica</option>
               <option value="Alta">Alta</option>
               <option value="Média">Média</option>
@@ -328,9 +337,6 @@ async function pushToNativeFindings(): Promise<void> {
               <option value="Informativa">Informativa</option>
             </select>
           </div>
-        </div>
-
-        <div class="eht-grid-3" style="margin-bottom: 12px;">
           <div class="eht-field">
             <label class="eht-label">Situação</label>
             <select v-model="form.status" class="eht-select">
@@ -341,38 +347,45 @@ async function pushToNativeFindings(): Promise<void> {
             </select>
           </div>
           <div class="eht-field">
-            <label class="eht-label">CVSS (opcional)</label>
-            <input v-model="form.cvssScore" class="eht-input" placeholder="Ex.: 7.5" />
-          </div>
-          <div class="eht-field">
-            <label class="eht-label">Vetor CVSS (opcional)</label>
-            <input v-model="form.cvssVector" class="eht-input" placeholder="CVSS:4.0/..." />
+            <label class="eht-label">Ponto de auditoria (opcional)</label>
+            <input v-model="form.auditIssueRef" class="eht-input" placeholder="Ex.: Ponto 01" />
           </div>
         </div>
 
+        <p v-if="form.linkedTestIds.length > 0" class="eht-note" style="margin: 0 0 12px 0;">
+          Item da checklist: <span class="eht-mono">{{ form.linkedTestIds.join(", ") }}</span>
+        </p>
+
         <div class="eht-field" style="margin-bottom: 12px;">
-          <label class="eht-label">Descrição técnica</label>
+          <label class="eht-label">Nota do analista</label>
           <textarea
-            v-model="form.description"
+            v-model="form.analystNote"
             class="eht-textarea"
-            rows="4"
-            placeholder="Descreva o cenário reproduzido, parâmetros manipulados e resposta obtida."
+            rows="3"
+            placeholder="O que você fez, com qual perfil e o que viu."
           ></textarea>
         </div>
 
-        <div class="eht-grid-2" style="margin-bottom: 12px;">
-          <div class="eht-field">
-            <label class="eht-label">Impacto</label>
-            <textarea v-model="form.impact" class="eht-textarea" rows="3" placeholder="Impacto técnico e de negócio."></textarea>
-          </div>
-          <div class="eht-field">
-            <label class="eht-label">Recomendação</label>
-            <textarea v-model="form.recommendation" class="eht-textarea" rows="3" placeholder="Ação corretiva sugerida."></textarea>
+        <div v-if="props.evidences.length > 0" class="eht-field" style="margin-bottom: 12px;">
+          <label class="eht-label">Evidências vinculadas</label>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <label
+              v-for="ev in props.evidences"
+              :key="ev.id"
+              style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 8px; border: 1px solid rgba(140,174,226,0.3); border-radius: 4px; cursor: pointer;"
+            >
+              <input
+                type="checkbox"
+                :checked="form.linkedEvidenceIds.includes(ev.id)"
+                @change="toggleEvidence(ev.id)"
+              />
+              {{ ev.title }}
+            </label>
           </div>
         </div>
 
-        <div class="eht-field" style="margin-bottom: 12px;">
-          <label class="eht-label">Endpoints / Ativos afetados</label>
+        <div class="eht-field" style="margin-bottom: 14px;">
+          <label class="eht-label">Endpoints ou ativos afetados</label>
           <textarea
             v-model="form.affectedAssets"
             class="eht-textarea eht-mono"
@@ -392,23 +405,58 @@ async function pushToNativeFindings(): Promise<void> {
           </div>
         </div>
 
-        <div v-if="props.evidences.length > 0" class="eht-field">
-          <label class="eht-label">Evidências sanitizadas vinculadas</label>
-          <div style="display: flex; flex-wrap: wrap; gap: 6px;">
-            <label
-              v-for="ev in props.evidences"
-              :key="ev.id"
-              style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 8px; border: 1px solid rgba(140,174,226,0.3); border-radius: 6px; cursor: pointer;"
-            >
-              <input
-                type="checkbox"
-                :checked="form.linkedEvidenceIds.includes(ev.id)"
-                @change="toggleEvidence(ev.id)"
-              />
-              {{ ev.title }}
-            </label>
+        <details class="eht-details" :open="detailsOpen" @toggle="detailsOpen = ($event.target as HTMLDetailsElement).open">
+          <summary>
+            Detalhes para confirmar
+            <span v-if="confirmationMissing.length > 0" class="eht-note" style="margin-left: 6px;">
+              Falta: {{ confirmationMissing.join(", ") }}.
+            </span>
+          </summary>
+
+          <div class="eht-grid-4" style="margin: 12px 0;">
+            <div class="eht-field" style="grid-column: span 2;">
+              <label class="eht-label">Classificação OWASP</label>
+              <select v-model="form.owaspClassification" class="eht-select">
+                <option value="">A definir</option>
+                <option v-for="c in owaspOptions" :key="c" :value="c">{{ c }}</option>
+              </select>
+            </div>
+            <div class="eht-field">
+              <label class="eht-label">CWE (opcional)</label>
+              <input v-model="form.cwe" class="eht-input" placeholder="Ex.: CWE-639" />
+            </div>
+            <div class="eht-field">
+              <label class="eht-label">CVSS (opcional)</label>
+              <input v-model="form.cvssScore" class="eht-input" placeholder="Ex.: 7.5" />
+            </div>
           </div>
-        </div>
+
+          <div class="eht-field" style="margin-bottom: 12px;">
+            <label class="eht-label">Vetor CVSS (opcional)</label>
+            <input v-model="form.cvssVector" class="eht-input" placeholder="CVSS:4.0/..." />
+          </div>
+
+          <div class="eht-field" style="margin-bottom: 12px;">
+            <label class="eht-label">Descrição técnica</label>
+            <textarea
+              v-model="form.description"
+              class="eht-textarea"
+              rows="4"
+              placeholder="Cenário reproduzido, parâmetros manipulados e resposta obtida."
+            ></textarea>
+          </div>
+
+          <div class="eht-grid-2">
+            <div class="eht-field">
+              <label class="eht-label">Impacto</label>
+              <textarea v-model="form.impact" class="eht-textarea" rows="3" placeholder="Impacto técnico e de negócio."></textarea>
+            </div>
+            <div class="eht-field">
+              <label class="eht-label">Recomendação</label>
+              <textarea v-model="form.recommendation" class="eht-textarea" rows="3" placeholder="Ação corretiva sugerida."></textarea>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
   </div>

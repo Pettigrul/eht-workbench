@@ -86,6 +86,12 @@ function parseJsonArray<T>(raw: unknown): T[] {
 }
 
 // Escopo que o auditor declarou no cadastro do alvo (hosts e superfícies aplicáveis).
+function parseChecklists(raw: unknown): Engagement["checklists"] {
+  const list = safeJsonParse<unknown[]>(String(raw ?? ""), []);
+  const valid = (Array.isArray(list) ? list : []).filter((k): k is "web" | "api" => k === "web" || k === "api");
+  return valid.length > 0 ? Array.from(new Set(valid)) : ["web", "api"];
+}
+
 export async function loadDeclaredScope(db: Database, projectId: string): Promise<string[]> {
   const row = await (
     await db.prepare("SELECT hosts_json, surfaces_json FROM engagements WHERE caido_project_id = ?;")
@@ -147,6 +153,7 @@ export function buildDefaultEngagement(projectId: string, projectName: string): 
     ],
     profiles: [{ id: "prof-1", role: "", username: "", credentialOrigin: "", privilegeLevel: "" }],
     reportStatus: "Rascunho",
+    checklists: ["web", "api"],
     updatedAt: now.toISOString(),
   };
 }
@@ -202,6 +209,7 @@ export async function loadWorkspaceSnapshot(
         surfaces: safeJsonParse(String(engRow.surfaces_json), []),
         profiles: safeJsonParse(String(engRow.profiles_json), []),
         reportStatus: String(engRow.report_status) === "Final" ? "Final" : "Rascunho",
+        checklists: parseChecklists(engRow.checklists_json),
         updatedAt: String(engRow.updated_at),
       }
     : buildDefaultEngagement(projectId, projectName ?? "");
@@ -303,6 +311,7 @@ export async function loadWorkspaceSnapshot(
     impact: String(r.impact),
     recommendation: String(r.recommendation),
     affectedAssets: String(r.affected_assets),
+    analystNote: String(r.analyst_note ?? ""),
     linkedTestIds: safeJsonParse(String(r.linked_test_ids_json), []),
     linkedEvidenceIds: safeJsonParse(String(r.linked_evidence_ids_json), []),
     caidoFindingId: r.caido_finding_id ? String(r.caido_finding_id) : null,

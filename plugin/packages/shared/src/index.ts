@@ -1,6 +1,7 @@
 import type { DefinePluginPackageSpec } from "@caido/sdk-shared";
 import { z } from "zod";
 import rawCatalog from "./catalog.json" with { type: "json" };
+import { qtd } from "./scope.ts";
 
 // Desabilita probe eval/new Function no Zod v4 para compatibilidade estrita com CSP.
 z.config({ jitless: true });
@@ -40,6 +41,8 @@ export type MethodologyCatalog = z.infer<typeof CatalogSchema>;
 
 export const DEFAULT_CATALOG: MethodologyCatalog = CatalogSchema.parse(rawCatalog);
 
+// Classificações aceitas. As de 2021 continuam válidas para dados antigos, mas não aparecem
+// como opção nova: o banco adota a versão mais atual do OWASP Top 10.
 export const OWASP_CLASSIFICATIONS = [
   "A01:2021 - Broken Access Control",
   "A02:2021 - Cryptographic Failures",
@@ -72,6 +75,44 @@ export const OWASP_CLASSIFICATIONS = [
   "API9:2023 - Improper Inventory Management",
   "API10:2023 - Unsafe Consumption of APIs",
 ] as const;
+export const OWASP_CLASSIFICATION_OPTIONS = OWASP_CLASSIFICATIONS.filter((c) => !c.includes(":2021"));
+
+// ---------- Checklists ----------
+// Web: os 97 itens do WSTG. API: os itens complementares de API e os itens do WSTG que valem
+// para API sem navegador. Mobile, Wi-Fi e Active Directory estão planejados.
+export type ChecklistKind = "web" | "api";
+export const CHECKLIST_KINDS: Array<{ id: ChecklistKind | "mobile" | "wifi" | "ad"; label: string; available: boolean }> = [
+  { id: "web", label: "Web", available: true },
+  { id: "api", label: "API", available: true },
+  { id: "mobile", label: "Mobile", available: false },
+  { id: "wifi", label: "Wi-Fi", available: false },
+  { id: "ad", label: "Active Directory", available: false },
+];
+const WSTG_ALSO_API = new Set(
+  (
+    "INFO-02 INFO-06 INFO-08 INFO-10 CONF-02 CONF-05 CONF-06 CONF-07 CONF-11 IDNT-01 IDNT-04 " +
+    "ATHN-01 ATHN-02 ATHN-03 ATHN-04 ATHN-07 ATHN-09 ATHZ-01 ATHZ-02 ATHZ-03 ATHZ-04 " +
+    "SESS-01 SESS-04 SESS-07 SESS-09 INPV-03 INPV-04 INPV-05 INPV-06 INPV-07 INPV-09 INPV-11 INPV-12 " +
+    "INPV-15 INPV-17 INPV-18 INPV-19 ERRH-01 ERRH-02 CRYP-01 CRYP-02 CRYP-03 CRYP-04 " +
+    "BUSL-01 BUSL-02 BUSL-03 BUSL-04 BUSL-05 BUSL-06 BUSL-07 BUSL-08 BUSL-09 CLNT-07 APIT-01"
+  )
+    .split(" ")
+    .map((c) => `WSTG-${c}`),
+);
+export function itemChecklists(item: CatalogItem): ChecklistKind[] {
+  if (item.platform === "api") return ["api"];
+  return WSTG_ALSO_API.has(item.code) ? ["web", "api"] : ["web"];
+}
+export function checklistLabel(kinds: readonly ChecklistKind[] | undefined | null): string {
+  const k = kinds && kinds.length > 0 ? kinds : ["web", "api"];
+  if (k.includes("web") && k.includes("api")) return "OWASP WSTG v4.2 e API";
+  return k.includes("api") ? "API (OWASP API Top 10:2023 e WSTG)" : "OWASP WSTG v4.2";
+}
+
+export function catalogItemsFor(kinds: readonly ChecklistKind[] | undefined | null): CatalogItem[] {
+  const want = kinds && kinds.length > 0 ? kinds : (["web", "api"] as ChecklistKind[]);
+  return DEFAULT_CATALOG.items.filter((it) => itemChecklists(it).some((k) => want.includes(k)));
+}
 
 export const TargetHostSchema = z.object({
   id: z.string(),
@@ -116,6 +157,8 @@ export const EngagementSchema = z.object({
   profiles: z.array(AccessProfileSchema),
   // Situação declarada do relatório. Enquanto for "Rascunho", os entregáveis saem marcados como rascunho.
   reportStatus: z.enum(["Rascunho", "Final"]).default("Rascunho"),
+  // Checklists aplicáveis ao trabalho. Backups antigos entram com as duas.
+  checklists: z.array(z.enum(["web", "api"])).min(1).default(["web", "api"]),
   updatedAt: z.string(),
 });
 
@@ -217,7 +260,9 @@ export function deriveSpreadsheetStatus(exec: ChecklistExecution | undefined): S
   return "Pendente";
 }
 
-export const CriticalitySchema = z.enum(["Crítica", "Alta", "Média", "Baixa", "Informativa"]);
+// "A definir": vulnerabilidade registrada no formulário rápido, antes de o analista fechar a criticidade.
+export const CriticalitySchema = z.enum(["Crítica", "Alta", "Média", "Baixa", "Informativa", "A definir"]);
+export const CRITICALITY_ORDER = ["Crítica", "Alta", "Média", "Baixa", "Informativa", "A definir"] as const;
 export type Criticality = z.infer<typeof CriticalitySchema>;
 
 export const FindingStatusSchema = z.enum(["Rascunho", "Confirmada", "Falso positivo", "Rejeitada"]);
@@ -239,6 +284,8 @@ export const FindingRecordSchema = z.object({
   impact: z.string(),
   recommendation: z.string(),
   affectedAssets: z.string(),
+  // Nota curta do analista no formulário rápido: o que fez, com qual perfil, o que viu.
+  analystNote: z.string().default(""),
   linkedTestIds: z.array(z.string()),
   linkedEvidenceIds: z.array(z.string()),
   caidoFindingId: z.string().nullable(),
@@ -254,7 +301,7 @@ export const SyncStatusSchema = z.object({
 });
 export type SyncStatus = z.infer<typeof SyncStatusSchema>;
 
-export const SNAPSHOT_SCHEMA_VERSION = "1.1";
+export const SNAPSHOT_SCHEMA_VERSION = "1.2";
 
 export const WorkspaceSnapshotSchema = z.object({
   schemaVersion: z.string(),
@@ -346,6 +393,8 @@ export type FindingSeed = {
   evidenceIds?: string[];
   affectedAssets?: string;
   description?: string;
+  // Nota curta do analista (anotações da fila). A descrição técnica vai em description.
+  analystNote?: string;
 };
 
 export type ImportInspection = {
@@ -359,6 +408,69 @@ export type ImportInspection = {
 // Regras de coerência de uma execução da checklist. Devolve a execução normalizada
 // ou a mensagem que explica a contradição. "A avaliar" com execução iniciada passa
 // a "Aplicável", porque o auditor já decidiu testar o item.
+// ---------- Situação do item ----------
+// Um campo na tela; aplicabilidade, execução e resultado continuam guardados como antes.
+export const CHECKLIST_SITUATIONS = [
+  "Pendente",
+  "Em andamento",
+  "Parcial",
+  "Ok",
+  "Falha",
+  "Inconclusivo",
+  "Bloqueado",
+  "N/A",
+  "Fora de escopo",
+] as const;
+export type ChecklistSituation = (typeof CHECKLIST_SITUATIONS)[number];
+
+export function situationOf(ex: ChecklistExecution | undefined): ChecklistSituation {
+  if (!ex) return "Pendente";
+  if (ex.applicability === "out_of_scope") return "Fora de escopo";
+  if (ex.applicability === "not_applicable") return "N/A";
+  if (ex.outcome === "issue_found") return "Falha";
+  if (ex.outcome === "inconclusive") return "Inconclusivo";
+  if (ex.executionStatus === "completed" && ex.outcome === "no_issue_observed") return "Ok";
+  if (ex.executionStatus === "blocked") return "Bloqueado";
+  if (ex.executionStatus === "partial") return "Parcial";
+  if (ex.executionStatus === "in_progress") return "Em andamento";
+  return "Pendente";
+}
+
+const SITUATION_FIELDS: Record<ChecklistSituation, Pick<ChecklistExecution, "applicability" | "executionStatus" | "outcome">> = {
+  Pendente: { applicability: "to_evaluate", executionStatus: "not_started", outcome: "none" },
+  "Em andamento": { applicability: "applicable", executionStatus: "in_progress", outcome: "none" },
+  Parcial: { applicability: "applicable", executionStatus: "partial", outcome: "none" },
+  Ok: { applicability: "applicable", executionStatus: "completed", outcome: "no_issue_observed" },
+  Falha: { applicability: "applicable", executionStatus: "completed", outcome: "issue_found" },
+  Inconclusivo: { applicability: "applicable", executionStatus: "completed", outcome: "inconclusive" },
+  Bloqueado: { applicability: "applicable", executionStatus: "blocked", outcome: "none" },
+  "N/A": { applicability: "not_applicable", executionStatus: "not_started", outcome: "none" },
+  "Fora de escopo": { applicability: "out_of_scope", executionStatus: "not_started", outcome: "none" },
+};
+
+export function applySituation(ex: ChecklistExecution, situation: ChecklistSituation): ChecklistExecution {
+  // Mesma situação e combinação válida: mantém os campos como estão (por exemplo, falha achada
+  // no meio da execução). Combinação inconsistente gravada por versão antiga é refeita.
+  if (situationOf(ex) === situation && normalizeExecution(ex).ok) return { ...ex };
+  return { ...ex, ...SITUATION_FIELDS[situation] };
+}
+
+// ---------- Confirmação de vulnerabilidade ----------
+// O formulário rápido aceita rascunho só com título, evidência e nota. Para confirmar, o
+// relatório precisa do resto.
+export function findingConfirmationProblems(f: FindingRecord): string[] {
+  if (f.status !== "Confirmada") return [];
+  const missing: string[] = [];
+  if (f.criticality === "A definir") missing.push("criticidade");
+  if (!f.owaspClassification.trim()) missing.push("classificação OWASP");
+  if (!f.description.trim()) missing.push("descrição técnica");
+  if (!f.impact.trim()) missing.push("impacto");
+  if (!f.recommendation.trim()) missing.push("recomendação");
+  if (!f.affectedAssets.trim()) missing.push("endpoint ou ativo afetado");
+  if (f.linkedEvidenceIds.length === 0) missing.push("evidência vinculada");
+  return missing;
+}
+
 export function normalizeExecution(ex: ChecklistExecution): { ok: true; value: ChecklistExecution } | { ok: false; error: string } {
   const value: ChecklistExecution = { ...ex };
   const excluded = value.applicability === "not_applicable" || value.applicability === "out_of_scope";
@@ -366,7 +478,7 @@ export function normalizeExecution(ex: ChecklistExecution): { ok: true; value: C
     if (value.outcome !== "none") {
       return {
         ok: false,
-        error: "Item não aplicável ou fora de escopo não pode ter resultado de teste. Volte o resultado para Sem veredito ou mude a aplicabilidade.",
+        error: "Situação inconsistente: item N/A ou fora de escopo com resultado de teste. Escolha a situação de novo e salve.",
       };
     }
     return { ok: true, value };
@@ -375,10 +487,10 @@ export function normalizeExecution(ex: ChecklistExecution): { ok: true; value: C
     value.applicability = "applicable";
   }
   if (value.executionStatus === "not_started" && value.outcome !== "none") {
-    return { ok: false, error: "Há resultado registrado para um item não iniciado. Informe a execução antes do resultado." };
+    return { ok: false, error: "Situação inconsistente: há resultado para item não iniciado. Escolha a situação de novo e salve." };
   }
   if (value.executionStatus === "completed" && value.outcome === "none") {
-    return { ok: false, error: "Item concluído precisa de resultado: sem falha observada, falha identificada ou inconclusivo." };
+    return { ok: false, error: "Situação inconsistente: item concluído sem resultado. Escolha a situação de novo e salve." };
   }
   return { ok: true, value };
 }
@@ -407,9 +519,17 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     });
   }
 
+  // Itens de checklist desmarcada não contam: não aparecem na tela nem nos relatórios.
+  // Identificador fora do catálogo continua contando, para o vínculo órfão aparecer.
+  const allItems = new Set(DEFAULT_CATALOG.items.map((i) => i.id));
+  const inChecklists = new Set(catalogItemsFor(eng?.checklists).map((i) => i.id));
+  const executions = snapshot.executions.filter(
+    (ex) => !allItems.has(ex.catalogItemId) || inChecklists.has(ex.catalogItemId),
+  );
+
   let missingJustifications = 0;
   let evaluatedCount = 0;
-  for (const ex of snapshot.executions) {
+  for (const ex of executions) {
     const st = deriveSpreadsheetStatus(ex);
     if (st !== "Pendente") evaluatedCount++;
     if ((ex.applicability === "not_applicable" || ex.applicability === "out_of_scope") && !ex.justification.trim()) {
@@ -420,7 +540,7 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     warnings.push({
       level: "aviso",
       section: "Checklist OWASP",
-      message: `${missingJustifications} item(ns) marcado(s) como Não aplicável ou Fora de escopo sem justificativa preenchida.`,
+      message: `${qtd(missingJustifications, "item marcado", "itens marcados")} como Não aplicável ou Fora de escopo sem justificativa.`,
     });
   }
   if (evaluatedCount === 0) {
@@ -437,24 +557,24 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     if (f.status === "Falso positivo" || f.status === "Rejeitada") continue;
     for (const t of f.linkedTestIds) linkedTests.add(t);
   }
-  const failNoFinding = snapshot.executions.filter((ex) => ex.outcome === "issue_found" && !linkedTests.has(ex.catalogItemId)).length;
+  const failNoFinding = executions.filter((ex) => ex.outcome === "issue_found" && !linkedTests.has(ex.catalogItemId)).length;
   if (failNoFinding > 0) {
     warnings.push({
       level: "aviso",
       section: "Checklist OWASP",
-      message: `${failNoFinding} item(ns) com falha identificada sem vulnerabilidade vinculada.`,
+      message: `${qtd(failNoFinding, "item com falha identificada", "itens com falha identificada")} sem vulnerabilidade vinculada.`,
     });
   }
 
   // Bloqueio ou execução parcial sem limitação descrita.
-  const blockedNoLimit = snapshot.executions.filter(
+  const blockedNoLimit = executions.filter(
     (ex) => (ex.executionStatus === "blocked" || ex.executionStatus === "partial") && !ex.limitations.trim(),
   ).length;
   if (blockedNoLimit > 0) {
     warnings.push({
       level: "aviso",
       section: "Checklist OWASP",
-      message: `${blockedNoLimit} item(ns) bloqueado(s) ou parcial(is) sem a limitação descrita.`,
+      message: `${qtd(blockedNoLimit, "item bloqueado ou parcial", "itens bloqueados ou parciais")} sem a limitação descrita.`,
     });
   }
 
@@ -471,7 +591,7 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     warnings.push({
       level: "aviso",
       section: "Vínculos",
-      message: `${orphanLinks} vínculo(s) apontam para evidência ou teste que não existe mais. Revise os itens e salve de novo.`,
+      message: `${qtd(orphanLinks, "vínculo aponta", "vínculos apontam")} para evidência ou teste que não existe mais. Revise os itens e salve de novo.`,
     });
   }
 
@@ -483,7 +603,29 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     warnings.push({
       level: "aviso",
       section: "Vulnerabilidades",
-      message: `${confirmedNoEvidence} vulnerabilidade(s) confirmada(s) sem evidência vinculada.`,
+      message: `${qtd(confirmedNoEvidence, "vulnerabilidade confirmada", "vulnerabilidades confirmadas")} sem evidência vinculada.`,
+    });
+  }
+
+  // Confirmada antes da regra de confirmação: continua editável, mas aparece aqui.
+  const confirmedIncomplete = activeFindings.filter((f) => findingConfirmationProblems(f).length > 0).length;
+  if (confirmedIncomplete > 0) {
+    warnings.push({
+      level: "aviso",
+      section: "Vulnerabilidades",
+      message: `${qtd(confirmedIncomplete, "vulnerabilidade confirmada está", "vulnerabilidades confirmadas estão")} com detalhes faltando. Abra "Detalhes para confirmar" em cada uma.`,
+    });
+  }
+
+  const undefinedCrit = activeFindings.filter((f) => f.criticality === "A definir").length;
+  if (undefinedCrit > 0) {
+    warnings.push({
+      level: "aviso",
+      section: "Vulnerabilidades",
+      message:
+        undefinedCrit === 1
+          ? "Uma vulnerabilidade está com criticidade a definir."
+          : `${undefinedCrit} vulnerabilidades estão com criticidade a definir.`,
     });
   }
 
@@ -492,7 +634,7 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     warnings.push({
       level: "info",
       section: "Vulnerabilidades",
-      message: `${drafts} vulnerabilidade(s) ainda em rascunho. Confirme ou descarte antes da versão final.`,
+      message: `${qtd(drafts, "vulnerabilidade ainda em rascunho", "vulnerabilidades ainda em rascunho")}. Confirme ou descarte antes da versão final.`,
     });
   }
 
@@ -508,7 +650,7 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     warnings.push({
       level: "info",
       section: "Endpoints",
-      message: `A leitura do histórico do Caido ainda não chegou ao fim (${snapshot.syncStatus.requestsScannedTotal} requisição(ões) lidas). Sincronize de novo para continuar.`,
+      message: `A leitura do histórico do Caido ainda não chegou ao fim (${qtd(snapshot.syncStatus.requestsScannedTotal, "requisição lida", "requisições lidas")}). Sincronize de novo para continuar.`,
     });
   }
 
@@ -517,7 +659,7 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     warnings.push({
       level: "aviso",
       section: "Vulnerabilidades",
-      message: `${findingsNoAsset} vulnerabilidade(s) ativa(s) sem endpoint ou ativo afetado informado.`,
+      message: `${qtd(findingsNoAsset, "vulnerabilidade ativa", "vulnerabilidades ativas")} sem endpoint ou ativo afetado informado.`,
     });
   }
 

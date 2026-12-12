@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, KeepAlive, onMounted, onUnmounted, ref } from "vue";
 import {
-  DEFAULT_CATALOG,
+  catalogItemsFor,
   deriveSpreadsheetStatus,
   type CatalogItem,
   type ChecklistExecution,
+  type ChecklistKind,
   type Engagement,
   type FindingSeed,
   type WorkspaceSnapshot,
@@ -38,9 +39,12 @@ async function loadWorkspace(): Promise<void> {
   }
 }
 
+const engagementChecklists = computed<ChecklistKind[]>(() => snapshot.value?.engagement?.checklists ?? ["web", "api"]);
+const checklistItems = computed(() => catalogItemsFor(engagementChecklists.value));
 const evaluatedChecklistCount = computed(() => {
   if (!snapshot.value) return 0;
-  return snapshot.value.executions.filter((ex) => deriveSpreadsheetStatus(ex) !== "Pendente").length;
+  const ids = new Set(checklistItems.value.map((i) => i.id));
+  return snapshot.value.executions.filter((ex) => ids.has(ex.catalogItemId) && deriveSpreadsheetStatus(ex) !== "Pendente").length;
 });
 
 const activeFindingsCount = computed(() => {
@@ -140,18 +144,9 @@ onUnmounted(() => {
         </div>
 
         <div v-if="snapshot?.activeProjectId" class="eht-metrics">
-          <div class="eht-metric-pill">
-            <span>Checklist</span>
-            <strong>{{ evaluatedChecklistCount }}/{{ DEFAULT_CATALOG.items.length }}</strong>
-          </div>
-          <div class="eht-metric-pill">
-            <span>Endpoints</span>
-            <strong>{{ functionalEndpointsCount }}</strong>
-          </div>
-          <div class="eht-metric-pill">
-            <span>Vulnerabilidades</span>
-            <strong>{{ activeFindingsCount }}</strong>
-          </div>
+          <span class="eht-metric"><strong>{{ evaluatedChecklistCount }}</strong> de {{ checklistItems.length }} itens avaliados</span>
+          <span class="eht-metric"><strong>{{ functionalEndpointsCount }}</strong> endpoints</span>
+          <span class="eht-metric"><strong>{{ activeFindingsCount }}</strong> {{ activeFindingsCount === 1 ? "vulnerabilidade" : "vulnerabilidades" }}</span>
           <button class="eht-btn eht-btn--primary eht-btn--sm" @click="activeTab = 'export'">Exportar</button>
         </div>
       </div>
@@ -212,6 +207,7 @@ onUnmounted(() => {
             v-else-if="activeTab === 'checklist'"
             :executions="snapshot.executions"
             :evidences="snapshot.evidences"
+            :checklists="engagementChecklists"
             @saved="onChecklistSaved"
             @create-finding-from-test="onCreateFindingFromTest"
           />

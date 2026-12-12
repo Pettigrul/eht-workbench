@@ -10,7 +10,7 @@ import type {
   ScopeClass,
   SyncStatus,
 } from "@eht/shared";
-import { extractOpenApiOperations, parseHostInput, resolveHostInput, type OpenApiExtraction } from "@eht/shared";
+import { extractOpenApiOperations, parseHostInput, resolveHostInput, type OpenApiExtraction, qtd } from "@eht/shared";
 import { parse as parseYaml } from "yaml";
 import { openEvidencePreview } from "../plugins/evidenceDialog.ts";
 import JsAnalysisPanel from "./JsAnalysisPanel.vue";
@@ -103,9 +103,9 @@ async function confirmOpenApiImport(): Promise<void> {
     const res = await sdk.backend.importEndpointsBatch({ source: "openapi", endpoints });
     if (res.kind === "Ok") {
       const v = res.value;
-      const scopeNote = v.authorizedByScope > 0 ? ` ${v.authorizedByScope} marcado(s) como Autorizado pelo escopo declarado.` : "";
+      const scopeNote = v.authorizedByScope > 0 ? ` ${qtd(v.authorizedByScope, "ficou", "ficaram")} como Autorizado pelo escopo declarado.` : "";
       sdk.window.showToast(
-        `${v.added} endpoint(s) novo(s) incluído(s) a partir de ${spec.fileName}; ${v.alreadyKnown} já estavam no inventário.${scopeNote}`,
+        `${qtd(v.added, "endpoint novo incluído", "endpoints novos incluídos")} a partir de ${spec.fileName}. ${qtd(v.alreadyKnown, "já estava", "já estavam")} no inventário.${scopeNote}`,
         { variant: "success" },
       );
       openApi.value = null;
@@ -152,7 +152,7 @@ const coverageText = computed(() => {
   const state = st.historyComplete
     ? "leitura chegou ao fim do histórico"
     : "ainda há requisições a ler; clique em Sincronizar histórico para continuar de onde parou";
-  return `${st.requestsScannedTotal} requisição(ões) lidas, ${state}. Última leitura em ${when}.`;
+  return `${qtd(st.requestsScannedTotal, "requisição lida", "requisições lidas")}, ${state}. Última leitura em ${when}.`;
 });
 
 async function syncHistory(restart = false): Promise<void> {
@@ -162,9 +162,9 @@ async function syncHistory(restart = false): Promise<void> {
     if (res.kind === "Ok") {
       const v = res.value;
       const tail = v.historyComplete ? "Histórico lido até o fim." : "Ainda há requisições a ler; sincronize de novo para continuar.";
-      const scopeNote = v.authorizedByScope > 0 ? ` ${v.authorizedByScope} endpoint(s) marcados como Autorizado pelo escopo declarado.` : "";
+      const scopeNote = v.authorizedByScope > 0 ? ` ${qtd(v.authorizedByScope, "endpoint ficou", "endpoints ficaram")} como Autorizado pelo escopo declarado.` : "";
       sdk.window.showToast(
-        `${v.requestsScanned} requisição(ões) lidas nesta rodada; ${v.endpointsTotal} endpoint(s) no inventário (${v.newEndpoints} novo(s)).${scopeNote} ${tail}`,
+        `${qtd(v.requestsScanned, "requisição lida", "requisições lidas")} nesta rodada. ${qtd(v.endpointsTotal, "endpoint", "endpoints")} no inventário, ${qtd(v.newEndpoints, "novo", "novos")}.${scopeNote} ${tail}`,
         { variant: "success" },
       );
       emit("refresh");
@@ -314,7 +314,7 @@ function createFindingFromQueue(item: RequestQueueItem): void {
         title: notes || requestLabel(item),
         evidenceIds: [ev.id],
         affectedAssets: requestLabel(item),
-        description: notes,
+        analystNote: notes,
       });
     },
   );
@@ -431,7 +431,7 @@ async function removeEvidence(id: string): Promise<void> {
           </strong>
           <p class="eht-note" style="margin: 0 0 6px 0; font-variant-numeric: tabular-nums;">
             {{ openApi.data.specKind === "openapi3" ? "OpenAPI 3" : "Swagger 2.0" }} ·
-            {{ openApi.data.operations.length }} operação(ões)
+            {{ qtd(openApi.data.operations.length, "operação", "operações") }}
             <span v-if="openApi.data.truncated"> (limite atingido; o restante foi ignorado)</span>.
             Servidores: {{ openApi.data.servers.length > 0 ? openApi.data.servers.join(", ") : "nenhum declarado" }}.
           </p>
@@ -518,36 +518,29 @@ async function removeEvidence(id: string): Promise<void> {
         <table v-else class="eht-table">
           <thead>
             <tr>
-              <th style="width: 80px;">Método</th>
-              <th style="width: 24%;">Host</th>
+              <th style="width: 64px;">Método</th>
+              <th style="width: 22%;">Host</th>
               <th>Endpoint normalizado</th>
-              <th style="width: 64px;">Hits</th>
+              <th style="width: 150px;">Origem</th>
+              <th style="width: 56px; text-align: right;">Hits</th>
               <th style="width: 140px;">Escopo</th>
               <th style="width: 44px;"></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="ep in filteredEndpoints.slice(0, 300)" :key="ep.id">
-              <td><span class="eht-badge eht-badge--info">{{ ep.method }}</span></td>
+              <td class="eht-mono" style="opacity: 0.8;">{{ ep.method }}</td>
               <td class="eht-mono">{{ ep.host }}</td>
               <td class="eht-mono">
-                {{ ep.normalizedPath }}
-                <span v-if="ep.operationDiscriminator" class="eht-badge eht-badge--neutral" style="margin-left: 6px;">
-                  {{ ep.operationDiscriminator }}
-                </span>
-                <span v-if="ep.originSource !== 'history'" class="eht-badge eht-badge--info" style="margin-left: 6px;">
-                  {{ ORIGIN_LABELS[ep.originSource] }}
-                </span>
-                <span
-                  v-if="ep.hitCount === 0"
-                  class="eht-badge eht-badge--parcial"
-                  style="margin-left: 6px;"
-                  title="Documentado ou encontrado em código, mas ainda não apareceu no tráfego capturado"
-                >
-                  Não visto no tráfego
-                </span>
+                {{ ep.normalizedPath }}<span v-if="ep.operationDiscriminator" style="opacity: 0.75;"> · {{ ep.operationDiscriminator }}</span>
               </td>
-              <td>{{ ep.hitCount }}</td>
+              <td
+                style="font-size: 12px; opacity: 0.85;"
+                :title="ep.hitCount === 0 ? 'Documentado ou encontrado em código, mas ainda não apareceu no tráfego capturado' : ''"
+              >
+                {{ ORIGIN_LABELS[ep.originSource] }}<template v-if="ep.hitCount === 0">, sem tráfego</template>
+              </td>
+              <td style="text-align: right; font-variant-numeric: tabular-nums;">{{ ep.hitCount }}</td>
               <td>
                 <select
                   class="eht-select"
@@ -603,18 +596,18 @@ async function removeEvidence(id: string): Promise<void> {
                   Status HTTP {{ item.statusCode ?? "—" }}
                   <span v-if="item.profileName"> · {{ item.profileName }}</span>
                   <span v-if="evidencesOfRequest(item.caidoRequestId).length > 0">
-                    · {{ evidencesOfRequest(item.caidoRequestId).length }} evidência(s)
+                    · {{ qtd(evidencesOfRequest(item.caidoRequestId).length, "evidência", "evidências") }}
                   </span>
                 </div>
               </td>
               <td>
                 <span
-                  class="eht-badge"
+                  class="eht-status"
                   :class="{
-                    'eht-badge--info': item.queueStatus === 'queued',
-                    'eht-badge--parcial': item.queueStatus === 'in_analysis',
-                    'eht-badge--ok': item.queueStatus === 'analyzed',
-                    'eht-badge--neutral': item.queueStatus === 'archived',
+                    'eht-status--info': item.queueStatus === 'queued',
+                    'eht-status--warn': item.queueStatus === 'in_analysis',
+                    'eht-status--ok': item.queueStatus === 'analyzed',
+                    'eht-status--neutral': item.queueStatus === 'archived',
                   }"
                 >
                   {{ { queued: "Na fila", in_analysis: "Em análise", analyzed: "Analisada", archived: "Arquivada" }[item.queueStatus] }}
@@ -679,7 +672,7 @@ async function removeEvidence(id: string): Promise<void> {
 
           <div class="eht-note" style="margin: 0 0 6px 0;">
             Conteúdo com a mesma sanitização das evidências.
-            <span v-if="!viewer.loading && !viewer.error">{{ viewer.redactions }} ocultação(ões).</span>
+            <span v-if="!viewer.loading && !viewer.error">{{ qtd(viewer.redactions, "trecho ocultado", "trechos ocultados") }}.</span>
             <span v-if="viewer.truncated"> A captura foi cortada por tamanho.</span>
           </div>
           <div v-if="viewer.loading" class="eht-note">Carregando a requisição do histórico do Caido…</div>
@@ -738,8 +731,10 @@ async function removeEvidence(id: string): Promise<void> {
         <div class="eht-section-head" style="margin-bottom: 6px;">
           <div>
             <strong>{{ ev.title }}</strong>
-            <span v-if="ev.profileName" class="eht-badge eht-badge--info" style="margin-left: 8px;">{{ ev.profileName }}</span>
-            <span class="eht-badge eht-badge--neutral" style="margin-left: 6px;">{{ ev.redactionsCount }} ocultação(ões)</span>
+            <span class="eht-note" style="margin: 0 0 0 8px;">
+              <template v-if="ev.profileName">{{ ev.profileName }}. </template>
+              {{ ev.redactionsCount === 1 ? "1 trecho ocultado" : `${ev.redactionsCount} trechos ocultados` }}.
+            </span>
           </div>
           <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeEvidence(ev.id)">Remover</button>
         </div>
@@ -749,10 +744,10 @@ async function removeEvidence(id: string): Promise<void> {
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0;">
           <span class="eht-label" style="margin: 0;">Vulnerabilidades:</span>
-          <span v-if="findingsLinkedTo(ev.id).length === 0" class="eht-badge eht-badge--parcial">
+          <span v-if="findingsLinkedTo(ev.id).length === 0" class="eht-status eht-status--warn">
             Sem vínculo; não sai no relatório
           </span>
-          <span v-for="f in findingsLinkedTo(ev.id)" :key="f.id" class="eht-badge eht-badge--info">
+          <span v-for="f in findingsLinkedTo(ev.id)" :key="f.id" style="font-size: 12.5px; padding: 1px 0;">
             {{ findingLabel(f) }}
             <button
               type="button"

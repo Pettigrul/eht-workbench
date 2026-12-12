@@ -259,7 +259,7 @@ export function truncateWithMarker(text: string, maxChars: number): { text: stri
   if (text.length <= maxChars) return { text, truncated: false };
   const omitted = text.length - maxChars;
   return {
-    text: `${text.slice(0, maxChars)}\r\n[TRUNCADO: ${omitted} caractere(s) omitido(s) da captura]`,
+    text: `${text.slice(0, maxChars)}\r\n[TRUNCADO: ${omitted} ${omitted === 1 ? "caractere omitido" : "caracteres omitidos"} da captura]`,
     truncated: true,
   };
 }

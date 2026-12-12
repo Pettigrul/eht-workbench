@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { qtd } from "@eht/shared";
 import { computed, onMounted, ref, watch } from "vue";
 import type { EvidenceRecord, SynapseBundlePreview, SynapseExportOutcome, SynapseExportState } from "@eht/shared";
 import { useSDK } from "../plugins/sdk.ts";
@@ -178,8 +179,10 @@ watch(internalConfirmed, () => {
 
     <div v-if="preview" class="eht-section" style="margin: 0 0 12px 0;">
       <p class="eht-note" style="margin: 0 0 6px 0; font-variant-numeric: tabular-nums;">
-        {{ preview.counts.endpoints }} endpoint(s) ({{ preview.counts.endpointsOmittedStaticNoise }} estático(s) fora),
-        {{ preview.counts.checklistItems }} itens da checklist e {{ preview.counts.evidences }} evidência(s).
+        {{ qtd(preview.counts.endpoints, "endpoint", "endpoints") }}
+        ({{ qtd(preview.counts.endpointsOmittedStaticNoise, "estático fica fora", "estáticos ficam fora") }}),
+        {{ qtd(preview.counts.checklistItems, "item da checklist", "itens da checklist") }} e
+        {{ qtd(preview.counts.evidences, "evidência", "evidências") }}.
       </p>
       <p class="eht-note" style="margin: 0 0 6px 0;">
         Hosts autorizados para o SYNAPSE: <span class="eht-mono">{{ preview.allowHosts.join(", ") }}</span>.
@@ -197,7 +200,8 @@ watch(internalConfirmed, () => {
         {{ result.fallbackReason }} Copie a pasta inteira para <span class="eht-mono">4-Analysis/eht/bundles/</span> do engagement.
       </p>
       <p class="eht-note" style="margin: 0 0 4px 0; font-variant-numeric: tabular-nums;">
-        {{ result.counts.endpoints }} endpoint(s), {{ result.counts.checklistItems }} itens da checklist e {{ result.counts.evidences }} evidência(s).
+        {{ qtd(result.counts.endpoints, "endpoint", "endpoints") }}, {{ qtd(result.counts.checklistItems, "item da checklist", "itens da checklist") }} e
+        {{ qtd(result.counts.evidences, "evidência", "evidências") }}.
         Hosts autorizados: <span class="eht-mono">{{ result.allowHosts.join(", ") }}</span>.
       </p>
       <ul v-if="result.warnings.length > 0" style="margin: 0 0 4px 0; padding-left: 18px; font-size: 13px; color: var(--eht-warn-fg);">

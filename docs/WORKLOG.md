@@ -6,7 +6,7 @@ Registro curto para retomar o trabalho em outra sessão ou ferramenta. O estado 
 
 ## Etapa atual
 
-Fatia de estabilização implementada no ramo `fix/estabilizacao-p0-p1`: P0-1 a P0-3, P1-1 a P1-6 e o ícone B2. O responsável aprovou em 11/12. **Aguarda validação no Caido 0.60.0 do Windows.** Nada foi commitado.
+Fase 1 do roteiro (limpeza e simplificação) implementada no ramo `fix/estabilizacao-p0-p1` e levada à `main`. **Aguarda conferência no Caido 0.60.0 do Windows.** Próxima fase: checklist assistida (`docs/roadmap/LEAN_ROADMAP.md`).
 
 ## Concluído
 
@@ -17,6 +17,41 @@ Fatia de estabilização implementada no ramo `fix/estabilizacao-p0-p1`: P0-1 a 
 | 11/12 | Direção Nexus: três variações, versão de 16 px, fallback FA e prévia local | `docs/design/icon-proposals/nexus/NEXUS.md` |
 | 11/12 | Direção Bloco, a partir de referência do responsável: duas variações em três níveis de detalhe, fallback `fa-cube` | `docs/design/icon-proposals/bloco/BLOCO.md` |
 | 11/12 | Fatia de estabilização P0-1 a P0-3 e P1-1 a P1-6, com ícone B2 aplicado | ramo `fix/estabilizacao-p0-p1`, seção abaixo |
+| 11/12 | Fase 1: visual opção A, campo único de situação, formulário rápido de vulnerabilidade, checklists Web e API, OWASP Top 10:2025 | seção abaixo |
+
+## Fase 1: limpeza e simplificação (11/12)
+
+| Mudança | Onde |
+|---|---|
+| Visual opção A: etiquetas coloridas viraram um quadrado de 8 px ao lado de texto neutro. Métricas do cabeçalho em texto. Plurais corretos em toda a interface. | `styles/index.css`, componentes |
+| Checklist com um campo só, "Situação", no lugar de aplicabilidade, execução e resultado. O banco guarda os três campos, como antes. | `shared/src/index.ts`, `TabChecklist.vue` |
+| Vulnerabilidade em formulário rápido: título, criticidade, situação, nota do analista, evidências e ativos. OWASP, CWE, CVSS, descrição, impacto e recomendação ficam em "Detalhes para confirmar". Criticidade nasce "A definir". | `TabFindings.vue` |
+| Confirmar exige os campos do relatório. Vulnerabilidade já confirmada antes desta versão continua editável e aparece na conferência pré-entrega. | `backend/src/index.ts`, `shared/src/index.ts` |
+| Checklists do trabalho: Web, API ou as duas. Mobile, Wi-Fi e Active Directory aparecem como planejadas. Tela, relatórios, conferências e bundle seguem a escolha. | `TabEngagement.vue`, `renderer/*.ts`, `shared/src/synapse.ts` |
+| OWASP Top 10:2025 nas opções. Valor 2021 já gravado continua visível. | `shared/src/index.ts` |
+| Migração 5: `checklists_json` no alvo e `analyst_note` na vulnerabilidade. Backup `1.2`. | `backend/src/schema.ts` |
+
+A divisão da checklist de API (10 complementares e 56 cenários do WSTG) é proposta. Falta conferir com a checklist de API do banco.
+
+A revisão independente apontou nove problemas. Todos foram corrigidos e têm teste quando cabe:
+
+- a conferência pré-entrega contava itens de checklist desmarcada;
+- o bundle vinculava evidências a itens fora de `checklist.json`;
+- registro antigo com combinação inconsistente não podia ser salvo;
+- vulnerabilidade confirmada antes da regra ficava travada;
+- títulos dos relatórios citavam Web e API mesmo com uma só checklist;
+- a descrição vinda da análise de JavaScript caía na nota do analista, que não sai no relatório;
+- "A definir" saía com o estilo de Informativa na planilha e no HTML;
+- dois textos ainda tinham plural com parênteses;
+- justificativa escondida continuava saindo no relatório depois de trocar N/A por Ok.
+
+Conferir no Windows:
+
+1. Visual sem etiquetas coloridas em Endpoints, Checklist, Vulnerabilidades e Exportar.
+2. Campo "Situação" na checklist, justificativa para N/A e limitação para Parcial ou Bloqueado.
+3. Vulnerabilidade nova salva como rascunho só com título. Confirmar sem os detalhes mostra o que falta.
+4. Desmarcar Web no alvo: a checklist cai para 66 itens e os relatórios mudam o título.
+5. OWASP 2025 na lista. Criticidade "A definir" neutra na planilha, no Word e no HTML.
 
 ## Fatia de estabilização (11/12)
 

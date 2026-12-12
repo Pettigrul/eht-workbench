@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from "vue";
-import { declaredScopePatterns, type Engagement } from "@eht/shared";
+import { CHECKLIST_KINDS, declaredScopePatterns, type ChecklistKind, type Engagement, qtd } from "@eht/shared";
 import { useDirty } from "../composables/useDirty.ts";
 import { useSDK } from "../plugins/sdk.ts";
 
@@ -20,6 +20,17 @@ const syncingScope = ref(false);
 const externalChange = ref(false);
 
 const form = reactive<Engagement>(JSON.parse(JSON.stringify(props.engagement)));
+if (!Array.isArray(form.checklists) || form.checklists.length === 0) form.checklists = ["web", "api"];
+
+// Pelo menos uma checklist fica marcada.
+function toggleChecklist(kind: ChecklistKind): void {
+  const has = form.checklists.includes(kind);
+  if (has && form.checklists.length === 1) {
+    sdk.window.showToast("O trabalho precisa de pelo menos uma checklist.", { variant: "warning" });
+    return;
+  }
+  form.checklists = has ? form.checklists.filter((k) => k !== kind) : [...form.checklists, kind];
+}
 const { isDirty, markClean } = useDirty(form);
 
 // Conteúdo comparável dos dados do alvo. Ignora a data de gravação, que muda a cada recarga
@@ -160,7 +171,7 @@ async function syncScopeToCaido(): Promise<void> {
     } else {
       await sdk.scopes.createScope({ name: scopeName, allowlist, denylist: [] });
     }
-    sdk.window.showToast(`Escopo sincronizado no Caido (${allowlist.length} domínio(s)).`, { variant: "success" });
+    sdk.window.showToast(`Escopo sincronizado no Caido: ${qtd(allowlist.length, "domínio", "domínios")}.`, { variant: "success" });
   } catch (e) {
     sdk.window.showToast(`Erro ao sincronizar escopo: ${String(e)}`, { variant: "error" });
   } finally {
@@ -201,7 +212,7 @@ async function syncScopeToCaido(): Promise<void> {
       <div class="eht-section-head">
         <h3 class="eht-section-title">
           Identificação do engajamento
-          <span v-if="isDirty" class="eht-badge eht-badge--parcial" style="margin-left: 8px;">Alterações não salvas</span>
+          <span v-if="isDirty" class="eht-dirty">Alterações não salvas</span>
         </h3>
         <div style="display: flex; gap: 8px;">
           <button class="eht-btn" :disabled="syncingScope" @click="syncScopeToCaido">
@@ -264,6 +275,29 @@ async function syncScopeToCaido(): Promise<void> {
           </select>
         </div>
       </div>
+
+      <div class="eht-field" style="margin-top: 12px;">
+        <label class="eht-label">Checklists do trabalho</label>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-size: 13px;">
+          <label
+            v-for="k in CHECKLIST_KINDS"
+            :key="k.id"
+            style="display: inline-flex; align-items: center; gap: 6px;"
+            :style="k.available ? 'cursor: pointer;' : 'opacity: 0.55;'"
+          >
+            <input
+              type="checkbox"
+              :disabled="!k.available"
+              :checked="k.available && form.checklists.includes(k.id as ChecklistKind)"
+              @change="toggleChecklist(k.id as ChecklistKind)"
+            />
+            {{ k.label }}<span v-if="!k.available" class="eht-note" style="margin: 0;">(planejada)</span>
+          </label>
+        </div>
+        <p class="eht-note" style="margin: 6px 0 0 0;">
+          Web traz os 97 itens do OWASP WSTG. API traz os itens complementares de API e os itens do WSTG que valem sem navegador.
+        </p>
+      </div>
     </div>
 
     <div class="eht-section">
@@ -285,7 +319,7 @@ async function syncScopeToCaido(): Promise<void> {
           <tr v-for="(h, idx) in form.hosts" :key="h.id">
             <td><input v-model="h.asset" class="eht-input" placeholder="Ex.: Portal Web + API" /></td>
             <td><input v-model="h.domainOrIp" class="eht-input" placeholder="app.exemplo.com ou *.exemplo.com" /></td>
-            <td><input v-model="h.environment" class="eht-input" placeholder="HML / PRD" /></td>
+            <td><input v-model="h.environment" class="eht-input" placeholder="UAT / PRD" /></td>
             <td><input v-model="h.notes" class="eht-input" placeholder="Backends, gateways ou restrições" /></td>
             <td>
               <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeHost(idx)">×</button>

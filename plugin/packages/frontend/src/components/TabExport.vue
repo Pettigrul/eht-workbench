@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { evaluateQualityGates, type Engagement, type ImportInspection, type WorkspaceSnapshot } from "@eht/shared";
+import { evaluateQualityGates, type Engagement, type ImportInspection, type WorkspaceSnapshot, qtd } from "@eht/shared";
 import { useSDK } from "../plugins/sdk.ts";
 import SynapseExportPanel from "./SynapseExportPanel.vue";
 import { generateAuditReportDocx } from "../renderer/docx.ts";
@@ -178,7 +178,7 @@ async function onVerifyZip(event: Event): Promise<void> {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const verdict = await verifyReviewPackageZip(bytes);
     if (verdict.ok) {
-      statusMessage.value = `Integridade confirmada em ${file.name}: ${verdict.checkedFiles} arquivo(s) conferido(s) sem divergências.`;
+      statusMessage.value = `Integridade confirmada em ${file.name}: ${qtd(verdict.checkedFiles, "arquivo conferido", "arquivos conferidos")} sem divergência.`;
       sdk.window.showToast("Pacote íntegro.", { variant: "success" });
     } else {
       statusMessage.value = `Falha na conferência de ${file.name}: ${verdict.errors.join(" | ")}`;
@@ -197,12 +197,12 @@ async function onVerifyZip(event: Event): Promise<void> {
       <div class="eht-section-head">
         <h3 class="eht-section-title">Conferência pré-entrega</h3>
       </div>
-      <div v-if="warnings.length === 0" class="eht-badge eht-badge--ok">
+      <div v-if="warnings.length === 0" class="eht-status eht-status--ok">
         Nenhuma pendência encontrada na conferência básica.
       </div>
       <ul v-else style="margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 6px;">
         <li v-for="(w, idx) in warnings" :key="idx">
-          <span class="eht-badge" :class="w.level === 'aviso' ? 'eht-badge--parcial' : 'eht-badge--info'" style="margin-right: 6px;">
+          <span class="eht-status" :class="w.level === 'aviso' ? 'eht-status--warn' : 'eht-status--info'" style="margin-right: 6px; font-weight: 700;">
             {{ w.section }}
           </span>
           {{ w.message }}
@@ -216,7 +216,7 @@ async function onVerifyZip(event: Event): Promise<void> {
     <div class="eht-section">
       <div class="eht-section-head">
         <h3 class="eht-section-title">Situação do relatório</h3>
-        <span class="eht-badge" :class="isFinal ? 'eht-badge--ok' : 'eht-badge--parcial'">
+        <span class="eht-status" :class="isFinal ? 'eht-status--ok' : 'eht-status--warn'">
           {{ isFinal ? "Versão final" : "Rascunho" }}
         </span>
       </div>
@@ -226,7 +226,7 @@ async function onVerifyZip(event: Event): Promise<void> {
         Vulnerabilidades com situação Rascunho continuam aparecendo como tal.
       </p>
       <p v-if="!isFinal && blockingWarnings > 0" class="eht-note" style="margin: 0 0 12px 0; color: var(--eht-warn-fg);">
-        Há {{ blockingWarnings }} aviso(s) na conferência acima. Revise antes de marcar como versão final.
+        Há {{ qtd(blockingWarnings, "aviso", "avisos") }} na conferência acima. Revise antes de marcar como versão final.
       </p>
       <button v-if="!isFinal" class="eht-btn eht-btn--primary" :disabled="busy" @click="setReportStatus('Final')">
         Marcar como versão final
@@ -316,9 +316,9 @@ async function onVerifyZip(event: Event): Promise<void> {
           </template>
         </p>
         <p class="eht-note" style="margin: 0 0 10px 0; font-variant-numeric: tabular-nums;">
-          Conteúdo: {{ pendingImport.info.counts.executions }} item(ns) da checklist,
-          {{ pendingImport.info.counts.findings }} vulnerabilidade(s) e
-          {{ pendingImport.info.counts.evidences }} evidência(s). Versão do formato: {{ pendingImport.info.schemaVersion }}.
+          Conteúdo: {{ qtd(pendingImport.info.counts.executions, "item da checklist", "itens da checklist") }},
+          {{ qtd(pendingImport.info.counts.findings, "vulnerabilidade", "vulnerabilidades") }} e
+          {{ qtd(pendingImport.info.counts.evidences, "evidência", "evidências") }}. Versão do formato: {{ pendingImport.info.schemaVersion }}.
           Depois da importação, o relatório volta para rascunho.
         </p>
         <div style="display: flex; gap: 8px;">

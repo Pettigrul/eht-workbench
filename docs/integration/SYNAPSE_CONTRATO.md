@@ -249,12 +249,13 @@ Ficam de fora: `sampleUrl`, que pode trazer query com segredo, e os endpoints ma
 
 ### 5.7 `checklist.json`
 
-Traz os 107 itens do catálogo, inclusive os que nunca foram tocados. Assim o SYNAPSE enxerga as lacunas.
+Traz todos os itens das checklists escolhidas no cadastro do alvo, inclusive os que nunca foram tocados. Assim o SYNAPSE enxerga as lacunas. Com Web e API marcadas, são 107 itens. Só Web, 97. Só API, 66: os 10 complementares e os 56 cenários do WSTG que também valem para API. Itens de checklist desmarcada não entram.
 
 | Campo | Tipo | Regra |
 |---|---|---|
 | `schemaVersion` | literal `"1.0"` | |
 | `catalog.catalogId`, `catalog.version`, `catalog.license` | string | Do catálogo embarcado |
+| `checklists` | array com `web` e/ou `api` | Checklists escolhidas no cadastro do alvo. Mobile, Wi-Fi e Active Directory estão planejadas |
 | `items[].catalogItemId` | string | ID interno, fixo por versão. Ex.: `WSTG-v42-ATHZ-04`, `INST-API-01`. É o ID que as propostas usam |
 | `items[].code` | string | ID público. Ex.: `WSTG-ATHZ-04`. Para os complementares, `INST-API-01` |
 | `items[].standard` | string | `OWASP WSTG v4.2` ou `Complementar API (OWASP API Top 10:2023)` |
@@ -291,7 +292,7 @@ Ficam de fora: `evidenceNotes` e `updatedBy`.
 | `items[].resanitized` | boolean | `true` se a sanitização da exportação ocultou algo a mais |
 | `items[].redactionsCount` | inteiro ≥ 0 | Total, somando as novas ocultações |
 | `items[].capturedAt` | datetime | |
-| `items[].linkedCatalogItemIds` | array de string | Itens da checklist que citam esta evidência |
+| `items[].linkedCatalogItemIds` | array de string | Itens de `checklist.json` que citam esta evidência. Itens de checklist desmarcada ficam de fora |
 
 `evidencias/<evidenceId>.txt` contém o `sanitizedText` da evidência, sanitizado de novo na exportação com a versão atual do sanitizador. Fica de fora `capturedBy`.
 

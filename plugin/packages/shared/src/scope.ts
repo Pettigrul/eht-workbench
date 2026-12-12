@@ -113,3 +113,8 @@ export function resolveHostInput(
   if (port === null) port = scheme === "http" ? 80 : 443;
   return { host: input.host, scheme, port };
 }
+
+// Contagem com plural correto: qtd(1, "evidência", "evidências") → "1 evidência".
+export function qtd(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}

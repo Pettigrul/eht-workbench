@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { qtd } from "@eht/shared";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import type { EndpointRecord, FindingSeed, JsAnalysisState, JsAssetRecord } from "@eht/shared";
 import { useSDK } from "../plugins/sdk.ts";
@@ -69,7 +70,7 @@ async function scanHistory(): Promise<void> {
     const res = await sdk.backend.analyzeJsFromHistory();
     if (res.kind === "Ok") {
       sdk.window.showToast(
-        `${res.value.scanned} requisição(ões) conferidas no histórico; ${res.value.enqueued} arquivo(s) JavaScript na fila de leitura.`,
+        `${qtd(res.value.scanned, "requisição conferida", "requisições conferidas")} no histórico. ${qtd(res.value.enqueued, "arquivo JavaScript entrou", "arquivos JavaScript entraram")} na fila de leitura.`,
         { variant: "success" },
       );
       await load();
@@ -141,7 +142,7 @@ function findingFromSourceMap(a: JsAssetRecord): void {
     <p class="eht-note" style="margin: 0 0 10px 0;">
       Os arquivos .js que passam pelo Caido são lidos em segundo plano. Rotas do mesmo host ou de hosts do escopo declarado
       entram no inventário com a origem JavaScript. Indícios de segredo aparecem mascarados e nunca são gravados em claro.
-      <span v-if="state && state.pending > 0"><strong>{{ state.pending }} arquivo(s) na fila de leitura.</strong></span>
+      <span v-if="state && state.pending > 0"><strong>{{ qtd(state.pending, "arquivo", "arquivos") }} na fila de leitura.</strong></span>
     </p>
 
     <div v-if="!state || state.assets.length === 0" class="eht-note">
@@ -176,8 +177,10 @@ function findingFromSourceMap(a: JsAssetRecord): void {
               </td>
               <td>{{ a.endpoints.length }}</td>
               <td>
-                <span v-if="a.secrets.length > 0" class="eht-badge eht-badge--parcial">{{ a.secrets.length }} segredo(s)</span>
-                <span v-if="a.sourceMapUrl" class="eht-badge eht-badge--info" style="margin-top: 3px;">source map</span>
+                <div v-if="a.secrets.length > 0" class="eht-status eht-status--warn">
+                  {{ a.secrets.length === 1 ? "1 indício de segredo" : `${a.secrets.length} indícios de segredo` }}
+                </div>
+                <div v-if="a.sourceMapUrl" class="eht-note" style="margin: 2px 0 0 0;">Tem source map</div>
               </td>
             </tr>
           </tbody>
@@ -203,7 +206,7 @@ function findingFromSourceMap(a: JsAssetRecord): void {
             style="display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 6px;"
           >
             <span>
-              <span class="eht-badge eht-badge--parcial">{{ s.kind }}</span>
+              <span>{{ s.kind }}</span>
               <span class="eht-mono" style="margin-left: 6px;">{{ s.masked }}</span>
               <span class="eht-note"> · linha {{ s.line }}</span>
             </span>
@@ -230,14 +233,14 @@ function findingFromSourceMap(a: JsAssetRecord): void {
             <tbody>
               <tr v-for="e in selected.endpoints.slice(0, 400)" :key="`${e.method} ${e.host} ${e.path}`">
                 <td style="width: 70px;">
-                  <span class="eht-badge eht-badge--info">{{ e.method === "ANY" ? "?" : e.method }}</span>
+                  <span class="eht-mono" style="opacity: 0.8;">{{ e.method === "ANY" ? "?" : e.method }}</span>
                 </td>
                 <td class="eht-mono" style="word-break: break-all;">
                   <span v-if="e.host !== selected.host">{{ e.host }}</span>{{ e.path }}
                 </td>
                 <td style="width: 120px;">
-                  <span v-if="inInventory(e)" class="eht-badge eht-badge--ok">No inventário</span>
-                  <span v-else class="eht-badge eht-badge--neutral">Não incluída</span>
+                  <span v-if="inInventory(e)" class="eht-status eht-status--ok">No inventário</span>
+                  <span v-else class="eht-status eht-status--none">Fora do inventário</span>
                 </td>
               </tr>
             </tbody>

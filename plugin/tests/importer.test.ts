@@ -206,6 +206,13 @@ test("banco da versão 0.1.0 migra para o esquema atual sem perder dados", async
   assert.equal(row.updated_by, "");
   const eng = raw.prepare("SELECT name FROM pragma_table_info('engagements') WHERE name = 'report_status';").get();
   assert.ok(eng, "coluna report_status criada");
+  // Migração 5: checklists do trabalho e nota do analista, com padrão para dados antigos.
+  const note = raw.prepare("SELECT analyst_note FROM findings WHERE id = 'fnd-antigo';").get() as { analyst_note: string };
+  assert.equal(note.analyst_note, "");
+  const cl = raw.prepare("SELECT dflt_value FROM pragma_table_info('engagements') WHERE name = 'checklists_json';").get() as {
+    dflt_value: string;
+  };
+  assert.equal(cl.dflt_value, `'["web","api"]'`);
 });
 
 test("vulnerabilidade copiada de outro projeto recebe o próximo número da sequência", async () => {
