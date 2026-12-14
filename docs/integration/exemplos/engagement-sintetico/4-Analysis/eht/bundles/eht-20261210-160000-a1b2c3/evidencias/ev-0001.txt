@@ -1,0 +1,10 @@
+GET /v1/contas/1002/extrato HTTP/1.1
+Host: api.exemplo.test
+Authorization: [OCULTADO:AUTHORIZATION:6d9db9]
+
+--- Resposta HTTP ---
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"conta":"1002","titular":"[OCULTADO:EMAIL:736867]","lancamentos":[]}

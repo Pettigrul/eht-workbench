@@ -1,0 +1,156 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/bundle/1.1/bundle-checklist.schema.json",
+  "title": "Bundle EHT, arquivo checklist.json (contrato 1.1)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$",
+      "description": "Versão do contrato. Major 1; minor maior que o conhecido é aceito (regra L1)"
+    },
+    "catalog": {
+      "type": "object",
+      "properties": {
+        "catalogId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "catalogId",
+        "version",
+        "license"
+      ],
+      "additionalProperties": {}
+    },
+    "checklists": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "web e/ou api"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ID interno usado nas propostas, ex.: WSTG-v42-ATHZ-04, INST-API-01"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ID público, ex.: WSTG-ATHZ-04"
+          },
+          "standard": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "categoryCode": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "applicability": {
+            "type": "string",
+            "enum": [
+              "to_evaluate",
+              "applicable",
+              "not_applicable",
+              "out_of_scope"
+            ]
+          },
+          "executionStatus": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "in_progress",
+              "partial",
+              "completed",
+              "blocked"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "none",
+              "no_issue_observed",
+              "issue_found",
+              "inconclusive"
+            ]
+          },
+          "sheetStatus": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "NOK",
+              "N/A",
+              "OOS",
+              "Parcial",
+              "Pendente"
+            ]
+          },
+          "justification": {
+            "type": "string"
+          },
+          "limitations": {
+            "type": "string"
+          },
+          "linkedEvidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Data em ISO 8601"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "code",
+          "standard",
+          "platform",
+          "categoryCode",
+          "title",
+          "applicability",
+          "executionStatus",
+          "outcome",
+          "sheetStatus",
+          "justification",
+          "limitations",
+          "linkedEvidenceIds",
+          "updatedAt"
+        ],
+        "additionalProperties": {}
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "catalog",
+    "checklists",
+    "items"
+  ],
+  "additionalProperties": {}
+}

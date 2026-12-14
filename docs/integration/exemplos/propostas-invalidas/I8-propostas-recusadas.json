@@ -1,0 +1,129 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "eht-synapse-proposals",
+  "runId": "syn-20261211-100600-000006",
+  "generatedAt": "2026-12-11T10:00:00.000Z",
+  "caidoProjectId": "11111111-2222-4333-8444-555555555555",
+  "source": {
+    "harness": "SYNAPSE",
+    "harnessRevision": "6daf397",
+    "runtime": "claude-code"
+  },
+  "basis": {
+    "bundleId": "eht-20261210-160000-a1b2c3",
+    "bundleHash": "67063337b1f705ece3884e4c8a5527ff377583890c58de80de5aa88bba09f245",
+    "activeTrafficUsed": false,
+    "activeOperations": {
+      "caidoReplay": 0,
+      "caidoFindingsCreate": 0,
+      "browserStateChanging": 0,
+      "httpStateChanging": 0
+    },
+    "approvalIds": [],
+    "investigationRecords": []
+  },
+  "proposals": [
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000011",
+      "type": "finding_draft",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": false,
+      "rationale": "Rascunho sem evidência.",
+      "evidenceRefs": {
+        "bundleEvidenceIds": [],
+        "caidoRequestIds": [],
+        "proposalIds": []
+      },
+      "payload": {
+        "title": "Rascunho sem evidência",
+        "description": "Sem evidência não há rascunho.",
+        "impact": "-",
+        "recommendation": "-",
+        "suggestedCriticality": "Média"
+      }
+    },
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000012",
+      "type": "checklist_result",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": false,
+      "rationale": "Anomalia sem limitações.",
+      "payload": {
+        "catalogItemId": "WSTG-v42-ATHZ-02",
+        "suggestedApplicability": "applicable",
+        "investigation": {
+          "recordStatus": "anomalia",
+          "validator": null,
+          "validatorClassification": null,
+          "coversWholeItem": false
+        },
+        "justification": "Comportamento diferente entre perfis."
+      }
+    },
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000013",
+      "type": "checklist_result",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": false,
+      "rationale": "Classificação inventada.",
+      "limitations": "-",
+      "payload": {
+        "catalogItemId": "WSTG-v42-ATHZ-02",
+        "suggestedApplicability": "applicable",
+        "investigation": {
+          "recordStatus": "anomalia",
+          "validator": "authz-matrix",
+          "validatorClassification": "quase-certo",
+          "coversWholeItem": false
+        },
+        "justification": "-"
+      }
+    },
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000014",
+      "type": "checklist_result",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": false,
+      "rationale": "N/A com bloco de investigação.",
+      "payload": {
+        "catalogItemId": "WSTG-v42-CLNT-10",
+        "suggestedApplicability": "not_applicable",
+        "investigation": {
+          "recordStatus": "conforme",
+          "validator": null,
+          "validatorClassification": null,
+          "coversWholeItem": true
+        },
+        "justification": "-"
+      }
+    },
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000015",
+      "type": "new_endpoint",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": false,
+      "rationale": "Válida.",
+      "payload": {
+        "scheme": "https",
+        "host": "api.exemplo.test",
+        "method": "GET",
+        "path": "/v1/limites",
+        "observedVia": "javascript"
+      }
+    },
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000015",
+      "type": "new_endpoint",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": false,
+      "rationale": "proposalId repetido.",
+      "payload": {
+        "scheme": "https",
+        "host": "api.exemplo.test",
+        "method": "GET",
+        "path": "/v1/limites2",
+        "observedVia": "javascript"
+      }
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "1.0",
+  "kind": "eht-synapse-proposals",
+  "runId": "syn-20261211-100000-d4e5f6",
+  "generatedAt": "2026-12-11T10:00:00.000Z",
+  "caidoProjectId": "11111111-2222-4333-8444-555555555555",
+  "source": {
+    "harness": "SYNAPSE",
+    "harnessRevision": "6daf397",
+    "runtime": "claude-code"
+  },
+  "basis": {
+    "bundleId": "eht-20261210-160000-a1b2c3",
+    "bundleHash": "67063337b1f705ece3884e4c8a5527ff377583890c58de80de5aa88bba09f245",
+    "activeTrafficUsed": true,
+    "activeOperations": {
+      "caidoReplay": 2,
+      "caidoFindingsCreate": 0,
+      "browserStateChanging": 0,
+      "httpStateChanging": 0
+    },
+    "approvalIds": [
+      "apr-0001",
+      "apr-0002"
+    ],
+    "investigationRecords": [
+      {
+        "path": ".hackbot/investigations/inv-0001.json",
+        "sha256": "eb542987e11037cc2457f146a19df35426a2144cd73d34228cf35446f1313346"
+      }
+    ]
+  },
+  "proposals": [
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000001",
+      "type": "evidence_text",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": true,
+      "rationale": "Replay com a sessão do Gestor na transferência criada pelo Cliente.",
+      "payload": {
+        "title": "Gestor cancela transferência de outro cliente",
+        "caption": "Replay aprovado pelo operador (apr-0001).",
+        "text": "POST /v1/transferencias/8a1f/cancelar HTTP/1.1\nHost: api.exemplo.test\nAuthorization: Bearer <token do Gestor, omitido>\n\n--- Resposta HTTP ---\n\nHTTP/1.1 200 OK",
+        "profileName": "Gestor",
+        "source": "caido_replay",
+        "caidoRequestId": "233"
+      }
+    },
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000002",
+      "type": "finding_draft",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": true,
+      "kbTechniques": [
+        "web-testing#T5"
+      ],
+      "rationale": "O cancelamento aceita transferência de outro cliente quando a sessão é de Gestor.",
+      "limitations": "Testado só com uma transferência sintética.",
+      "evidenceRefs": {
+        "bundleEvidenceIds": [],
+        "caidoRequestIds": [
+          "233"
+        ],
+        "proposalIds": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      },
+      "payload": {
+        "title": "Cancelamento de transferência sem conferir o titular",
+        "description": "A rota de cancelamento não confere se a transferência pertence ao cliente da sessão.",
+        "impact": "Um usuário com perfil Gestor cancela transferências de qualquer cliente.",
+        "recommendation": "Conferir no servidor o titular da transferência antes de cancelar.",
+        "suggestedCriticality": "Alta",
+        "owaspClassification": "API1:2023 - Broken Object Level Authorization",
+        "cwe": "CWE-639",
+        "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N",
+        "affectedAssets": "POST api.exemplo.test/v1/transferencias/{id}/cancelar",
+        "linkedCatalogItemIds": [
+          "WSTG-v42-ATHZ-04",
+          "INST-API-01"
+        ]
+      }
+    },
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000003",
+      "type": "checklist_result",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": true,
+      "kbTechniques": [
+        "web-testing#T11"
+      ],
+      "rationale": "O JWT usa HS256, tem exp e o servidor recusa alg none e assinatura trocada.",
+      "evidenceRefs": {
+        "bundleEvidenceIds": [],
+        "caidoRequestIds": [
+          "240",
+          "241"
+        ],
+        "proposalIds": []
+      },
+      "payload": {
+        "catalogItemId": "WSTG-v42-SESS-01",
+        "suggestedApplicability": "applicable",
+        "investigation": {
+          "recordStatus": "conforme",
+          "validator": null,
+          "validatorClassification": null,
+          "coversWholeItem": false
+        },
+        "justification": "Algoritmo, expiração e assinatura conferidos. Rotação do segredo não foi testada."
+      }
+    },
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000004",
+      "type": "checklist_result",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": false,
+      "rationale": "Nenhuma requisição do histórico usa WebSocket e o JavaScript lido não abre conexão.",
+      "payload": {
+        "catalogItemId": "WSTG-v42-CLNT-10",
+        "suggestedApplicability": "not_applicable",
+        "justification": "Nas funcionalidades navegadas não há WebSocket."
+      }
+    },
+    {
+      "proposalId": "00000000-0000-4000-8000-000000000005",
+      "type": "new_endpoint",
+      "createdAt": "2026-12-11T09:50:00.000Z",
+      "activeTrafficUsed": false,
+      "rationale": "Rota achada em app.js e confirmada no histórico do Caido.",
+      "payload": {
+        "scheme": "https",
+        "host": "api.exemplo.test",
+        "method": "POST",
+        "path": "/v1/transferencias/{id}/cancelar",
+        "observedVia": "caido_history",
+        "caidoRequestId": "230"
+      }
+    }
+  ]
+}

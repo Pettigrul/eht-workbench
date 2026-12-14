@@ -396,7 +396,18 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
           hosts: sg.passive.hosts
             .filter((h) => coveredBySynapse(h.host.toLowerCase(), allow))
             .map((h) => ({ ...h, issues: h.issues.map((i) => ({ ...i, examples: i.examples.filter(epAllowed) })) })),
-          session: sg.passive.session.map((m) => ({ ...m, examples: m.examples.filter(epAllowed) })),
+          // "Set-Cookie em <host>" cita o host: só fica se o host está no escopo. Mecanismo
+          // visto só fora do escopo sai inteiro.
+          session: sg.passive.session
+            .map((m) => ({
+              ...m,
+              where: m.where.filter((w) => {
+                const host = /^Set-Cookie em (.+)$/.exec(w)?.[1];
+                return !host || coveredBySynapse(host.toLowerCase(), allow);
+              }),
+              examples: m.examples.filter(epAllowed),
+            }))
+            .filter((m) => m.examples.length > 0),
         }
       : null;
     // Os motivos por item saem do relatório já filtrado.

@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.1",
+  "kind": "eht-bundle",
+  "bundleId": "eht-20261210-160000-a1b2c3",
+  "createdAt": "2026-12-10T16:00:00.000Z",
+  "caidoProjectId": "11111111-2222-4333-8444-555555555555",
+  "classification": "INTERNO",
+  "generator": {
+    "name": "EHT Workbench",
+    "pluginVersion": "0.3.0",
+    "catalogId": "owasp-wstg-4.2+inst-api",
+    "catalogVersion": "4.2",
+    "sanitizerVersion": "2.1"
+  },
+  "files": [
+    {
+      "path": "checklist.json",
+      "bytes": 52348,
+      "sha256": "32570b319220a7b745d283044d8c64329001064dc756e317908bf1be82e55547",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "endpoints.json",
+      "bytes": 2903,
+      "sha256": "3c70ece5ca43c40381357283d72be586ef43720f20770d44f4d756d6a9ef848b",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "engagement.json",
+      "bytes": 1262,
+      "sha256": "00bce0118254f1bd732038733303bbdf1194e694abf5e7ccc69af296f3dc4138",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "escopo.json",
+      "bytes": 874,
+      "sha256": "1186a48cc1038c34e2331c0170316eab79eb4cfc7fefefb6d1b071599df71ef1",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "evidencias/ev-0001.txt",
+      "bytes": 248,
+      "sha256": "ef82d9e47a58498df5e17687ac4989e7a881702bb385f01e8a7321649e399b4c",
+      "mediaType": "text/plain; charset=utf-8"
+    },
+    {
+      "path": "evidencias/ev-0002.txt",
+      "bytes": 259,
+      "sha256": "f177b80388e1bf019b00fc4911c14762f6637eff354c47dacf06721d25b3d5a7",
+      "mediaType": "text/plain; charset=utf-8"
+    },
+    {
+      "path": "evidencias/indice.json",
+      "bytes": 1351,
+      "sha256": "780ead0456f58e08966f4660549618c2ed839b81f58784b65a2a798ccfed4583",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "sinais.json",
+      "bytes": 17867,
+      "sha256": "32794bd0450af93310c80a11cd0f97a7ef2dc5d97a8728795f9ed8723e0406fc",
+      "mediaType": "application/json"
+    },
+    {
+      "path": "vulnerabilidades.json",
+      "bytes": 1217,
+      "sha256": "af97bdebf3e10d3ddf1f7a60f126f699eab2018bf6b39d600bd01403bb77a5c7",
+      "mediaType": "application/json"
+    }
+  ],
+  "counts": {
+    "endpoints": 8,
+    "endpointsOmittedStaticNoise": 1,
+    "checklistItems": 107,
+    "evidences": 2,
+    "findings": 2
+  },
+  "includes": {
+    "findings": true,
+    "signals": true
+  },
+  "previousBundleHash": null,
+  "bundleHash": "67063337b1f705ece3884e4c8a5527ff377583890c58de80de5aa88bba09f245"
+}

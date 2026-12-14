@@ -1,0 +1,174 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/bundle/1.1/bundle-engagement.schema.json",
+  "title": "Bundle EHT, arquivo engagement.json (contrato 1.1)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$",
+      "description": "Versão do contrato. Major 1; minor maior que o conhecido é aceito (regra L1)"
+    },
+    "caidoProjectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "caidoProjectName": {
+      "type": "string"
+    },
+    "workName": {
+      "type": "string"
+    },
+    "systemName": {
+      "type": "string"
+    },
+    "startDate": {
+      "type": "string"
+    },
+    "endDate": {
+      "type": "string"
+    },
+    "modality": {
+      "type": "string",
+      "enum": [
+        "Blackbox",
+        "Graybox",
+        "Whitebox"
+      ]
+    },
+    "modalityExecutionContext": {
+      "type": "string",
+      "enum": [
+        "blackbox",
+        "graybox",
+        "whitebox"
+      ],
+      "description": "Informação, não autorização"
+    },
+    "authorizationRef": {
+      "type": "string"
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "INTERNO",
+        "CONFIDENCIAL"
+      ]
+    },
+    "methodologyVersion": {
+      "type": "string"
+    },
+    "reportStatus": {
+      "type": "string",
+      "enum": [
+        "Rascunho",
+        "Final"
+      ]
+    },
+    "hosts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "asset": {
+            "type": "string"
+          },
+          "domainOrIp": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "asset",
+          "domainOrIp",
+          "environment"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "surfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "surface": {
+            "type": "string"
+          },
+          "applicable": {
+            "type": "string",
+            "enum": [
+              "Sim",
+              "Não"
+            ]
+          },
+          "specificScope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "surface",
+          "applicable",
+          "specificScope"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "privilegeLevel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "privilegeLevel"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "Data em ISO 8601"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "caidoProjectId",
+    "caidoProjectName",
+    "workName",
+    "systemName",
+    "startDate",
+    "endDate",
+    "modality",
+    "modalityExecutionContext",
+    "authorizationRef",
+    "classification",
+    "methodologyVersion",
+    "reportStatus",
+    "hosts",
+    "surfaces",
+    "profiles",
+    "updatedAt"
+  ],
+  "additionalProperties": {}
+}

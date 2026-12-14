@@ -407,3 +407,35 @@ test("contrato 1.1: vulnerabilidades e sinais só entram quando escolhidos, sem 
   assert.deepEqual(manifest.includes, { findings: true, signals: true });
   assert.ok(manifest.files.some((f: { path: string }) => f.path === "sinais.json"));
 });
+
+test("sinais.json: mecanismo de sessão visto fora do escopo não sai, e host fora do escopo some de where", () => {
+  const cookie = (host: string, examples: string[]) => ({
+    kind: "cookie" as const,
+    label: `Cookie de sessão de ${host}`,
+    where: [`Set-Cookie em ${host}`],
+    details: [],
+    tests: [],
+    examples,
+  });
+  const signals = {
+    passive: {
+      createdAt: "2026-12-12T10:00:00.000Z",
+      requestsAnalyzed: 80,
+      truncated: false,
+      params: [],
+      hosts: [],
+      session: [
+        cookie("fora.terceiro.test", ["GET fora.terceiro.test/"]),
+        { ...cookie("app.exemplo.test", ["GET app.exemplo.test/", "GET fora.terceiro.test/x"]), where: ["Set-Cookie em app.exemplo.test", "Set-Cookie em fora.terceiro.test"] },
+      ],
+      signals: { graphql: 0, websocket: 0, fileUpload: 0, xmlBody: 0, htmlPages: 1, jsonApi: 5, plainHttp: 0 },
+    },
+    js: { files: 0, filesWithClientReading: 0, sinks: [], listeners: 0, listenersNoOrigin: 0, postMessageWildcard: 0, sensitiveStorage: [], storageUses: 0, websocketUses: 0, routes: 0, sourceMaps: 0, sourceMapSources: 0, secrets: 0 },
+  };
+  const r = buildSynapseBundle(snap({}), opts({ signals }));
+  const text = file(r, "sinais.json");
+  assert.ok(!text.includes("fora.terceiro.test"), text);
+  const sinais = JSON.parse(text);
+  assert.equal(sinais.historyAnalysis.session.length, 1);
+  assert.deepEqual(sinais.historyAnalysis.session[0].where, ["Set-Cookie em app.exemplo.test"]);
+});

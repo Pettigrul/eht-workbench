@@ -1,0 +1,164 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/bundle/1.1/bundle-escopo.schema.json",
+  "title": "Bundle EHT, arquivo escopo.json (contrato 1.1)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$",
+      "description": "Versão do contrato. Major 1; minor maior que o conhecido é aceito (regra L1)"
+    },
+    "executionContextScope": {
+      "type": "object",
+      "properties": {
+        "allowHosts": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allowUrls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowPrivate": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "allowHosts",
+        "allowUrls",
+        "allowPrivate"
+      ],
+      "additionalProperties": {}
+    },
+    "declaredPatterns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "declarado",
+              "endpoint"
+            ]
+          }
+        },
+        "required": [
+          "entry",
+          "from"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "notConverted": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern",
+          "reason"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "internalHosts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exclusions": {
+      "type": "object",
+      "properties": {
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "endpointId": {
+                "type": "string"
+              },
+              "method": {
+                "type": "string"
+              },
+              "host": {
+                "type": "string"
+              },
+              "normalizedPath": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "endpointId",
+              "method",
+              "host",
+              "normalizedPath"
+            ],
+            "additionalProperties": {}
+          }
+        }
+      },
+      "required": [
+        "endpoints"
+      ],
+      "additionalProperties": {}
+    },
+    "dependencies": {
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "hosts"
+      ],
+      "additionalProperties": {}
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "executionContextScope",
+    "declaredPatterns",
+    "sources",
+    "notConverted",
+    "internalHosts",
+    "exclusions",
+    "dependencies",
+    "warnings"
+  ],
+  "additionalProperties": {}
+}

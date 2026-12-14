@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "1.1",
+  "items": [
+    {
+      "endpointId": "ep-0003",
+      "scheme": "https",
+      "host": "api.exemplo.test",
+      "port": 443,
+      "method": "GET",
+      "normalizedPath": "/v1/contas/{id}",
+      "operationDiscriminator": "",
+      "scopeClass": "authorized",
+      "originSource": "history",
+      "hitCount": 12,
+      "lastSeenAt": "2026-12-10T13:00:00.000Z"
+    },
+    {
+      "endpointId": "ep-0004",
+      "scheme": "https",
+      "host": "api.exemplo.test",
+      "port": 443,
+      "method": "GET",
+      "normalizedPath": "/v1/contas/{id}/extrato",
+      "operationDiscriminator": "",
+      "scopeClass": "authorized",
+      "originSource": "history",
+      "hitCount": 8,
+      "lastSeenAt": "2026-12-10T13:00:00.000Z"
+    },
+    {
+      "endpointId": "ep-0009",
+      "scheme": "https",
+      "host": "api.exemplo.test",
+      "port": 443,
+      "method": "GET",
+      "normalizedPath": "/v1/relatorios/{id}",
+      "operationDiscriminator": "",
+      "scopeClass": "pending",
+      "originSource": "javascript",
+      "hitCount": 0,
+      "lastSeenAt": "2026-12-10T13:00:00.000Z"
+    },
+    {
+      "endpointId": "ep-0005",
+      "scheme": "https",
+      "host": "api.exemplo.test",
+      "port": 443,
+      "method": "POST",
+      "normalizedPath": "/v1/transferencias",
+      "operationDiscriminator": "",
+      "scopeClass": "authorized",
+      "originSource": "history",
+      "hitCount": 3,
+      "lastSeenAt": "2026-12-10T13:00:00.000Z"
+    },
+    {
+      "endpointId": "ep-0001",
+      "scheme": "https",
+      "host": "app.exemplo.test",
+      "port": 443,
+      "method": "GET",
+      "normalizedPath": "/",
+      "operationDiscriminator": "",
+      "scopeClass": "authorized",
+      "originSource": "history",
+      "hitCount": 3,
+      "lastSeenAt": "2026-12-10T13:00:00.000Z"
+    },
+    {
+      "endpointId": "ep-0006",
+      "scheme": "https",
+      "host": "app.exemplo.test",
+      "port": 443,
+      "method": "GET",
+      "normalizedPath": "/admin",
+      "operationDiscriminator": "",
+      "scopeClass": "excluded",
+      "originSource": "history",
+      "hitCount": 1,
+      "lastSeenAt": "2026-12-10T13:00:00.000Z"
+    },
+    {
+      "endpointId": "ep-0002",
+      "scheme": "https",
+      "host": "app.exemplo.test",
+      "port": 443,
+      "method": "POST",
+      "normalizedPath": "/login",
+      "operationDiscriminator": "",
+      "scopeClass": "authorized",
+      "originSource": "history",
+      "hitCount": 3,
+      "lastSeenAt": "2026-12-10T13:00:00.000Z"
+    },
+    {
+      "endpointId": "ep-0007",
+      "scheme": "https",
+      "host": "cdn.terceiro.test",
+      "port": 443,
+      "method": "GET",
+      "normalizedPath": "/lib/grafico.js",
+      "operationDiscriminator": "",
+      "scopeClass": "dependency",
+      "originSource": "history",
+      "hitCount": 3,
+      "lastSeenAt": "2026-12-10T13:00:00.000Z"
+    }
+  ]
+}

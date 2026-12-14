@@ -1,0 +1,11 @@
+POST /login HTTP/1.1
+Host: app.exemplo.test
+Content-Type: application/x-www-form-urlencoded
+
+usuario=cliente.a&senha=[OCULTADO:CAMPO:8887bb]
+
+--- Resposta HTTP ---
+
+HTTP/1.1 302 Found
+Set-Cookie: SESSAO=[OCULTADO:SET-COOKIE:b9e6b6]; Path=/; Secure
+Location: /

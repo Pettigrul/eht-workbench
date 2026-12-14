@@ -1,6 +1,6 @@
 # Como uma IA usa o que o EHT Workbench exporta
 
-**Data:** 12/12/2026
+**Data:** 14/12/2026
 **Plugin:** 0.3.0. **Contrato SYNAPSE:** 1.1.
 
 Este guia diz o que cada exportação do plugin entrega a uma IA, para que serve e onde ela para. O formato exato dos campos está em [`SYNAPSE_CONTRATO.md`](./SYNAPSE_CONTRATO.md) e em [`BASE_CONHECIMENTO.md`](./BASE_CONHECIMENTO.md).
@@ -33,7 +33,7 @@ Este guia diz o que cada exportação do plugin entrega a uma IA, para que serve
 
 ## 4. Como o resultado volta
 
-O retorno previsto é o arquivo de propostas da seção 6 do contrato, que cai numa fila de revisão do auditor. Essa parte ainda não está implementada no plugin (itens 7 a 13 da seção 9). Até lá, o auditor lê a saída da IA e registra no plugin o que aceitar: situação do item, justificativa, vulnerabilidade e evidência.
+O retorno previsto é o arquivo de propostas da seção 6 do contrato, que cai numa fila de revisão do auditor. O validador do arquivo, o esquema JSON (`schemas/propostas.schema.json`) e os exemplos (`exemplos/`) estão prontos. A importação para a fila e a tela de revisão ainda não estão (itens 8 a 11 da seção 9). Até lá, o auditor lê a saída da IA e registra no plugin o que aceitar: situação do item, justificativa, vulnerabilidade e evidência.
 
 ## 5. Base de conhecimento para aprendizado
 

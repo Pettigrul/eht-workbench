@@ -1,0 +1,186 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/bundle/1.1/bundle-manifesto.schema.json",
+  "title": "Bundle EHT, arquivo manifesto.json (contrato 1.1)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$",
+      "description": "Versão do contrato. Major 1; minor maior que o conhecido é aceito (regra L1)"
+    },
+    "kind": {
+      "type": "string",
+      "const": "eht-bundle"
+    },
+    "bundleId": {
+      "type": "string",
+      "pattern": "^eht-\\d{8}-\\d{6}-[0-9a-f]{6}$"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "description": "ISO 8601 em UTC, com Z"
+    },
+    "caidoProjectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classification": {
+      "type": "string",
+      "enum": [
+        "INTERNO",
+        "CONFIDENCIAL"
+      ]
+    },
+    "generator": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "const": "EHT Workbench"
+        },
+        "pluginVersion": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+"
+        },
+        "catalogId": {
+          "type": "string"
+        },
+        "catalogVersion": {
+          "type": "string"
+        },
+        "sanitizerVersion": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "pluginVersion",
+        "catalogId",
+        "catalogVersion",
+        "sanitizerVersion"
+      ],
+      "additionalProperties": {}
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 em 64 caracteres hexadecimais minúsculos"
+          },
+          "mediaType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "bytes",
+          "sha256",
+          "mediaType"
+        ],
+        "additionalProperties": {}
+      }
+    },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "endpoints": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "endpointsOmittedStaticNoise": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "checklistItems": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "evidences": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "findings": {
+          "description": "1.1. Itens de vulnerabilidades.json; 0 quando o arquivo não foi incluído",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "endpoints",
+        "endpointsOmittedStaticNoise",
+        "checklistItems",
+        "evidences"
+      ],
+      "additionalProperties": {}
+    },
+    "includes": {
+      "description": "1.1. Diz se vulnerabilidades.json e sinais.json estão no bundle",
+      "type": "object",
+      "properties": {
+        "findings": {
+          "type": "boolean"
+        },
+        "signals": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "findings",
+        "signals"
+      ],
+      "additionalProperties": {}
+    },
+    "previousBundleHash": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 em 64 caracteres hexadecimais minúsculos"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bundleHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 em 64 caracteres hexadecimais minúsculos"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "kind",
+    "bundleId",
+    "createdAt",
+    "caidoProjectId",
+    "classification",
+    "generator",
+    "files",
+    "counts",
+    "previousBundleHash",
+    "bundleHash"
+  ],
+  "additionalProperties": {}
+}

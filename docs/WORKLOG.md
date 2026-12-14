@@ -6,7 +6,7 @@ Registro curto para retomar o trabalho em outra sessão ou ferramenta. O estado 
 
 ## Etapa atual
 
-Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, versão 0.3.0. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. Pendentes: importação de propostas do SYNAPSE (itens 7 a 13 da seção 9 do contrato) e entrega do contrato.
+Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, versão 0.3.0. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. Em 14/12 o pacote de entrega ao SYNAPSE ficou pronto (seção "Entrega ao SYNAPSE"). Pendentes: importação de propostas para a fila e tela de revisão (itens 8 a 11 e 13 da seção 9 do contrato).
 
 ## Concluído
 
@@ -18,6 +18,26 @@ Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas
 | 11/12 | Direção Bloco, a partir de referência do responsável: duas variações em três níveis de detalhe, fallback `fa-cube` | `docs/design/icon-proposals/bloco/BLOCO.md` |
 | 11/12 | Fatia de estabilização P0-1 a P0-3 e P1-1 a P1-6, com ícone B2 aplicado | ramo `fix/estabilizacao-p0-p1`, seção abaixo |
 | 11/12 | Fase 1: visual opção A, campo único de situação, formulário rápido de vulnerabilidade, checklists Web e API, OWASP Top 10:2025 | seção abaixo |
+
+## Entrega ao SYNAPSE (14/12)
+
+| Mudança | Onde |
+|---|---|
+| Esquemas zod do bundle (abertos, regra L1) e esquemas JSON gerados deles | `shared/src/synapseSchemas.ts`, `docs/integration/schemas/` |
+| Validador do arquivo de propostas: envelope e propostas estritos, chaves proibidas em qualquer nível, coerência de tráfego ativo, etapas I1 a I8, mapeamento de status 6.6 e limpeza de caracteres invisíveis. Função pura, ainda sem tela (item 7 da seção 9) | `shared/src/synapseProposals.ts` |
+| Exemplos sintéticos gerados pelo construtor real: engagement com bundle 1.1 completo, propostas válidas com os quatro tipos e um arquivo inválido por etapa de recusa | `scripts/gen-synapse-fixtures.ts` (`npm run synapse:fixtures`), `docs/integration/exemplos/` |
+| Contrato 1.1 marcado como versão de entrega, com três esclarecimentos sem mudança de formato: ponteiro `ultimo-bundle.json`, `surfaces[].applicable` e `evidenceRefs` | `docs/integration/SYNAPSE_CONTRATO.md` |
+| Pedidos ao SYNAPSE revisados para a 1.1, com o PS-12 (usar sinais e vulnerabilidades), e documento de abertura com a mensagem para a sessão do SYNAPSE | `Harness/EHT_INTEGRACAO/`, fora do Git |
+
+Revisão independente do pacote: três falhas graves, seis médias e ajustes de texto, todos tratados no mesmo dia.
+- O validador recusaria `conforme` e `inconclusivo`, que os validadores do SYNAPSE emitem. O contrato passou a listar as classificações por validador.
+- O contrato não dizia o que pôr em `recordStatus` quando o registro termina com a classificação literal.
+- Um critério do PS-06 contradizia o contrato sobre tráfego ativo.
+- `sinais.json` podia levar host fora do escopo no campo `where` da sessão. Corrigido no plugin, que precisa ser reinstalado.
+- Outras correções no validador: estrutura muito funda derrubava a validação, rascunho podia se apoiar em evidência recusada e título só com caractere invisível passava.
+- O contrato ganhou a lista das regras que o esquema JSON não expressa.
+
+O pacote para entregar fica em `Harness/EHT_INTEGRACAO/entrega-synapse-2026-12-14/` e no zip de mesmo nome. O validador ainda não é chamado pelo backend. No plugin instalado, muda só o recorte de `sinais.json` e um texto da análise de JWT.
 
 ## Fases 3 a 6 (12/12), versão 0.3.0
 

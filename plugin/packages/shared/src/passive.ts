@@ -509,7 +509,7 @@ export class PassiveAccumulator {
     this.mark(m, where, endpoint);
     this.jwtAlgs.add(info.alg);
     for (const c of info.claims) if (this.jwtClaims.size < 40) this.jwtClaims.add(c);
-    this.jwtLifetimes.add(info.lifetimeMinutes === null ? "sem exp ou iat" : `${info.lifetimeMinutes} min`);
+    this.jwtLifetimes.add(info.lifetimeMinutes === null ? "validade não calculada (falta exp ou iat)" : `${info.lifetimeMinutes} min`);
     if (info.hasKid) this.jwtFlags.add("cabeçalho com kid");
     if (info.hasJku) this.jwtFlags.add("cabeçalho com jku ou x5u");
     if (info.alg.toLowerCase() === "none") this.jwtFlags.add("token com alg none observado");

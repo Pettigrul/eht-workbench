@@ -1,0 +1,106 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/bundle/1.1/bundle-vulnerabilidades.schema.json",
+  "title": "Bundle EHT, arquivo vulnerabilidades.json (contrato 1.1)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$",
+      "description": "Versão do contrato. Major 1; minor maior que o conhecido é aceito (regra L1)"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "findingId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sequenceNo": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Rascunho",
+              "Confirmada",
+              "Falso positivo",
+              "Rejeitada"
+            ]
+          },
+          "criticality": {
+            "type": "string"
+          },
+          "cwe": {
+            "type": "string"
+          },
+          "owaspClassification": {
+            "type": "string"
+          },
+          "cvssScore": {
+            "type": "string"
+          },
+          "cvssVector": {
+            "type": "string"
+          },
+          "affectedAssets": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "linkedCatalogItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "linkedEvidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Data em ISO 8601"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "findingId",
+          "sequenceNo",
+          "title",
+          "status",
+          "criticality",
+          "cwe",
+          "owaspClassification",
+          "cvssScore",
+          "cvssVector",
+          "affectedAssets",
+          "linkedCatalogItemIds",
+          "linkedEvidenceIds",
+          "updatedAt"
+        ],
+        "additionalProperties": {}
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "items"
+  ],
+  "additionalProperties": {}
+}

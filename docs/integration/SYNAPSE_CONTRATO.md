@@ -1,11 +1,12 @@
 # Contrato de troca entre o EHT Workbench e o SYNAPSE
 
-**Versão do contrato:** 1.1 (proposta)
-**Data:** 12/12/2026
+**Versão do contrato:** 1.1
+**Data:** 14/12/2026
 **Versão 1.1 (12/12/2026):** dois arquivos opcionais no bundle, `vulnerabilidades.json` (seção 5.11) e `sinais.json` (seção 5.12), e os campos `counts.findings` e `includes` no manifesto. Todos os arquivos de dados passam a gravar `schemaVersion` `"1.1"`. Quem lê 1.0 continua lendo 1.1 pela regra L1. O arquivo de propostas segue em 1.0.
 **Revisões antes da entrega (11/12/2026):** `checklist.json` segue as checklists escolhidas e ganhou o campo `checklists`; `sheetStatus` passou de `Ok`/`Falha` para `OK`/`NOK`; `modality` passou a `Blackbox`, `Graybox` e `Whitebox`. A versão continua 1.0 porque o contrato ainda não foi entregue ao SYNAPSE. Depois da entrega, toda mudança sobe a versão (seção 8).
-**Situação:** proposta para decisão do responsável. A exportação (seção 5, itens 2 a 6 da seção 9) está implementada no plugin 0.3.0. O retorno por propostas (seção 6, itens 7 a 13) não está.
-**Base:** plugin `0.1.0`, árvore de trabalho da branch `fix/estabilizacao-p0-p1` sobre o commit `ad73b73`, com alterações ainda não commitadas (entre elas `shared/src/scope.ts`, usado na seção 5.5), SDK do Caido em `Referencias/caido-sdk` (commit `0788cf7`, `sdk-backend` e `sdk-frontend` `0.60.0`, `sdk-client` `0.5.3`).
+**Situação (14/12/2026):** versão de entrega ao SYNAPSE. Os pontos da seção 10 valem com o padrão proposto até o responsável decidir outra coisa. A exportação (seção 5) está implementada no plugin 0.3.0. Do retorno por propostas (seção 6), o validador do arquivo, os esquemas JSON e os exemplos estão prontos (itens 7 e 12 da seção 9). A importação para a fila e a tela de revisão (itens 8 a 11) ainda não estão.
+**Esclarecimentos de 14/12/2026, sem mudança de formato:** formato do `ultimo-bundle.json` (seção 4.5), tipo de `surfaces[].applicable` (seção 5.4) e as três listas de `evidenceRefs` sempre presentes (seção 6.4). Os esquemas JSON e os exemplos sintéticos estão publicados (seção 8).
+**Base:** plugin `0.3.0` (commit `74f9e8d` e seguintes), SYNAPSE no commit `6daf397`, SDK do Caido em `Referencias/caido-sdk` (commit `0788cf7`, `sdk-backend` e `sdk-frontend` `0.60.0`, `sdk-client` `0.5.3`).
 **Escopo deste documento:** o lado do plugin e o formato de troca. O que precisa mudar no SYNAPSE está num documento separado, fora do Git.
 
 ---
@@ -60,6 +61,8 @@ Neste documento, contrato é o acordo escrito sobre o que um programa entrega ao
           escopo.json
           endpoints.json
           checklist.json
+          vulnerabilidades.json         (opcional, 1.1)
+          sinais.json                   (opcional, 1.1)
           evidencias/
             indice.json
             ev-0001.txt
@@ -95,6 +98,20 @@ O leitor ignora pastas terminadas em `.parcial`.
 ### 4.4 Alternativa quando a gravação externa falhar
 
 Ainda não está comprovado que o backend grava fora de `sdk.meta.path()` no Caido 0.60.0 do Windows (hipótese I4). Se não gravar, o plugin grava o mesmo bundle em `<sdk.meta.path()>/exports/synapse/<bundleId>/` e mostra o caminho. O auditor copia a pasta inteira para `4-Analysis/eht/bundles/`. O formato é o mesmo.
+
+### 4.5 `ultimo-bundle.json`
+
+Ponteiro para o bundle mais recente, com versão própria. Esquema em `schemas/bundle-ultimo-bundle.schema.json`.
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `schemaVersion` | literal `"1.0"` | Versão do ponteiro, não do bundle |
+| `bundleId` | string | Mesmo formato da seção 5.2 |
+| `bundleHash` | sha256 | Igual ao `bundleHash` do manifesto. Se divergir, vale o manifesto e o leitor avisa |
+| `createdAt` | datetime | |
+| `path` | string | `bundles/<bundleId>`, relativo a `4-Analysis/eht/` |
+
+O ponteiro é conveniência. Se faltar ou apontar para pasta inexistente, o leitor escolhe o `bundleId` mais recente em `bundles/`, ignorando `.parcial`.
 
 ---
 
@@ -172,9 +189,9 @@ Quem lê o bundle confere, nesta ordem:
 | `methodologyVersion` | string | idem | |
 | `reportStatus` | enum `Rascunho`, `Final` | idem | |
 | `hosts` | array de `{ id, asset, domainOrIp, environment }` | `Engagement.hosts` | Sem o campo `notes` |
-| `surfaces` | array de `{ id, surface, applicable, specificScope }` | `Engagement.surfaces` | Sem o campo `notes` |
+| `surfaces` | array de `{ id, surface, applicable, specificScope }` | `Engagement.surfaces` | Sem o campo `notes`. `applicable` é o texto `Sim` ou `Não` |
 | `profiles` | array de `{ id, role, privilegeLevel }` | `Engagement.profiles` | Sem `username` e sem `credentialOrigin` |
-| `updatedAt` | datetime | idem | |
+| `updatedAt` | texto ISO 8601 | idem | |
 
 | Modalidade no plugin | `modalityExecutionContext` |
 |---|---|
@@ -216,7 +233,7 @@ O objetivo é entregar o escopo no formato que o Execution Context do SYNAPSE j�
 
 **Avisos obrigatórios**, quando o caso ocorrer:
 
-- "Endpoint excluído em host autorizado: o SYNAPSE não consegue bloquear só o caminho." Um por host afetado.
+- "Endpoint excluído em host autorizado (`<host>`): o SYNAPSE não consegue bloquear só o caminho." Um por host afetado.
 - "Há porta não padrão em host autorizado: o escopo do SYNAPSE não restringe porta."
 - "Curinga não convertido: `*.exemplo.test`. Só os hosts já vistos entraram."
 
@@ -245,7 +262,7 @@ O plugin nunca grava o restante do Execution Context: capacidades, aprovações,
 | `items[].scopeClass` | enum `authorized`, `dependency`, `excluded`, `pending` | Classe decidida no plugin |
 | `items[].originSource` | enum `history`, `manual`, `openapi`, `javascript` | `openapi`: veio de especificação importada. `javascript`: rota achada em arquivo JS do tráfego, ainda sem requisição vista |
 | `items[].hitCount` | inteiro ≥ 0 | |
-| `items[].lastSeenAt` | datetime | |
+| `items[].lastSeenAt` | texto ISO 8601 | Como veio do histórico do Caido. O leitor não recusa o bundle pelo formato desta data |
 
 Significado de `scopeClass` para quem lê: só `authorized` autoriza teste ativo. `excluded` proíbe. `dependency` é terceiro observado, sem autorização. `pending` ainda não foi classificado e vale como não autorizado.
 
@@ -273,7 +290,7 @@ Traz todos os itens das checklists escolhidas no cadastro do alvo, inclusive os 
 | `items[].justification` | string | Passa pelo sanitizador |
 | `items[].limitations` | string | Passa pelo sanitizador |
 | `items[].linkedEvidenceIds` | array de string | Só IDs de evidências presentes neste bundle |
-| `items[].updatedAt` | datetime ou `null` | `null` se o item nunca foi salvo |
+| `items[].updatedAt` | texto ISO 8601 ou `null` | `null` se o item nunca foi salvo |
 
 Ficam de fora: `evidenceNotes` e `updatedBy`.
 
@@ -295,7 +312,7 @@ Ficam de fora: `evidenceNotes` e `updatedBy`.
 | `items[].storedSanitizedSha256` | sha256 | `EvidenceRecord.sanitizedSha256`, para rastrear a origem |
 | `items[].resanitized` | boolean | `true` se a sanitização da exportação ocultou algo a mais |
 | `items[].redactionsCount` | inteiro ≥ 0 | Total, somando as novas ocultações |
-| `items[].capturedAt` | datetime | |
+| `items[].capturedAt` | texto ISO 8601 | |
 | `items[].linkedCatalogItemIds` | array de string | Itens de `checklist.json` que citam esta evidência. Itens de checklist desmarcada ficam de fora |
 
 `evidencias/<evidenceId>.txt` contém o `sanitizedText` da evidência, sanitizado de novo na exportação com a versão atual do sanitizador. Fica de fora `capturedBy`.
@@ -341,13 +358,13 @@ Resumo das vulnerabilidades registradas, para o SYNAPSE não propor o que já ex
 | `items[].affectedAssets` | string ≤ 2.000 | Passa pelo sanitizador |
 | `items[].linkedCatalogItemIds` | array de string | Só itens de `checklist.json` |
 | `items[].linkedEvidenceIds` | array de string | Só IDs de evidências presentes neste bundle |
-| `items[].updatedAt` | datetime ou `null` | |
+| `items[].updatedAt` | texto ISO 8601 ou `null` | |
 
 Ficam de fora: `description`, `impact`, `recommendation`, `analystNote`, `auditIssueRef`, `caidoFindingId` e `updatedBy`.
 
 ### 5.12 `sinais.json` (opcional, 1.1)
 
-O que a análise passiva do histórico e a leitura de JavaScript encontraram, mais os motivos por item da checklist. Vem marcado por padrão na tela de exportação. Nada aqui foi obtido com requisição ao alvo: tudo sai do histórico do Caido. Só entram hosts cobertos por `allowHosts` e endpoints fora da lista de exclusões, mesmo que a análise tenha rodado antes do escopo atual. Os motivos de `checklistHints` são calculados já sobre esse recorte.
+O que a análise passiva do histórico e a leitura de JavaScript encontraram, mais os motivos por item da checklist. Vem marcado por padrão na tela de exportação. Nada aqui foi obtido com requisição ao alvo: tudo sai do histórico do Caido. Só entram hosts cobertos por `allowHosts` e endpoints fora da lista de exclusões, mesmo que a análise tenha rodado antes do escopo atual. Os motivos de `checklistHints` são calculados já sobre esse recorte. Mecanismo de sessão visto só fora do escopo sai inteiro, e `where` perde as entradas que citam host fora do escopo. As contagens (`requestsAnalyzed`, `traffic`, `samples` e `count`) são da análise inteira, antes do recorte: servem para dar ordem de grandeza, não para somar com outros campos.
 
 | Campo | Tipo | Regra |
 |---|---|---|
@@ -409,14 +426,14 @@ Coerência exigida: se a soma de `activeOperations` for maior que zero, `activeT
 
 | Campo | Tipo | Obrigatório | Regra |
 |---|---|---|---|
-| `proposalId` | string UUID v4 | sim | Chave de idempotência dentro do projeto |
+| `proposalId` | string UUID v4 em minúsculas | sim | Chave de idempotência dentro do projeto |
 | `type` | enum `finding_draft`, `checklist_result`, `new_endpoint`, `evidence_text` | sim | |
 | `createdAt` | datetime | sim | |
 | `activeTrafficUsed` | boolean | sim | Se esta proposta depende de tráfego ativo |
 | `kbTechniques` | array de string, ≤ 10 | não | Formato `^[a-z0-9-]+#T\d{1,3}$`, ex.: `web-testing#T5` |
 | `rationale` | string ≤ 8.000 | sim | Por que o SYNAPSE sugere isto |
 | `limitations` | string ≤ 8.000 | depende | Obrigatório nos casos da tabela 6.6 |
-| `evidenceRefs` | objeto | depende | `{ bundleEvidenceIds, caidoRequestIds, proposalIds }`, cada um array de string ≤ 50. `proposalIds` aponta para propostas `evidence_text` do mesmo arquivo |
+| `evidenceRefs` | objeto | em `finding_draft`; opcional nos outros tipos | `{ bundleEvidenceIds, caidoRequestIds, proposalIds }`. Quando o objeto existe, as três listas estão presentes, mesmo vazias; cada uma com até 50 strings. `proposalIds` aponta para propostas `evidence_text` do mesmo arquivo |
 | `payload` | objeto | sim | Conforme o tipo, seção 6.5 |
 
 ### 6.5 Tipos de proposta
@@ -445,10 +462,10 @@ Coerência exigida: se a soma de `activeOperations` for maior que zero, `activeT
 |---|---|---|---|
 | `catalogItemId` | string | sim | ID de `checklist.json` |
 | `suggestedApplicability` | enum `applicable`, `not_applicable` | sim | `out_of_scope` não é aceito: escopo é decisão do auditor |
-| `investigation.recordStatus` | enum `conforme`, `anomalia`, `inconclusivo`, `bloqueado`, `incompleto` | se `applicable` | Status do registro de investigação, sem tradução |
+| `investigation.recordStatus` | enum `conforme`, `anomalia`, `inconclusivo`, `bloqueado`, `incompleto` | se `applicable` | Status do registro de investigação, sem tradução. Quando o registro termina com a classificação literal do validador (o `InvestigationRecord` permite isso), use `conforme` para `conforme`, `inconclusivo` para `inconclusivo` e `anomalia` para as demais, e copie a classificação em `validatorClassification`, que vale primeiro |
 | `investigation.validator` | enum `authz-matrix`, `race-validator` ou `null` | se `applicable` | Validador que classificou, quando houver |
-| `investigation.validatorClassification` | string ou `null` | se `applicable` | Classificação do validador, copiada sem alteração |
-| `investigation.coversWholeItem` | boolean | se `applicable` | `true` só se a investigação cobriu todos os objetivos do item |
+| `investigation.validatorClassification` | string ≤ 100 ou `null` | se `applicable` | Classificação do validador, copiada sem alteração. Exige `validator` preenchido e precisa ser uma das classificações daquele validador (tabela 6.6) |
+| `investigation.coversWholeItem` | boolean | se `applicable` | `true` só quando o operador do SYNAPSE declarou que a investigação cobriu todos os objetivos do item. O agente não deduz isso sozinho. Na dúvida, `false` |
 | `justification` | string ≤ 8.000 | sim | |
 
 Com `not_applicable`, o bloco `investigation` é proibido e `justification` explica o motivo. A proposta não traz execução nem resultado prontos. O plugin deriva os dois pela tabela 6.6, para que o SYNAPSE não consiga sugerir combinação incoerente.
@@ -483,20 +500,27 @@ Na aceitação, se `caidoRequestId` existir no projeto ativo, o plugin oferece p
 
 ### 6.6 Mapeamento de status
 
-O `InvestigationRecord` do SYNAPSE usa cinco status finais. Os validadores do SYNAPSE podem emitir classificações próprias, copiadas sem alteração. O plugin converte assim, olhando primeiro a classificação do validador:
+O `InvestigationRecord` do SYNAPSE usa cinco status finais. Os validadores do SYNAPSE emitem classificações próprias, copiadas sem alteração:
+
+| `validator` | Classificações aceitas |
+|---|---|
+| `authz-matrix` | `conforme`, `anomalia-de-autorizacao`, `violacao-confirmada`, `inconclusivo` |
+| `race-validator` | `conforme`, `anomalia`, `violacao-observada`, `violacao-reproduzida`, `inconclusivo` |
+
+O plugin converte assim, olhando primeiro a classificação do validador. Sem classificação, vale `recordStatus`:
 
 | Entrada | Execução sugerida | Resultado sugerido | Exigências |
 |---|---|---|---|
 | `validatorClassification` = `violacao-confirmada` ou `violacao-reproduzida` | `partial` | `issue_found` | `evidenceRefs.caidoRequestIds` com ao menos um item. Na aceitação, o plugin pede o vínculo com uma vulnerabilidade |
 | `validatorClassification` = `violacao-observada`, `anomalia` ou `anomalia-de-autorizacao` | `partial` | `inconclusive` | `limitations` obrigatório |
-| `recordStatus` = `conforme` | `completed` se `coversWholeItem`; senão `partial` | `no_issue_observed` | `justification` descreve o que foi coberto |
+| `validatorClassification` = `conforme`, ou `recordStatus` = `conforme` | `completed` se `coversWholeItem`; senão `partial` | `no_issue_observed` | `justification` descreve o que foi coberto |
 | `recordStatus` = `anomalia` | `partial` | `inconclusive` | `limitations` obrigatório. Anomalia não vira falha sem decisão do auditor |
-| `recordStatus` = `inconclusivo` | `partial` | `inconclusive` | `limitations` obrigatório |
+| `validatorClassification` = `inconclusivo`, ou `recordStatus` = `inconclusivo` | `partial` | `inconclusive` | `limitations` obrigatório |
 | `recordStatus` = `bloqueado` | `blocked` | `none` | `limitations` com o motivo do bloqueio |
 | `recordStatus` = `incompleto` | `in_progress` | `none` | `limitations` com o que faltou |
 | `suggestedApplicability` = `not_applicable` | `not_started` | `none` | `justification` obrigatório |
 
-Classificação de validador fora desta lista invalida a proposta. Depois da conversão, o resultado passa por `normalizeExecution`. Se a combinação for recusada, a proposta é recusada com a mesma mensagem.
+Classificação que não é do validador indicado, ou classificação sem `validator`, invalida a proposta. Depois da conversão, o resultado passa por `normalizeExecution`. Se a combinação for recusada, a proposta é recusada com a mesma mensagem.
 
 ### 6.7 Campos proibidos
 
@@ -515,9 +539,14 @@ O status da investigação só existe como `investigation.recordStatus`. A recus
 | Campo curto (`affectedAssets`, `caption`) | 500 ou 2.000, conforme a tabela | Recusa a proposta |
 | Campo longo (`description`, `impact`, `recommendation`, `rationale`, `justification`, `limitations`) | 8.000 caracteres | Recusa a proposta |
 | Texto de evidência | 64.000 caracteres | Recusa a proposta |
-| Listas de referência | 50 itens | Recusa a proposta |
+| Listas de referência | 50 itens, cada ID com até 200 caracteres | Recusa a proposta |
+| Profundidade do JSON | 64 níveis | Recusa o arquivo na etapa I3 |
+| `basis.investigationRecords[].path` | 500 caracteres, relativo à pasta do engagement, com `/`, sem `..`, sem `\` e sem caminho absoluto | Recusa o arquivo |
+| Texto obrigatório | Não pode ficar vazio depois da limpeza da seção 6.11 | Recusa a proposta |
 
 O plugin não trunca proposta. Truncar mudaria o sentido do texto sem que o auditor visse.
+
+Caractere, neste contrato, é ponto de código Unicode, como no `maxLength` do JSON Schema. Datas das propostas seguem `AAAA-MM-DDTHH:MM:SS` com fração opcional e `Z` no fim. `+00:00` é recusado. Campos opcionais como `cwe`, `owaspClassification` e `cvssVector` aceitam texto vazio.
 
 ### 6.9 Ordem de validação na importação
 
@@ -525,13 +554,13 @@ O plugin não trunca proposta. Truncar mudaria o sentido do texto sem que o audi
 |---|---|---|
 | I1 | Tamanho ≤ 2 MiB | Recusa o arquivo |
 | I2 | JSON válido | Recusa o arquivo |
-| I3 | Nenhuma chave proibida (6.7) | Recusa o arquivo |
-| I4 | Envelope no esquema estrito (6.2 e 6.3) e coerência de `activeTrafficUsed` | Recusa o arquivo |
+| I3 | Profundidade até 64 níveis e nenhuma chave proibida (6.7) | Recusa o arquivo |
+| I4 | Envelope no esquema estrito (6.2 e 6.3), nome do arquivo igual a `<runId>.json` e coerência de `activeTrafficUsed` | Recusa o arquivo |
 | I5 | `caidoProjectId` igual ao projeto ativo | Recusa o arquivo. Não há confirmação que force, ao contrário do backup |
 | I6 | `bundleId` e `bundleHash` constam no registro de exportações do projeto | Recusa o arquivo |
 | I7 | `runId` ainda não importado | Informa "já importado" e para |
-| I8 | Cada proposta: esquema do tipo, higiene de texto (6.11), limites, referências existentes, `proposalId` inédito | Recusa só a proposta, com motivo. `proposalId` repetido conta como duplicado |
-| I9 | Grava as propostas válidas como `pendente` numa única transação, com registro de auditoria | Nada é gravado |
+| I8 | Cada proposta: higiene de texto (6.11), esquema do tipo, limites, referências existentes, `proposalId` inédito e mapeamento 6.6. As `evidence_text` são conferidas primeiro, e só as aceitas servem de referência para as outras | Recusa só a proposta, com motivo. `proposalId` repetido conta como duplicado |
+| I9 | Confere se a fila fica com até 1.000 pendentes e grava as propostas válidas como `pendente` numa única transação, com registro de auditoria | Nada é gravado |
 
 Se o bundle de base não for o mais recente, a importação segue e a fila mostra: "baseada no bundle de <data>; houve N exportações depois".
 
@@ -561,7 +590,7 @@ O plugin não consegue provar que foi uma pessoa quem clicou (seção 7). A revi
 Todo texto de proposta pode conter instrução escondida, HTML, fórmula de planilha ou caracteres enganosos. O plugin:
 
 1. Normaliza para NFC.
-2. Remove caracteres de controle, exceto `\n` e `\t`, e os controles bidirecionais e de largura zero (U+200B a U+200F, U+202A a U+202E, U+2066 a U+2069, U+FEFF). A fila mostra quantos removeu.
+2. Remove caracteres de controle, exceto `\n` e `\t` (por isso `\r` some, e texto com CRLF conta remoções), e os controles bidirecionais e de largura zero (U+200B a U+200F, U+202A a U+202E, U+2066 a U+2069, U+FEFF). A fila mostra quantos removeu.
 3. Exibe só por interpolação de texto do Vue. Nunca `v-html`, nunca Markdown, link não clicável.
 4. Mostra texto de evidência em bloco monoespaçado, recolhido quando longo.
 5. Ao exportar registros aceitos, aplica as proteções que já existem: `escapeHtml` no HTML, `sanitizeSpreadsheetCell` no Excel e texto simples no Word.
@@ -638,7 +667,20 @@ Só depois disso faz sentido avaliar uma função `submitProposals`, como conven
 - Minor novo só acrescenta campo opcional.
 - O SYNAPSE, ao ler o bundle, aceita minor maior que o conhecido e ignora campos novos. Recusa major diferente.
 - O plugin, ao ler propostas, recusa qualquer versão que não conhece. O sentido de entrada é o não confiável, por isso a regra é mais dura.
-- O plugin publica os esquemas JSON gerados dos esquemas zod em `docs/integration/schemas/`, para o SYNAPSE validar sem depender do código do plugin.
+- O plugin publica os esquemas JSON gerados dos esquemas zod em `docs/integration/schemas/`, para o SYNAPSE validar sem depender do código do plugin. Os esquemas do bundle são abertos (aceitam campo novo, regra L1). O de propostas é estrito.
+- Os esquemas zod ficam em `plugin/packages/shared/src/synapseSchemas.ts` (bundle) e `synapseProposals.ts` (propostas). O comando `npm run synapse:fixtures`, em `plugin/`, regenera os esquemas JSON e os exemplos.
+- `docs/integration/exemplos/` traz um engagement sintético com bundle 1.1 completo gerado pelo construtor real do plugin, um arquivo de propostas válido com os quatro tipos e arquivos inválidos, um por etapa de recusa. Os testes do plugin conferem todos.
+- Regras que o esquema JSON não expressa. Quem gera propostas precisa conferir cada uma no próprio código:
+  - chaves proibidas em qualquer nível e profundidade até 64 níveis (6.7 e 6.8);
+  - `runId` igual ao nome do arquivo (6.1);
+  - coerência de `activeTrafficUsed` entre propostas, envelope e contadores (6.3);
+  - `finding_draft` com ao menos uma referência somando as três listas de `evidenceRefs` (6.5);
+  - `evidenceRefs.proposalIds` só aponta para `evidence_text` válida do mesmo arquivo (6.4);
+  - `bundleEvidenceIds`, `affectedEndpointIds`, `linkedCatalogItemIds` e `catalogItemId` existem no bundle de base;
+  - `profileName` é um `role` de `engagement.json` (6.5);
+  - `proposalId` não se repete no arquivo nem em importações anteriores;
+  - `validatorClassification` exige `validator` e pertence a ele, e `limitations` é obrigatório nos casos da tabela 6.6;
+  - texto obrigatório não fica vazio depois da limpeza da seção 6.11.
 - Toda mudança neste documento sobe a versão e registra a data no topo.
 
 ---
@@ -653,7 +695,7 @@ Só depois disso faz sentido avaliar uma função `submitProposals`, como conven
 | 4 | Configuração "Pasta do engagement no SYNAPSE", com a conferência P1 a P4 | backend + tela Exportar | Recusa pasta sem `.engagement.json`, com outro projeto ou com `intake` no caminho |
 | 5 | Função `exportSynapseBundle({ evidenceIds, internalScopeConfirmed })`, gravação atômica (4.3) e tabela `synapse_bundles` (`bundleId`, `bundleHash`, `caidoProjectId`, `createdAt`, `counts`) | backend + migração | Bundle conferido por um verificador de teste que segue L1 a L5 |
 | 6 | Tela de exportação: contagens, avisos de escopo, seleção de evidências, caixa de destinos internos | frontend | Texto revisado em pt-BR. Nenhum aviso omitido |
-| 7 | Esquemas zod estritos do arquivo de propostas, chaves proibidas, limites, higiene de texto e mapeamento 6.6 | `shared/src/synapse/proposals.ts` | Testes: chave proibida em nível profundo, arquivo grande, caractere bidirecional, `bundleHash` desconhecido, outro projeto, `runId` repetido, combinação recusada por `normalizeExecution` |
+| 7 | Esquemas zod estritos do arquivo de propostas, chaves proibidas, limites, higiene de texto e mapeamento 6.6 | `shared/src/synapseProposals.ts` | Testes: chave proibida em nível profundo, arquivo grande, caractere bidirecional, `bundleHash` desconhecido, outro projeto, `runId` repetido, combinação recusada por `normalizeExecution` |
 | 8 | Tabela `synapse_proposals` e funções `inspectProposalsJson`, `importProposals`, `listProposals`, `decideProposal` | backend + migração | Importação em transação única. Nenhuma tabela de trabalho alterada na importação |
 | 9 | Campos de origem `origin` e `originProposalId` em `FindingRecord` e `ChecklistExecution`, com `SNAPSHOT_SCHEMA_VERSION` 1.2 e importador atualizado | shared + backend | Backup antigo ainda importa |
 | 10 | Fila de revisão: selos, comparação lado a lado, aceitar pelo formulário existente, rejeitar com motivo | frontend | Nenhum `v-html`. Proposta pendente fora de todos os relatórios |
@@ -664,6 +706,8 @@ Só depois disso faz sentido avaliar uma função `submitProposals`, como conven
 Os itens 1 a 6 entregam a exportação sozinha, útil mesmo antes de o SYNAPSE gravar propostas.
 
 **Situação em 11/12/2026 (versão 0.2.0 do plugin).** Itens 2 a 6 implementados, com os padrões propostos na seção 10: troca em `4-Analysis/eht/`, `allowPrivate` confirmado a cada exportação, curinga sem domínio raiz expandido para os hosts já vistos, vulnerabilidades fora do bundle e todas as evidências marcadas. O item 1 não virou spike separado: a primeira exportação real no Windows faz esse papel. Se a gravação na pasta do engagement falhar, o plugin grava em `<sdk.meta.path()>/exports/synapse/` e mostra o caminho para cópia manual. Itens 7 a 13 ficam para depois de o SYNAPSE gravar propostas.
+
+**Situação em 14/12/2026 (versão 0.3.0 do plugin).** Item 7 pronto como função pura `validateProposalsFile`, ainda sem tela. Item 12 pronto como comando `npm run synapse:fixtures`, fora do build. Itens 8 a 11 e 13 pendentes.
 
 ---
 

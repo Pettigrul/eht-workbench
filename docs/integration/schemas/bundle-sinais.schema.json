@@ -1,0 +1,473 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/bundle/1.1/bundle-sinais.schema.json",
+  "title": "Bundle EHT, arquivo sinais.json (contrato 1.1)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$",
+      "description": "Versão do contrato. Major 1; minor maior que o conhecido é aceito (regra L1)"
+    },
+    "historyAnalysis": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+              "description": "ISO 8601 em UTC, com Z"
+            },
+            "requestsAnalyzed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "traffic": {
+              "type": "object",
+              "properties": {
+                "graphql": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "websocket": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "fileUpload": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "xmlBody": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "htmlPages": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "jsonApi": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "plainHttp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "graphql",
+                "websocket",
+                "fileUpload",
+                "xmlBody",
+                "htmlPages",
+                "jsonApi",
+                "plainHttp"
+              ],
+              "additionalProperties": {}
+            },
+            "params": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Nome do parâmetro. Nunca o valor"
+                  },
+                  "location": {
+                    "type": "string",
+                    "enum": [
+                      "query",
+                      "formulário",
+                      "JSON"
+                    ]
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "shapes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "wstg": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Códigos públicos do WSTG ou INST-API"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "wstg"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "endpoints": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "MÉTODO host/caminho normalizado"
+                  }
+                },
+                "required": [
+                  "name",
+                  "location",
+                  "count",
+                  "shapes",
+                  "tags",
+                  "endpoints"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "hosts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string"
+                  },
+                  "samples": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "wstg": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Códigos públicos do WSTG ou INST-API"
+                        },
+                        "detail": {
+                          "type": "string"
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "examples": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "wstg",
+                        "detail",
+                        "count",
+                        "examples"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  "host",
+                  "samples",
+                  "issues"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "session": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "cookie",
+                      "jwt",
+                      "oauth",
+                      "saml",
+                      "apikey",
+                      "basic",
+                      "bearer"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "where": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "details": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "tests": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "wstg": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Códigos públicos do WSTG ou INST-API"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "wstg"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "examples": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "label",
+                  "where",
+                  "details",
+                  "tests",
+                  "examples"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "createdAt",
+            "requestsAnalyzed",
+            "truncated",
+            "traffic",
+            "params",
+            "hosts",
+            "session"
+          ],
+          "additionalProperties": {}
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "javascript": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "filesWithClientReading": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sinks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "wstg": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Códigos públicos do WSTG ou INST-API"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "wstg",
+              "count",
+              "files"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "listeners": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "listenersNoOrigin": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "postMessageWildcard": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sensitiveStorage": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Só o nome da chave"
+        },
+        "storageUses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "websocketUses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "routes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sourceMaps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sourceMapSources": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "secrets": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Só a contagem de indícios"
+        }
+      },
+      "required": [
+        "files",
+        "filesWithClientReading",
+        "sinks",
+        "listeners",
+        "listenersNoOrigin",
+        "postMessageWildcard",
+        "sensitiveStorage",
+        "storageUses",
+        "websocketUses",
+        "routes",
+        "sourceMaps",
+        "sourceMapSources",
+        "secrets"
+      ],
+      "additionalProperties": {}
+    },
+    "checklistHints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Código público do item, ex.: WSTG-SESS-02"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notApplicableDraft": {
+            "description": "Rascunho de justificativa de N/A. Orientação, não decisão",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "reasons",
+          "points",
+          "notApplicableDraft"
+        ],
+        "additionalProperties": {}
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "historyAnalysis",
+    "javascript",
+    "checklistHints"
+  ],
+  "additionalProperties": {}
+}

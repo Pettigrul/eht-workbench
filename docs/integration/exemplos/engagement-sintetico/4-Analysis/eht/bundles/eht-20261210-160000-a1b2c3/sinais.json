@@ -1,0 +1,665 @@
+{
+  "schemaVersion": "1.1",
+  "historyAnalysis": {
+    "createdAt": "2026-12-10T14:00:00.000Z",
+    "requestsAnalyzed": 6,
+    "truncated": false,
+    "traffic": {
+      "graphql": 0,
+      "websocket": 0,
+      "fileUpload": 0,
+      "xmlBody": 0,
+      "htmlPages": 2,
+      "jsonApi": 3,
+      "plainHttp": 0
+    },
+    "params": [
+      {
+        "name": "contaDestinoId",
+        "location": "JSON",
+        "count": 1,
+        "shapes": [
+          "número"
+        ],
+        "tags": [
+          {
+            "label": "Referência a objeto",
+            "wstg": [
+              "WSTG-ATHZ-04",
+              "INST-API-01"
+            ]
+          }
+        ],
+        "endpoints": [
+          "POST api.exemplo.test/v1/transferencias"
+        ]
+      },
+      {
+        "name": "contaOrigemId",
+        "location": "JSON",
+        "count": 1,
+        "shapes": [
+          "número"
+        ],
+        "tags": [
+          {
+            "label": "Referência a objeto",
+            "wstg": [
+              "WSTG-ATHZ-04",
+              "INST-API-01"
+            ]
+          }
+        ],
+        "endpoints": [
+          "POST api.exemplo.test/v1/transferencias"
+        ]
+      },
+      {
+        "name": "usuario",
+        "location": "formulário",
+        "count": 1,
+        "shapes": [
+          "texto"
+        ],
+        "tags": [
+          {
+            "label": "Referência a objeto",
+            "wstg": [
+              "WSTG-ATHZ-04",
+              "INST-API-01"
+            ]
+          }
+        ],
+        "endpoints": [
+          "POST app.exemplo.test/login"
+        ]
+      },
+      {
+        "name": "valor",
+        "location": "JSON",
+        "count": 1,
+        "shapes": [
+          "texto"
+        ],
+        "tags": [
+          {
+            "label": "Valor de negócio",
+            "wstg": [
+              "INST-API-06",
+              "INST-API-04"
+            ]
+          }
+        ],
+        "endpoints": [
+          "POST api.exemplo.test/v1/transferencias"
+        ]
+      },
+      {
+        "name": "dataInicio",
+        "location": "query",
+        "count": 2,
+        "shapes": [
+          "texto"
+        ],
+        "tags": [],
+        "endpoints": [
+          "GET api.exemplo.test/v1/contas/{id}/extrato"
+        ]
+      },
+      {
+        "name": "pagina",
+        "location": "query",
+        "count": 2,
+        "shapes": [
+          "número"
+        ],
+        "tags": [],
+        "endpoints": [
+          "GET api.exemplo.test/v1/contas/{id}/extrato"
+        ]
+      },
+      {
+        "name": "senha",
+        "location": "formulário",
+        "count": 1,
+        "shapes": [
+          "texto"
+        ],
+        "tags": [],
+        "endpoints": [
+          "POST app.exemplo.test/login"
+        ]
+      }
+    ],
+    "hosts": [
+      {
+        "host": "app.exemplo.test",
+        "samples": 3,
+        "issues": [
+          {
+            "key": "cookie:SESSAO",
+            "label": "Cookie SESSAO sem HttpOnly, SameSite",
+            "wstg": [
+              "WSTG-SESS-02"
+            ],
+            "detail": "Atributos ausentes em Set-Cookie: HttpOnly, SameSite.",
+            "count": 1,
+            "examples": [
+              "POST app.exemplo.test/login"
+            ]
+          },
+          {
+            "key": "frame",
+            "label": "Página pode ser carregada em iframe (clickjacking)",
+            "wstg": [
+              "WSTG-CLNT-09"
+            ],
+            "detail": "Página HTML sem X-Frame-Options nem frame-ancestors.",
+            "count": 2,
+            "examples": [
+              "GET app.exemplo.test/"
+            ]
+          },
+          {
+            "key": "csp",
+            "label": "Página sem CSP",
+            "wstg": [
+              "WSTG-CLNT-01",
+              "WSTG-CLNT-02"
+            ],
+            "detail": "Página HTML sem Content-Security-Policy.",
+            "count": 2,
+            "examples": [
+              "GET app.exemplo.test/"
+            ]
+          },
+          {
+            "key": "hsts",
+            "label": "Sem HSTS",
+            "wstg": [
+              "WSTG-CONF-07"
+            ],
+            "detail": "Resposta HTTPS sem Strict-Transport-Security.",
+            "count": 3,
+            "examples": [
+              "POST app.exemplo.test/login",
+              "GET app.exemplo.test/"
+            ]
+          },
+          {
+            "key": "nosniff",
+            "label": "Sem X-Content-Type-Options",
+            "wstg": [
+              "WSTG-CONF-02"
+            ],
+            "detail": "Nenhuma resposta do host trouxe nosniff.",
+            "count": 3,
+            "examples": []
+          }
+        ]
+      },
+      {
+        "host": "api.exemplo.test",
+        "samples": 3,
+        "issues": [
+          {
+            "key": "cors-curinga",
+            "label": "CORS liberado para qualquer origem",
+            "wstg": [
+              "WSTG-CLNT-07"
+            ],
+            "detail": "Access-Control-Allow-Origin: *.",
+            "count": 2,
+            "examples": [
+              "GET api.exemplo.test/v1/contas/{id}/extrato"
+            ]
+          },
+          {
+            "key": "hsts",
+            "label": "Sem HSTS",
+            "wstg": [
+              "WSTG-CONF-07"
+            ],
+            "detail": "Resposta HTTPS sem Strict-Transport-Security.",
+            "count": 3,
+            "examples": [
+              "GET api.exemplo.test/v1/contas/{id}/extrato",
+              "POST api.exemplo.test/v1/transferencias"
+            ]
+          },
+          {
+            "key": "nosniff",
+            "label": "Sem X-Content-Type-Options",
+            "wstg": [
+              "WSTG-CONF-02"
+            ],
+            "detail": "Nenhuma resposta do host trouxe nosniff.",
+            "count": 3,
+            "examples": []
+          }
+        ]
+      }
+    ],
+    "session": [
+      {
+        "kind": "cookie",
+        "label": "Cookie de sessão SESSAO",
+        "where": [
+          "Set-Cookie em app.exemplo.test"
+        ],
+        "details": [
+          "Secure, sem HttpOnly, sem SameSite, de sessão do navegador"
+        ],
+        "tests": [
+          {
+            "text": "Conferir Secure, HttpOnly e SameSite no cookie de sessão.",
+            "wstg": [
+              "WSTG-SESS-02"
+            ]
+          },
+          {
+            "text": "Fixação de sessão: o identificador muda depois do login?",
+            "wstg": [
+              "WSTG-SESS-03"
+            ]
+          },
+          {
+            "text": "Logout invalida a sessão no servidor (reenviar o cookie antigo depois de sair).",
+            "wstg": [
+              "WSTG-SESS-06"
+            ]
+          },
+          {
+            "text": "Tempo de expiração por inatividade e tempo máximo.",
+            "wstg": [
+              "WSTG-SESS-07"
+            ]
+          },
+          {
+            "text": "Proteção contra CSRF nas ações que mudam estado.",
+            "wstg": [
+              "WSTG-SESS-05"
+            ]
+          },
+          {
+            "text": "Identificador de sessão em URL, log ou resposta.",
+            "wstg": [
+              "WSTG-SESS-04"
+            ]
+          }
+        ],
+        "examples": [
+          "POST app.exemplo.test/login"
+        ]
+      },
+      {
+        "kind": "jwt",
+        "label": "JWT",
+        "where": [
+          "cabeçalho Authorization"
+        ],
+        "details": [
+          "algoritmo: HS256",
+          "claims: sub, exp, perfil",
+          "validade: validade não calculada (falta exp ou iat)"
+        ],
+        "tests": [
+          {
+            "text": "Servidor aceita token com alg none ou sem assinatura?",
+            "wstg": [
+              "WSTG-SESS-01",
+              "INST-API-02"
+            ]
+          },
+          {
+            "text": "Troca de algoritmo RS para HS usando a chave pública como segredo.",
+            "wstg": [
+              "WSTG-SESS-01",
+              "INST-API-02"
+            ]
+          },
+          {
+            "text": "Assinatura conferida: alterar uma claim e reenviar.",
+            "wstg": [
+              "WSTG-SESS-01",
+              "INST-API-02"
+            ]
+          },
+          {
+            "text": "exp presente e respeitado; validade compatível com o risco.",
+            "wstg": [
+              "WSTG-SESS-07"
+            ]
+          },
+          {
+            "text": "kid ou jku manipuláveis (caminho de arquivo, URL externa).",
+            "wstg": [
+              "WSTG-SESS-01"
+            ]
+          },
+          {
+            "text": "Dados sensíveis no payload, que é só codificado.",
+            "wstg": [
+              "WSTG-SESS-04",
+              "WSTG-CRYP-04"
+            ]
+          },
+          {
+            "text": "Token continua válido depois do logout ou da troca de senha.",
+            "wstg": [
+              "WSTG-SESS-06"
+            ]
+          },
+          {
+            "text": "Claims de papel ou de dono do recurso usadas sem conferência no servidor.",
+            "wstg": [
+              "WSTG-ATHZ-03",
+              "INST-API-01"
+            ]
+          }
+        ],
+        "examples": [
+          "GET api.exemplo.test/v1/contas/{id}/extrato",
+          "POST api.exemplo.test/v1/transferencias"
+        ]
+      }
+    ]
+  },
+  "javascript": {
+    "files": 1,
+    "filesWithClientReading": 1,
+    "sinks": [
+      {
+        "kind": "innerHTML",
+        "wstg": [
+          "WSTG-CLNT-01",
+          "WSTG-CLNT-03"
+        ],
+        "count": 1,
+        "files": [
+          "app.js"
+        ]
+      }
+    ],
+    "listeners": 1,
+    "listenersNoOrigin": 1,
+    "postMessageWildcard": 0,
+    "sensitiveStorage": [
+      "tokenAcesso (localStorage)"
+    ],
+    "storageUses": 1,
+    "websocketUses": 0,
+    "routes": 0,
+    "sourceMaps": 1,
+    "sourceMapSources": 0,
+    "secrets": 0
+  },
+  "checklistHints": [
+    {
+      "code": "INST-API-01",
+      "reasons": [
+        "Parâmetros no tráfego (Referência a objeto): contaDestinoId, contaOrigemId, usuario.",
+        "JWT: Claims de papel ou de dono do recurso usadas sem conferência no servidor."
+      ],
+      "points": [
+        "POST api.exemplo.test/v1/transferencias · contaDestinoId (JSON)",
+        "POST api.exemplo.test/v1/transferencias · contaOrigemId (JSON)",
+        "POST app.exemplo.test/login · usuario (formulário)",
+        "GET api.exemplo.test/v1/contas/{id}/extrato",
+        "POST api.exemplo.test/v1/transferencias"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "INST-API-02",
+      "reasons": [
+        "JWT: Servidor aceita token com alg none ou sem assinatura?",
+        "JWT: Troca de algoritmo RS para HS usando a chave pública como segredo.",
+        "JWT: Assinatura conferida: alterar uma claim e reenviar."
+      ],
+      "points": [
+        "GET api.exemplo.test/v1/contas/{id}/extrato",
+        "POST api.exemplo.test/v1/transferencias"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "INST-API-04",
+      "reasons": [
+        "Parâmetros no tráfego (Valor de negócio): valor."
+      ],
+      "points": [
+        "POST api.exemplo.test/v1/transferencias · valor (JSON)"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "INST-API-06",
+      "reasons": [
+        "Parâmetros no tráfego (Valor de negócio): valor."
+      ],
+      "points": [
+        "POST api.exemplo.test/v1/transferencias · valor (JSON)"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-ATHZ-03",
+      "reasons": [
+        "JWT: Claims de papel ou de dono do recurso usadas sem conferência no servidor."
+      ],
+      "points": [
+        "GET api.exemplo.test/v1/contas/{id}/extrato",
+        "POST api.exemplo.test/v1/transferencias"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-ATHZ-04",
+      "reasons": [
+        "Parâmetros no tráfego (Referência a objeto): contaDestinoId, contaOrigemId, usuario."
+      ],
+      "points": [
+        "POST api.exemplo.test/v1/transferencias · contaDestinoId (JSON)",
+        "POST api.exemplo.test/v1/transferencias · contaOrigemId (JSON)",
+        "POST app.exemplo.test/login · usuario (formulário)"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CLNT-01",
+      "reasons": [
+        "app.exemplo.test: Página sem CSP (2 vezes).",
+        "innerHTML em 1 ponto do JavaScript (app.js)."
+      ],
+      "points": [
+        "GET app.exemplo.test/"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CLNT-02",
+      "reasons": [
+        "app.exemplo.test: Página sem CSP (2 vezes)."
+      ],
+      "points": [
+        "GET app.exemplo.test/"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CLNT-03",
+      "reasons": [
+        "innerHTML em 1 ponto do JavaScript (app.js)."
+      ],
+      "points": [],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CLNT-07",
+      "reasons": [
+        "api.exemplo.test: CORS liberado para qualquer origem (2 vezes)."
+      ],
+      "points": [
+        "GET api.exemplo.test/v1/contas/{id}/extrato"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CLNT-08",
+      "reasons": [],
+      "points": [],
+      "notApplicableDraft": "O Flash Player foi descontinuado em dezembro de 2020 e os navegadores atuais não o executam. Não há conteúdo Flash a testar."
+    },
+    {
+      "code": "WSTG-CLNT-09",
+      "reasons": [
+        "app.exemplo.test: Página pode ser carregada em iframe (clickjacking) (2 vezes)."
+      ],
+      "points": [
+        "GET app.exemplo.test/"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CLNT-11",
+      "reasons": [
+        "1 ouvinte de postMessage no JavaScript, 1 sem conferência de origem aparente."
+      ],
+      "points": [],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CLNT-12",
+      "reasons": [
+        "Chaves com nome sensível no armazenamento do navegador: tokenAcesso (localStorage)."
+      ],
+      "points": [],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CONF-02",
+      "reasons": [
+        "app.exemplo.test: Sem X-Content-Type-Options (3 vezes).",
+        "api.exemplo.test: Sem X-Content-Type-Options (3 vezes)."
+      ],
+      "points": [],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CONF-07",
+      "reasons": [
+        "app.exemplo.test: Sem HSTS (3 vezes).",
+        "api.exemplo.test: Sem HSTS (3 vezes)."
+      ],
+      "points": [
+        "POST app.exemplo.test/login",
+        "GET api.exemplo.test/v1/contas/{id}/extrato"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-CRYP-04",
+      "reasons": [
+        "JWT: Dados sensíveis no payload, que é só codificado."
+      ],
+      "points": [
+        "GET api.exemplo.test/v1/contas/{id}/extrato",
+        "POST api.exemplo.test/v1/transferencias"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-INFO-05",
+      "reasons": [
+        "1 arquivo JavaScript aponta para source map."
+      ],
+      "points": [],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-SESS-01",
+      "reasons": [
+        "JWT: Servidor aceita token com alg none ou sem assinatura?",
+        "JWT: Troca de algoritmo RS para HS usando a chave pública como segredo.",
+        "JWT: Assinatura conferida: alterar uma claim e reenviar.",
+        "JWT: kid ou jku manipuláveis (caminho de arquivo, URL externa)."
+      ],
+      "points": [
+        "GET api.exemplo.test/v1/contas/{id}/extrato",
+        "POST api.exemplo.test/v1/transferencias"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-SESS-02",
+      "reasons": [
+        "app.exemplo.test: Cookie SESSAO sem HttpOnly, SameSite (1 vez).",
+        "Cookie de sessão SESSAO: Conferir Secure, HttpOnly e SameSite no cookie de sessão."
+      ],
+      "points": [
+        "POST app.exemplo.test/login"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-SESS-03",
+      "reasons": [
+        "Cookie de sessão SESSAO: Fixação de sessão: o identificador muda depois do login?"
+      ],
+      "points": [
+        "POST app.exemplo.test/login"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-SESS-04",
+      "reasons": [
+        "Cookie de sessão SESSAO: Identificador de sessão em URL, log ou resposta.",
+        "JWT: Dados sensíveis no payload, que é só codificado."
+      ],
+      "points": [
+        "POST app.exemplo.test/login",
+        "GET api.exemplo.test/v1/contas/{id}/extrato",
+        "POST api.exemplo.test/v1/transferencias"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-SESS-05",
+      "reasons": [
+        "Cookie de sessão SESSAO: Proteção contra CSRF nas ações que mudam estado."
+      ],
+      "points": [
+        "POST app.exemplo.test/login"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-SESS-06",
+      "reasons": [
+        "Cookie de sessão SESSAO: Logout invalida a sessão no servidor (reenviar o cookie antigo depois de sair).",
+        "JWT: Token continua válido depois do logout ou da troca de senha."
+      ],
+      "points": [
+        "POST app.exemplo.test/login",
+        "GET api.exemplo.test/v1/contas/{id}/extrato",
+        "POST api.exemplo.test/v1/transferencias"
+      ],
+      "notApplicableDraft": null
+    },
+    {
+      "code": "WSTG-SESS-07",
+      "reasons": [
+        "Cookie de sessão SESSAO: Tempo de expiração por inatividade e tempo máximo.",
+        "JWT: exp presente e respeitado; validade compatível com o risco."
+      ],
+      "points": [
+        "POST app.exemplo.test/login",
+        "GET api.exemplo.test/v1/contas/{id}/extrato",
+        "POST api.exemplo.test/v1/transferencias"
+      ],
+      "notApplicableDraft": null
+    }
+  ]
+}

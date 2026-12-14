@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.1",
+  "items": [
+    {
+      "evidenceId": "ev-0001",
+      "file": "evidencias/ev-0001.txt",
+      "title": "Extrato de outra conta com a sessão do Cliente",
+      "caption": "O Cliente A lê o extrato da conta 1002, que é do Cliente B.",
+      "originType": "caido_http",
+      "caidoRequestId": "101",
+      "profileName": "Cliente",
+      "sha256": "ef82d9e47a58498df5e17687ac4989e7a881702bb385f01e8a7321649e399b4c",
+      "storedSanitizedSha256": "ef82d9e47a58498df5e17687ac4989e7a881702bb385f01e8a7321649e399b4c",
+      "resanitized": false,
+      "redactionsCount": 2,
+      "capturedAt": "2026-12-10T13:00:00.000Z",
+      "linkedCatalogItemIds": [
+        "WSTG-v42-ATHZ-04"
+      ]
+    },
+    {
+      "evidenceId": "ev-0002",
+      "file": "evidencias/ev-0002.txt",
+      "title": "Cookie de sessão sem HttpOnly",
+      "caption": "Resposta do login.",
+      "originType": "caido_http",
+      "caidoRequestId": "57",
+      "profileName": "Cliente",
+      "sha256": "f177b80388e1bf019b00fc4911c14762f6637eff354c47dacf06721d25b3d5a7",
+      "storedSanitizedSha256": "f177b80388e1bf019b00fc4911c14762f6637eff354c47dacf06721d25b3d5a7",
+      "resanitized": false,
+      "redactionsCount": 2,
+      "capturedAt": "2026-12-10T13:00:00.000Z",
+      "linkedCatalogItemIds": [
+        "WSTG-v42-SESS-02"
+      ]
+    }
+  ]
+}

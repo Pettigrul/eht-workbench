@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.1",
+  "executionContextScope": {
+    "allowHosts": [
+      "api.exemplo.test",
+      "app.exemplo.test"
+    ],
+    "allowUrls": [],
+    "allowPrivate": false
+  },
+  "declaredPatterns": [
+    "app.exemplo.test",
+    "api.exemplo.test"
+  ],
+  "sources": [
+    {
+      "entry": "app.exemplo.test",
+      "from": "declarado"
+    },
+    {
+      "entry": "api.exemplo.test",
+      "from": "declarado"
+    }
+  ],
+  "notConverted": [],
+  "internalHosts": [],
+  "exclusions": {
+    "endpoints": [
+      {
+        "endpointId": "ep-0006",
+        "method": "GET",
+        "host": "app.exemplo.test",
+        "normalizedPath": "/admin"
+      }
+    ]
+  },
+  "dependencies": {
+    "hosts": [
+      "cdn.terceiro.test"
+    ]
+  },
+  "warnings": [
+    "Endpoint excluído em host autorizado (app.exemplo.test): o SYNAPSE não consegue bloquear só o caminho."
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "1.1",
+  "items": [
+    {
+      "findingId": "fd-0001",
+      "sequenceNo": 1,
+      "title": "Acesso ao extrato de outra conta (IDOR)",
+      "status": "Confirmada",
+      "criticality": "Alta",
+      "cwe": "CWE-639",
+      "owaspClassification": "API1:2023 - Broken Object Level Authorization",
+      "cvssScore": "7.1",
+      "cvssVector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+      "affectedAssets": "GET api.exemplo.test/v1/contas/{id}/extrato",
+      "linkedCatalogItemIds": [
+        "WSTG-v42-ATHZ-04",
+        "INST-API-01"
+      ],
+      "linkedEvidenceIds": [
+        "ev-0001"
+      ],
+      "updatedAt": "2026-12-10T15:30:00.000Z"
+    },
+    {
+      "findingId": "fd-0002",
+      "sequenceNo": 2,
+      "title": "Cookie de sessão sem HttpOnly",
+      "status": "Rascunho",
+      "criticality": "Baixa",
+      "cwe": "CWE-1004",
+      "owaspClassification": "A05:2021 - Security Misconfiguration",
+      "cvssScore": "",
+      "cvssVector": "",
+      "affectedAssets": "app.exemplo.test",
+      "linkedCatalogItemIds": [
+        "WSTG-v42-SESS-02"
+      ],
+      "linkedEvidenceIds": [
+        "ev-0002"
+      ],
+      "updatedAt": "2026-12-10T15:30:00.000Z"
+    }
+  ]
+}

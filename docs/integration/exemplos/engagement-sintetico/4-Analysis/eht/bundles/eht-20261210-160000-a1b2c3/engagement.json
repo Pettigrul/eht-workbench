@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "1.1",
+  "caidoProjectId": "11111111-2222-4333-8444-555555555555",
+  "caidoProjectName": "Portal exemplo - homologação",
+  "workName": "EHT sintético do Portal exemplo",
+  "systemName": "Portal exemplo",
+  "startDate": "2026-12-01",
+  "endDate": "2026-12-19",
+  "modality": "Graybox",
+  "modalityExecutionContext": "graybox",
+  "authorizationRef": "AUT-0000-FICTICIA",
+  "classification": "INTERNO",
+  "methodologyVersion": "1.0",
+  "reportStatus": "Rascunho",
+  "hosts": [
+    {
+      "id": "h1",
+      "asset": "Portal",
+      "domainOrIp": "app.exemplo.test",
+      "environment": "Homologação"
+    },
+    {
+      "id": "h2",
+      "asset": "API",
+      "domainOrIp": "api.exemplo.test",
+      "environment": "Homologação"
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "s1",
+      "surface": "Web",
+      "applicable": "Sim",
+      "specificScope": "Portal do cliente"
+    },
+    {
+      "id": "s2",
+      "surface": "API",
+      "applicable": "Sim",
+      "specificScope": "API v1"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "p1",
+      "role": "Cliente",
+      "privilegeLevel": "baixo"
+    },
+    {
+      "id": "p2",
+      "role": "Gestor",
+      "privilegeLevel": "alto"
+    }
+  ],
+  "updatedAt": "2026-12-10T12:00:00.000Z"
+}
