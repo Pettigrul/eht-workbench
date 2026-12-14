@@ -1,0 +1,175 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/agente/2.0/agente-agent_saveFindingDraft.schema.json",
+  "title": "Argumento de agent_saveFindingDraft (operação direta 2.0)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "type": "string",
+      "const": "2.0"
+    },
+    "caidoProjectId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^syn-\\d{8}-\\d{6}-[0-9a-f]{6}$"
+    },
+    "investigationId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:/-]{1,200}$"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "activeTrafficUsed": {
+      "type": "boolean"
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+    },
+    "overwriteConsent": {
+      "type": "object",
+      "properties": {
+        "consentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "operatorWords": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "consentId",
+        "grantedAt",
+        "operatorWords"
+      ],
+      "additionalProperties": false
+    },
+    "findingId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "finding": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "impact": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "recommendation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "suggestedCriticality": {
+          "type": "string",
+          "enum": [
+            "Crítica",
+            "Alta",
+            "Média",
+            "Baixa",
+            "Informativa"
+          ]
+        },
+        "owaspClassification": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "cwe": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^CWE-\\d{1,5}$"
+            },
+            {
+              "type": "string",
+              "const": ""
+            }
+          ]
+        },
+        "cvssVector": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^CVSS:3\\.1\\/"
+            },
+            {
+              "type": "string",
+              "const": ""
+            }
+          ]
+        },
+        "affectedAssets": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "linkedCatalogItemIds": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "evidenceIds": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "impact",
+        "recommendation",
+        "suggestedCriticality",
+        "evidenceIds"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "contractVersion",
+    "caidoProjectId",
+    "runId",
+    "investigationId",
+    "idempotencyKey",
+    "activeTrafficUsed",
+    "rationale",
+    "finding"
+  ],
+  "additionalProperties": false
+}

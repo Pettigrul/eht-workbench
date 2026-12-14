@@ -1,0 +1,151 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/agente/2.0/agente-agent_addEvidence.schema.json",
+  "title": "Argumento de agent_addEvidence (operação direta 2.0)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "type": "string",
+      "const": "2.0"
+    },
+    "caidoProjectId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^syn-\\d{8}-\\d{6}-[0-9a-f]{6}$"
+    },
+    "investigationId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:/-]{1,200}$"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "activeTrafficUsed": {
+      "type": "boolean"
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+    },
+    "overwriteConsent": {
+      "type": "object",
+      "properties": {
+        "consentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "operatorWords": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "consentId",
+        "grantedAt",
+        "operatorWords"
+      ],
+      "additionalProperties": false
+    },
+    "evidence": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "const": "caido_request"
+            },
+            "caidoRequestId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "caption": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "profileName": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "required": [
+            "source",
+            "caidoRequestId"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "const": "text"
+            },
+            "textOrigin": {
+              "type": "string",
+              "enum": [
+                "caido_replay",
+                "browser",
+                "other"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "caption": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64000
+            },
+            "profileName": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "required": [
+            "source",
+            "textOrigin",
+            "title",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "contractVersion",
+    "caidoProjectId",
+    "runId",
+    "investigationId",
+    "idempotencyKey",
+    "activeTrafficUsed",
+    "rationale",
+    "evidence"
+  ],
+  "additionalProperties": false
+}

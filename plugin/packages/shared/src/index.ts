@@ -18,7 +18,7 @@ export * from "./passive.ts";
 export * from "./cvss.ts";
 
 // Versão do plugin; acompanha caido.config.ts.
-export const PLUGIN_VERSION = "0.3.1";
+export const PLUGIN_VERSION = "0.4.0";
 
 export type Result<T> = { kind: "Ok"; value: T } | { kind: "Error"; error: string };
 export const ok = <T>(value: T): Result<T> => ({ kind: "Ok", value });
@@ -255,8 +255,12 @@ export const EvidenceRecordSchema = z.object({
   redactionsCount: z.number(),
   capturedBy: z.string(),
   capturedAt: z.string(),
+  agentOrigin: z.enum(["", "synapse"]).default(""),
 });
 export type EvidenceRecord = z.infer<typeof EvidenceRecordSchema>;
+
+export const AgentOriginSchema = z.enum(["", "synapse"]);
+export const ReviewStateSchema = z.enum(["reviewed", "pending"]);
 
 export const ApplicabilitySchema = z.enum(["to_evaluate", "applicable", "not_applicable", "out_of_scope"]);
 export const ExecutionStatusSchema = z.enum(["not_started", "in_progress", "partial", "completed", "blocked"]);
@@ -273,6 +277,9 @@ export const ChecklistExecutionSchema = z.object({
   linkedEvidenceIds: z.array(z.string()),
   updatedAt: z.string(),
   updatedBy: z.string().default(""),
+  // Operação direta do SYNAPSE (contrato 2.0). Só o backend grava estes dois campos.
+  agentOrigin: AgentOriginSchema.default(""),
+  reviewState: ReviewStateSchema.default("reviewed"),
 });
 export type ChecklistExecution = z.infer<typeof ChecklistExecutionSchema>;
 
@@ -328,6 +335,8 @@ export const FindingRecordSchema = z.object({
   caidoFindingId: z.string().nullable(),
   updatedAt: z.string(),
   updatedBy: z.string().default(""),
+  agentOrigin: AgentOriginSchema.default(""),
+  reviewState: ReviewStateSchema.default("reviewed"),
 });
 export type FindingRecord = z.infer<typeof FindingRecordSchema>;
 
@@ -338,7 +347,7 @@ export const SyncStatusSchema = z.object({
 });
 export type SyncStatus = z.infer<typeof SyncStatusSchema>;
 
-export const SNAPSHOT_SCHEMA_VERSION = "1.2";
+export const SNAPSHOT_SCHEMA_VERSION = "1.3";
 
 export const WorkspaceSnapshotSchema = z.object({
   schemaVersion: z.string(),
@@ -472,7 +481,7 @@ export const SITUATION_LABELS: Record<SpreadsheetChecklistStatus, string> = {
   NOK: "NOK",
   "N/A": "N/A",
   OOS: "OOS",
-  Parcial: "Parcial (registro anterior)",
+  Parcial: "Parcial",
 };
 
 export function situationOf(ex: ChecklistExecution | undefined): SpreadsheetChecklistStatus {
@@ -700,10 +709,25 @@ export function evaluateQualityGates(snapshot: WorkspaceSnapshot): QualityGateWa
     });
   }
 
+  // Preenchido pelo SYNAPSE e ainda sem revisão: aparece antes dos outros avisos.
+  const pendingItems = snapshot.executions.filter((ex) => ex.reviewState === "pending").length;
+  const pendingFindings = snapshot.findings.filter((f) => f.reviewState === "pending").length;
+  if (pendingItems + pendingFindings > 0) {
+    const parts: string[] = [];
+    if (pendingItems > 0) parts.push(qtd(pendingItems, "item da checklist", "itens da checklist"));
+    if (pendingFindings > 0) parts.push(qtd(pendingFindings, "vulnerabilidade", "vulnerabilidades"));
+    warnings.unshift({
+      level: "aviso",
+      section: "SYNAPSE",
+      message: `O SYNAPSE preencheu ${parts.join(" e ")} que você ainda não revisou. Revise antes da entrega final.`,
+    });
+  }
+
   return warnings;
 }
 
 import type { PassiveReport } from "./passive.ts";
+import type { AgentHistory } from "./agent.ts";
 
 export type API = {
   getWorkspace: () => Promise<Result<WorkspaceSnapshot>>;
@@ -750,6 +774,19 @@ export type API = {
   inspectImportJson: (jsonText: string) => Promise<Result<ImportInspection>>;
   importWorkspaceJson: (jsonText: string, confirmCrossProject?: boolean) => Promise<Result<WorkspaceSnapshot>>;
   saveFileFallback: (fileName: string, base64Content: string) => Promise<Result<{ savedPath: string; bytes: number }>>;
+  // Operação direta do SYNAPSE (contrato 2.0, seção 11). Recebem um objeto não confiável.
+  agent_getState: (input: unknown) => Promise<Result<unknown>>;
+  agent_setChecklistResult: (input: unknown) => Promise<Result<import("./agent.ts").AgentOutcome>>;
+  agent_saveFindingDraft: (input: unknown) => Promise<Result<import("./agent.ts").AgentOutcome>>;
+  agent_addEvidence: (input: unknown) => Promise<Result<import("./agent.ts").AgentOutcome>>;
+  agent_addEndpoint: (input: unknown) => Promise<Result<import("./agent.ts").AgentOutcome>>;
+  agent_setEndpointScope: (input: unknown) => Promise<Result<import("./agent.ts").AgentOutcome>>;
+  // Usadas pela tela do plugin.
+  getAgentHistory: () => Promise<Result<AgentHistory>>;
+  setAgentEnabled: (enabled: boolean) => Promise<Result<boolean>>;
+  // Devolve false se o registro mudou depois da versão que o auditor viu (seenUpdatedAt).
+  markReviewed: (kind: "checklist" | "finding", id: string, seenUpdatedAt: string) => Promise<Result<boolean>>;
+  undoAgentChange: (changeId: string) => Promise<Result<{ message: string }>>;
 };
 
 export type Events = {

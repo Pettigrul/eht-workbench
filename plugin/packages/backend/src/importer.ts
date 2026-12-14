@@ -116,8 +116,8 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
     INSERT OR IGNORE INTO evidences (
       id, caido_project_id, title, caption, origin_type, caido_request_id,
       profile_name, raw_text, sanitized_text, sanitized_sha256, redactions_count,
-      captured_by, captured_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+      captured_by, captured_at, agent_origin
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
   `);
   let evidences = 0;
   for (const ev of snap.evidences) {
@@ -136,6 +136,7 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       ev.redactionsCount,
       ev.capturedBy,
       ev.capturedAt,
+      ev.agentOrigin ?? "",
     );
     evidences += res.changes;
   }
@@ -144,14 +145,15 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
     INSERT INTO checklist_executions (
       caido_project_id, catalog_item_id, applicability, execution_status,
       outcome, justification, limitations, evidence_notes, linked_evidence_ids_json,
-      updated_at, updated_by
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      updated_at, updated_by, agent_origin, review_state
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(caido_project_id, catalog_item_id) DO UPDATE SET
       applicability = excluded.applicability, execution_status = excluded.execution_status,
       outcome = excluded.outcome, justification = excluded.justification,
       limitations = excluded.limitations, evidence_notes = excluded.evidence_notes,
       linked_evidence_ids_json = excluded.linked_evidence_ids_json,
-      updated_at = excluded.updated_at, updated_by = excluded.updated_by;
+      updated_at = excluded.updated_at, updated_by = excluded.updated_by,
+      agent_origin = excluded.agent_origin, review_state = excluded.review_state;
   `);
   for (const ex of snap.executions) {
     await exStmt.run(
@@ -166,6 +168,8 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       JSON.stringify(mapEv(ex.linkedEvidenceIds)),
       ex.updatedAt,
       ex.updatedBy,
+      ex.agentOrigin ?? "",
+      ex.reviewState ?? "reviewed",
     );
   }
 
@@ -176,9 +180,11 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       id, caido_project_id, sequence_no, audit_issue_ref, title,
       owasp_classification, cwe, criticality, cvss_score, cvss_vector,
       status, description, impact, recommendation, affected_assets,
-      linked_test_ids_json, linked_evidence_ids_json, caido_finding_id, updated_at, updated_by, analyst_note
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
+      linked_test_ids_json, linked_evidence_ids_json, caido_finding_id, updated_at, updated_by, analyst_note,
+      agent_origin, review_state
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
+      agent_origin = excluded.agent_origin, review_state = excluded.review_state,
       audit_issue_ref = excluded.audit_issue_ref, title = excluded.title,
       owasp_classification = excluded.owasp_classification, cwe = excluded.cwe,
       criticality = excluded.criticality, cvss_score = excluded.cvss_score,
@@ -221,6 +227,8 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       f.updatedAt,
       f.updatedBy,
       f.analystNote ?? "",
+      f.agentOrigin ?? "",
+      f.reviewState ?? "reviewed",
     );
     if (res.changes === 0) {
       throw new Error(`Conflito de identificador ao importar a vulnerabilidade "${f.title}". Nada foi gravado.`);

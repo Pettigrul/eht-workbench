@@ -1,6 +1,6 @@
 {
-  "$id": "https://eht-workbench.invalid/synapse/bundle/1.1/bundle-sinais.schema.json",
-  "title": "Bundle EHT, arquivo sinais.json (contrato 1.1)",
+  "$id": "https://eht-workbench.invalid/synapse/bundle/1.2/bundle-sinais.schema.json",
+  "title": "Bundle EHT, arquivo sinais.json (contrato 1.2)",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {

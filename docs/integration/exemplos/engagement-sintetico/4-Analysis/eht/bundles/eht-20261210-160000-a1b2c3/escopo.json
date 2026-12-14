@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "executionContextScope": {
     "allowHosts": [
       "api.exemplo.test",
@@ -39,7 +39,5 @@
       "cdn.terceiro.test"
     ]
   },
-  "warnings": [
-    "Endpoint excluído em host autorizado (app.exemplo.test): o SYNAPSE não consegue bloquear só o caminho."
-  ]
+  "warnings": []
 }

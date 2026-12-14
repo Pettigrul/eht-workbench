@@ -1,0 +1,22 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/agente/2.0/agente-agent_getState.schema.json",
+  "title": "Argumento de agent_getState (operação direta 2.0)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "type": "string",
+      "const": "2.0"
+    },
+    "caidoProjectId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    }
+  },
+  "required": [
+    "contractVersion",
+    "caidoProjectId"
+  ],
+  "additionalProperties": false
+}

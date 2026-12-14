@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "kind": "eht-bundle",
   "bundleId": "eht-20261210-160000-a1b2c3",
   "createdAt": "2026-12-10T16:00:00.000Z",
@@ -16,25 +16,25 @@
     {
       "path": "checklist.json",
       "bytes": 52348,
-      "sha256": "32570b319220a7b745d283044d8c64329001064dc756e317908bf1be82e55547",
+      "sha256": "8db02c2cee6caafdb2d80e4038110af455bae0ef34b84bf1eb2635d94f0ce9f4",
       "mediaType": "application/json"
     },
     {
       "path": "endpoints.json",
       "bytes": 2903,
-      "sha256": "3c70ece5ca43c40381357283d72be586ef43720f20770d44f4d756d6a9ef848b",
+      "sha256": "521c28cc5df042e9c24d0be6b2535730ba1c32bbb773960c3334fc405f113ef5",
       "mediaType": "application/json"
     },
     {
       "path": "engagement.json",
       "bytes": 1262,
-      "sha256": "00bce0118254f1bd732038733303bbdf1194e694abf5e7ccc69af296f3dc4138",
+      "sha256": "ad81d77b91e102599e017dcfc7b89a180be4fb320242d800b928b328cc485461",
       "mediaType": "application/json"
     },
     {
       "path": "escopo.json",
-      "bytes": 874,
-      "sha256": "1186a48cc1038c34e2331c0170316eab79eb4cfc7fefefb6d1b071599df71ef1",
+      "bytes": 759,
+      "sha256": "2d70304fbdd02873fa98156ae87b08c538ebe828552d025ce2de61a5e1ca3901",
       "mediaType": "application/json"
     },
     {
@@ -52,19 +52,19 @@
     {
       "path": "evidencias/indice.json",
       "bytes": 1351,
-      "sha256": "780ead0456f58e08966f4660549618c2ed839b81f58784b65a2a798ccfed4583",
+      "sha256": "f6e33b45fe3ee884c63d2d962c5edadc3ed1c129a4a79e263179928b634d23e4",
       "mediaType": "application/json"
     },
     {
       "path": "sinais.json",
       "bytes": 17867,
-      "sha256": "32794bd0450af93310c80a11cd0f97a7ef2dc5d97a8728795f9ed8723e0406fc",
+      "sha256": "4de45647779aa02d902280492a07cdf29642ff978f9138ef51d91f8373fba709",
       "mediaType": "application/json"
     },
     {
       "path": "vulnerabilidades.json",
       "bytes": 1217,
-      "sha256": "af97bdebf3e10d3ddf1f7a60f126f699eab2018bf6b39d600bd01403bb77a5c7",
+      "sha256": "2cf6f0992c99713c13749ff64318479e611d17ce51acf51bedb315ed500a66c9",
       "mediaType": "application/json"
     }
   ],
@@ -80,5 +80,5 @@
     "signals": true
   },
   "previousBundleHash": null,
-  "bundleHash": "67063337b1f705ece3884e4c8a5527ff377583890c58de80de5aa88bba09f245"
+  "bundleHash": "2ed35af28bf7536fa169061136aef9f8919e4715602128d91c7a7b245324945e"
 }

@@ -36,6 +36,7 @@ import {
   type WorkspaceSnapshot,
 } from "@eht/shared";
 import {
+  agentMarks,
   applyDeclaredScope,
   AUDITOR_SETTING_KEY,
   collapseJsAnyDuplicates,
@@ -63,6 +64,7 @@ import {
 import { loadPassiveReport, runPassiveAnalysis } from "./passiveWorker.ts";
 import { considerForJs, initJsWorker, isJsAutoEnabled, loadJsState, reanalyzeJs, scanHistoryForJs, setJsAuto } from "./jsWorker.ts";
 import type { BackendSDK } from "./types.ts";
+import { registerAgentApi } from "./agentApi.ts";
 
 let activeProjectId: string | null = null;
 let activeProjectName: string | null = null;
@@ -765,6 +767,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
       redactionsCount,
       capturedBy: await auditorName(),
       capturedAt: new Date().toISOString(),
+      agentOrigin: "",
     };
 
     const db = await getDb(sdk);
@@ -815,6 +818,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
       redactionsCount,
       capturedBy: await auditorName(),
       capturedAt: new Date().toISOString(),
+      agentOrigin: "",
     };
     const db = await getDb(sdk);
     await withSerializedWrite(async () => {
@@ -889,7 +893,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
           evidence_notes = excluded.evidence_notes,
           linked_evidence_ids_json = excluded.linked_evidence_ids_json,
           updated_at = excluded.updated_at,
-          updated_by = excluded.updated_by;
+          updated_by = excluded.updated_by,
+          review_state = 'reviewed';
       `);
       await stmt.run(
         activeProjectId!,
@@ -905,7 +910,11 @@ export async function init(sdk: BackendSDK): Promise<void> {
         ex.updatedBy,
       );
     });
-    return ok(ex);
+    // Salvar pela tela conta como revisão. A origem fica a que o banco tem.
+    const marks = await (
+      await db.prepare("SELECT agent_origin, review_state FROM checklist_executions WHERE caido_project_id = ? AND catalog_item_id = ?;")
+    ).get<Record<string, unknown>>(activeProjectId!, ex.catalogItemId);
+    return ok({ ...ex, ...agentMarks(marks ?? {}) });
   });
 
   sdk.api.register("saveFinding", async (_sdk, rawInput: FindingRecord): Promise<Result<FindingRecord>> => {
@@ -979,7 +988,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
           caido_finding_id = excluded.caido_finding_id,
           updated_at = excluded.updated_at,
           updated_by = excluded.updated_by,
-          analyst_note = excluded.analyst_note
+          analyst_note = excluded.analyst_note,
+          review_state = 'reviewed'
         WHERE findings.caido_project_id = excluded.caido_project_id;
       `);
       await stmt.run(
@@ -1006,7 +1016,10 @@ export async function init(sdk: BackendSDK): Promise<void> {
         f.analystNote,
       );
     });
-    return ok(f);
+    const marks = await (
+      await db.prepare("SELECT agent_origin, review_state FROM findings WHERE id = ? AND caido_project_id = ?;")
+    ).get<Record<string, unknown>>(f.id, f.caidoProjectId);
+    return ok({ ...f, ...agentMarks(marks ?? {}) });
   });
 
   sdk.api.register(
@@ -1167,4 +1180,6 @@ export async function init(sdk: BackendSDK): Promise<void> {
     await writeFile(savedPath, bytes);
     return ok({ savedPath, bytes: bytes.length });
   });
+
+  registerAgentApi(sdk, () => ({ id: activeProjectId, name: activeProjectName }));
 }

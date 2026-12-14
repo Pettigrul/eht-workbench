@@ -1,10 +1,12 @@
 # Contrato de troca entre o EHT Workbench e o SYNAPSE
 
-**Versão do contrato:** 1.1
+**Versão do contrato:** 2.0
 **Data:** 14/12/2026
+**Versão 2.0 (14/12/2026):** operação direta (seção 11). O SYNAPSE chama seis funções do plugin pelo Caido, com o resultado do Spike S07 (seção 7.7). O bundle passa a 1.2: curinga sem o domínio-base sai como `*.x`, sem expandir, e o aviso sobre endpoint excluído em host autorizado deixou de existir (seção 5.5). O arquivo de propostas segue em 1.0 e vira caminho secundário.
 **Versão 1.1 (12/12/2026):** dois arquivos opcionais no bundle, `vulnerabilidades.json` (seção 5.11) e `sinais.json` (seção 5.12), e os campos `counts.findings` e `includes` no manifesto. Todos os arquivos de dados passam a gravar `schemaVersion` `"1.1"`. Quem lê 1.0 continua lendo 1.1 pela regra L1. O arquivo de propostas segue em 1.0.
 **Revisões antes da entrega (11/12/2026):** `checklist.json` segue as checklists escolhidas e ganhou o campo `checklists`; `sheetStatus` passou de `Ok`/`Falha` para `OK`/`NOK`; `modality` passou a `Blackbox`, `Graybox` e `Whitebox`. A versão continua 1.0 porque o contrato ainda não foi entregue ao SYNAPSE. Depois da entrega, toda mudança sobe a versão (seção 8).
-**Situação (14/12/2026):** versão de entrega ao SYNAPSE. Os pontos da seção 10 valem com o padrão proposto até o responsável decidir outra coisa. A exportação (seção 5) está implementada no plugin 0.3.0. Do retorno por propostas (seção 6), o validador do arquivo, os esquemas JSON e os exemplos estão prontos (itens 7 e 12 da seção 9). A importação para a fila e a tela de revisão (itens 8 a 11) ainda não estão.
+**Situação (14/12/2026, plugin 0.4.0):** a operação direta (seção 11) está implementada. A importação de propostas para a fila (itens 8 a 11 da seção 9) fica parada enquanto a operação direta atender.
+**Situação anterior (14/12/2026):** versão de entrega ao SYNAPSE. Os pontos da seção 10 valem com o padrão proposto até o responsável decidir outra coisa. A exportação (seção 5) está implementada no plugin 0.3.0. Do retorno por propostas (seção 6), o validador do arquivo, os esquemas JSON e os exemplos estão prontos (itens 7 e 12 da seção 9). A importação para a fila e a tela de revisão (itens 8 a 11) ainda não estão.
 **Esclarecimentos de 14/12/2026, sem mudança de formato:** formato do `ultimo-bundle.json` (seção 4.5), tipo de `surfaces[].applicable` (seção 5.4) e as três listas de `evidenceRefs` sempre presentes (seção 6.4). Os esquemas JSON e os exemplos sintéticos estão publicados (seção 8).
 **Base:** plugin `0.3.0` (commit `74f9e8d` e seguintes), SYNAPSE no commit `6daf397`, SDK do Caido em `Referencias/caido-sdk` (commit `0788cf7`, `sdk-backend` e `sdk-frontend` `0.60.0`, `sdk-client` `0.5.3`).
 **Escopo deste documento:** o lado do plugin e o formato de troca. O que precisa mudar no SYNAPSE está num documento separado, fora do Git.
@@ -20,7 +22,7 @@ Neste documento, contrato é o acordo escrito sobre o que um programa entrega ao
 ## 2. Princípios
 
 1. O plugin funciona sem o SYNAPSE, e o SYNAPSE funciona sem o plugin.
-2. A troca acontece por arquivos numa pasta do engagement. Sem ZIP, sem rede, sem processo auxiliar, sem nova função RPC.
+2. A troca acontece por arquivos numa pasta do engagement, sem ZIP, sem rede e sem processo auxiliar. Desde a 2.0 o SYNAPSE também chama funções do plugin pelo próprio Caido (seção 11), com as regras daquela seção.
 3. O plugin grava apenas em `4-Analysis/eht/bundles/` e em `4-Analysis/eht/ultimo-bundle.json`. Nunca grava em `intake/`, em `session.md`, em `scope.md`, em `ccSurface.md` nem na raiz do engagement.
 4. O SYNAPSE grava apenas em `4-Analysis/eht/propostas/`.
 5. Só sai do plugin o que já está sanitizado. O texto bruto das evidências nunca sai.
@@ -207,13 +209,13 @@ O objetivo é entregar o escopo no formato que o Execution Context do SYNAPSE j�
 
 | Campo | Tipo | Regra |
 |---|---|---|
-| `schemaVersion` | literal `"1.1"` | |
+| `schemaVersion` | `"1.2"` | |
 | `executionContextScope.allowHosts` | array de string | Regras de conversão abaixo. Nunca vazio: se não houver host autorizado, a exportação é recusada |
 | `executionContextScope.allowUrls` | array de string | Vazio na versão 1.0. O plugin não tem escopo por URL |
 | `executionContextScope.allowPrivate` | boolean | Regra própria, abaixo |
 | `declaredPatterns` | array de string | Padrões do cadastro, já limpos por `cleanScopeEntry` |
 | `sources` | array de `{ entry, from }` | `from` é `declarado` ou `endpoint` (host marcado como Autorizado à mão) |
-| `notConverted` | array de `{ pattern, reason }` | Padrão que não coube no formato sem ampliar o escopo |
+| `notConverted` | array de `{ pattern, reason }` | Padrão que não coube no formato sem ampliar o escopo. Vazio desde a 1.2, porque o curinga passou a sair como está |
 | `internalHosts` | array de string | Itens de `allowHosts` que o Execution Context trata como destino interno |
 | `exclusions.endpoints` | array de `{ endpointId, method, host, normalizedPath }` | Endpoints com classe `excluded` |
 | `dependencies.hosts` | array de string | Hosts que só aparecem em endpoints de classe `dependency` |
@@ -226,16 +228,16 @@ O objetivo é entregar o escopo no formato que o Execution Context do SYNAPSE j�
 | `app.exemplo.test` | `app.exemplo.test` | Igual nos dois lados |
 | `10.20.30.40` | `10.20.30.40` | IP literal |
 | `*.exemplo.test`, com `exemplo.test` também declarado | `.exemplo.test` | Os dois juntos equivalem ao ponto inicial |
-| `*.exemplo.test`, sem `exemplo.test` declarado | Os hosts concretos já vistos sob `exemplo.test` com classe `authorized` | `.exemplo.test` incluiria `exemplo.test`, que o auditor não autorizou. O padrão vai para `notConverted` |
+| `*.exemplo.test`, sem `exemplo.test` declarado | `*.exemplo.test` | Desde a 1.2. O SYNAPSE lê `*.x` como só os subdomínios, igual ao cadastro. Na 1.1 saíam os hosts já vistos |
 | Host de endpoint marcado como Autorizado à mão | O host | Decisão do auditor, registrada em `sources` |
 | Endpoint `dependency` ou `pending` | Nada | Não é autorização |
-| Endpoint `excluded` | Nada. Vai para `exclusions` | O formato não tem lista de exclusão |
+| Endpoint `excluded` | Nada. Vai para `exclusions` | O SYNAPSE nega esses caminhos pelo Scope Guard (`denyUrls`) |
 
 **Avisos obrigatórios**, quando o caso ocorrer:
 
-- "Endpoint excluído em host autorizado (`<host>`): o SYNAPSE não consegue bloquear só o caminho." Um por host afetado.
 - "Há porta não padrão em host autorizado: o escopo do SYNAPSE não restringe porta."
-- "Curinga não convertido: `*.exemplo.test`. Só os hosts já vistos entraram."
+
+Os avisos "Endpoint excluído em host autorizado" e "Curinga não convertido" saíram na 1.2.
 
 **Regra de `allowPrivate`.** Vale `true` só quando as duas condições se cumprem:
 
@@ -639,7 +641,7 @@ A premissa de governança é tratar o SYNAPSE como o próprio auditor, com a mes
 
 ### 7.5 O que o plugin precisa garantir
 
-1. Nenhuma função nova para o SYNAPSE na versão 1.0. A troca é só por arquivo, mesmo no modo ao vivo.
+1. Na 1.x, nenhuma função para o SYNAPSE. Na 2.0, só as seis funções `agent_*` da seção 11, com as regras de lá.
 2. Toda função de escrita valida a entrada com zod e confere o projeto ativo dentro da própria chamada. Isso fecha, do lado do plugin, a janela entre a conferência e a escrita.
 3. Nenhuma função devolve texto bruto de evidência. Manter V9 e cobrir com teste.
 4. A exportação não recebe caminho como argumento. Usa a pasta salva e repete a conferência da seção 4.2 a cada gravação.
@@ -659,6 +661,22 @@ O Spike S07 passa a testar, em laboratório com dados sintéticos:
 
 Só depois disso faz sentido avaliar uma função `submitProposals`, como conveniência equivalente à importação de arquivo, nunca como controle de segurança.
 
+### 7.7 Resultado do Spike S07 (14/12/2026)
+
+O SYNAPSE executou o teste num projeto sintético do Caido 0.60.0 em Linux, com o plugin 0.3.1. Relatório completo em `EHT_INTEGRACAO/relatorios/RELATORIO-S07.md`, no repositório do SYNAPSE.
+
+| # | Fato observado |
+|---|---|
+| S1 | `POST /plugin/backend/<pluginId>/function` com `Authorization: Bearer <access token>` chamou `getSynapseExportState` de fora do Caido. HTTP 200 e `{"kind":"success","returns":"<JSON em texto>"}`. Isso confirma I1 |
+| S2 | Função inexistente também volta com HTTP 200: `{"kind":"error","error":{"kind":"invalid_procedure","name":...}}`, sem `message`. Quem chama olha o `kind` do corpo, não o status |
+| S3 | O `returns` traz o `Result` do plugin com `kind` `"Ok"` ou `"Error"`, com inicial maiúscula |
+| S4 | `pluginId` é o `id` do item `PluginBackend` do pacote `eht-workbench` em `pluginPackages`. O `manifestId` desse item é `"backend"`. O `id` muda quando o plugin é reinstalado. Por isso o SYNAPSE consulta `pluginPackages` a cada sessão |
+| S5 | O token que funcionou é o access token da sessão. PAT direto é recusado como Bearer com `INVALID_TOKEN`; o SYNAPSE troca o PAT por access token e renova sozinho (commit `a115e14` do SYNAPSE) |
+| S6 | Nada na requisição identifica quem chamou. Isso confirma I2 e a seção 7.3 |
+| S7 | Ao atualizar o Caido, o projeto de teste ganhou outro `id`. O engagement precisou ser reassociado. O plugin isola dados por `caidoProjectId`, então dados gravados com o `id` antigo não aparecem no novo |
+
+Ficaram sem teste a gravação fora de `sdk.meta.path()` no Windows e a fonte do tráfego de Replay na leitura paginada do histórico.
+
 ---
 
 ## 8. Versões do contrato
@@ -669,7 +687,8 @@ Só depois disso faz sentido avaliar uma função `submitProposals`, como conven
 - O plugin, ao ler propostas, recusa qualquer versão que não conhece. O sentido de entrada é o não confiável, por isso a regra é mais dura.
 - O plugin publica os esquemas JSON gerados dos esquemas zod em `docs/integration/schemas/`, para o SYNAPSE validar sem depender do código do plugin. Os esquemas do bundle são abertos (aceitam campo novo, regra L1). O de propostas é estrito.
 - Os esquemas zod ficam em `plugin/packages/shared/src/synapseSchemas.ts` (bundle) e `synapseProposals.ts` (propostas). O comando `npm run synapse:fixtures`, em `plugin/`, regenera os esquemas JSON e os exemplos.
-- `docs/integration/exemplos/` traz um engagement sintético com bundle 1.1 completo gerado pelo construtor real do plugin, um arquivo de propostas válido com os quatro tipos e arquivos inválidos, um por etapa de recusa. Os testes do plugin conferem todos.
+- Os argumentos das funções da operação direta têm esquema próprio, `docs/integration/schemas/agente-<função>.schema.json`, estrito como o de propostas. Os esquemas zod ficam em `plugin/packages/shared/src/agent.ts`.
+- `docs/integration/exemplos/` traz um engagement sintético com bundle 1.2 completo gerado pelo construtor real do plugin, um arquivo de propostas válido com os quatro tipos e arquivos inválidos, um por etapa de recusa. Os testes do plugin conferem todos.
 - Regras que o esquema JSON não expressa. Quem gera propostas precisa conferir cada uma no próprio código:
   - chaves proibidas em qualquer nível e profundidade até 64 níveis (6.7 e 6.8);
   - `runId` igual ao nome do arquivo (6.1);
@@ -707,6 +726,8 @@ Os itens 1 a 6 entregam a exportação sozinha, útil mesmo antes de o SYNAPSE g
 
 **Situação em 11/12/2026 (versão 0.2.0 do plugin).** Itens 2 a 6 implementados, com os padrões propostos na seção 10: troca em `4-Analysis/eht/`, `allowPrivate` confirmado a cada exportação, curinga sem domínio raiz expandido para os hosts já vistos, vulnerabilidades fora do bundle e todas as evidências marcadas. O item 1 não virou spike separado: a primeira exportação real no Windows faz esse papel. Se a gravação na pasta do engagement falhar, o plugin grava em `<sdk.meta.path()>/exports/synapse/` e mostra o caminho para cópia manual. Itens 7 a 13 ficam para depois de o SYNAPSE gravar propostas.
 
+**Situação em 14/12/2026 (versão 0.4.0 do plugin).** Item 13 feito pelo SYNAPSE (seção 7.7). A operação direta (seção 11) substitui, por ora, os itens 8 a 11: o SYNAPSE grava no trabalho, marcado como não revisado, e o auditor revisa na própria checklist e nas vulnerabilidades. O validador de propostas continua no plugin e volta a ser usado se a operação direta não servir.
+
 **Situação em 14/12/2026 (versão 0.3.0 do plugin).** Item 7 pronto como função pura `validateProposalsFile`, ainda sem tela. Item 12 pronto como comando `npm run synapse:fixtures`, fora do build. Itens 8 a 11 e 13 pendentes.
 
 ---
@@ -722,3 +743,115 @@ Os itens 1 a 6 entregam a exportação sozinha, útil mesmo antes de o SYNAPSE g
 7. **Proposta baseada em bundle desconhecido.** Proposta: recusar. Se o banco local do plugin for perdido, propostas antigas deixam de importar.
 8. **Retenção.** O plugin não apaga bundles. Quanto tempo bundles e propostas ficam na pasta do engagement é decisão de política do banco.
 9. **Nome dos arquivos.** Proposta: nomes de arquivo em português sem acento e chaves JSON em inglês, iguais ao modelo do plugin.
+
+---
+
+## 11. Operação direta (2.0)
+
+Na operação direta, o SYNAPSE grava no trabalho do plugin durante a investigação, em vez de deixar propostas num arquivo. O auditor continua dono do resultado. Tudo o que o SYNAPSE grava fica marcado como dele e como não revisado. O auditor revisa na própria checklist e nas vulnerabilidades, e pode desfazer cada alteração na aba SYNAPSE do plugin.
+
+As regras abaixo vêm da conversa com o responsável em 14/12/2026:
+
+| Regra | Como o plugin aplica |
+|---|---|
+| O SYNAPSE não apaga nada | Nenhuma função `agent_*` apaga registro. Desfazer é ação do auditor na tela |
+| O SYNAPSE não confirma vulnerabilidade | Vulnerabilidade nasce `Rascunho`. Nenhuma função muda `status`, `auditIssueRef` nem a nota do analista. Vulnerabilidade fora de `Rascunho` não muda pelo SYNAPSE, nem com autorização |
+| O SYNAPSE não amplia o próprio escopo sozinho | Marcar endpoint como `authorized` sempre exige `overwriteConsent`, porque o host entra no `allowHosts` do próximo bundle |
+| O que o auditor preencheu não muda sem ele | Registro do auditor, ou do SYNAPSE já revisado, só muda com `overwriteConsent`. Sem ele, a resposta é `needs_consent` |
+| Item do SYNAPSE fica marcado e pendente | `agentOrigin: "synapse"` e `reviewState: "pending"`. Salvar pela tela ou marcar como revisado vira `reviewed` |
+| Tudo fica registrado | Cada pedido, atendido ou recusado, vira uma linha só de inclusão na tabela `agent_changes`, com o valor de antes e o de depois |
+| O auditor liga por projeto | "Permitir que o SYNAPSE altere este projeto", na aba SYNAPSE. Desligado por padrão. Desligado, toda escrita volta `refused` |
+
+A chave por projeto e a marca de origem não são controle de acesso. Quem tem o token do Caido chama qualquer função do plugin (seções 7.3 e 7.7). Elas evitam engano: gravar no projeto errado, confundir trabalho do SYNAPSE com trabalho do auditor, entregar relatório com item que ninguém conferiu.
+
+### 11.1 Como chamar
+
+1. A cada sessão, consulte o GraphQL `pluginPackages { id manifestId plugins { __typename id manifestId enabled } }`. Use o `id` do item `PluginBackend` cujo pacote tem `manifestId` `eht-workbench`. Recuse seguir se `enabled` for `false`.
+2. `POST <base>/plugin/backend/<pluginId>/function`, cabeçalho `Authorization: Bearer <access token>`, corpo `{"name":"<função>","args":["<argumento em JSON, como texto>"]}`. Toda função `agent_*` recebe um único argumento, um objeto.
+3. Leia o corpo, não o status HTTP (seção 7.7, S2):
+   - `{"kind":"error",...}`: falha do Caido, como função inexistente;
+   - `{"kind":"success","returns":"<texto>"}`: decodifique `returns`. Ele traz `{"kind":"Ok","value":...}` ou `{"kind":"Error","error":"<mensagem>"}`.
+4. `Error` significa pedido mal formado, projeto errado ou falha de gravação. Nada foi gravado. Não repita sem corrigir.
+
+### 11.2 Envelope comum das funções de escrita
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `contractVersion` | literal `"2.0"` | |
+| `caidoProjectId` | string | Tem de ser o projeto ativo do Caido, na chegada e de novo dentro da fila de gravação. Se o projeto mudar no meio, `Error` e nada é gravado |
+| `runId` | string | Formato `syn-AAAAMMDD-HHMMSS-xxxxxx`, como nas propostas |
+| `investigationId` | string ≤ 200 | Letras, números e `._:/-`. Liga a alteração ao registro de investigação do SYNAPSE |
+| `idempotencyKey` | UUID v4 em minúsculas | Uma por pedido. Repetir a mesma chave com o mesmo pedido devolve o resultado guardado, sem gravar de novo. A mesma chave com outra função ou outro conteúdo volta `Error` |
+| `activeTrafficUsed` | boolean | Se o pedido depende de tráfego ativo |
+| `rationale` | string, 1 a 8.000 | Por que o SYNAPSE grava isto. Aparece para o auditor no histórico |
+| `overwriteConsent` | objeto, opcional | `{ consentId, grantedAt, operatorWords }`. Só quando o operador autorizou substituir algo do auditor (seção 11.5) |
+
+Valem as defesas do arquivo de propostas: objeto estrito (campo desconhecido recusa o pedido), chaves proibidas da seção 6.7 em qualquer nível, profundidade até 64 e a limpeza de texto da seção 6.11 antes do esquema. Os esquemas JSON estão em `docs/integration/schemas/agente-*.schema.json`.
+
+### 11.3 Funções
+
+| Função | Argumento além do envelope | O que faz |
+|---|---|---|
+| `agent_getState` | só `contractVersion` e `caidoProjectId` | Devolve o estado do trabalho para o SYNAPSE decidir o próximo passo. Não grava |
+| `agent_setChecklistResult` | `item`, `limitations?`, `evidenceNotes?`, `evidenceIds?`, `caidoRequestIds?` | Grava o resultado de um item da checklist |
+| `agent_saveFindingDraft` | `findingId?`, `finding` | Cria um rascunho de vulnerabilidade ou atualiza um existente |
+| `agent_addEvidence` | `evidence` | Inclui uma evidência, capturada do histórico do Caido ou a partir de texto |
+| `agent_addEndpoint` | `endpoint` | Inclui um endpoint no inventário |
+| `agent_setEndpointScope` | `endpointId`, `scopeClass` | Muda a classificação de escopo de um endpoint |
+
+**`agent_getState`.** Devolve `contractVersion`, `pluginVersion`, `caidoProjectId`, `caidoProjectName`, `agentEnabled`, `engagement` (sistema, modalidade, checklists, perfis e escopo declarado), `checklist` (um item por cenário das checklists escolhidas, com situação, campos de execução, `owner` e evidências ligadas), `findings` (sem descrição, impacto, recomendação, nota do analista nem referência do apontamento), `evidences` (sem texto), `endpoints` (até 5.000, com `endpointsTruncated`). `owner` vale `none`, `agent` (do SYNAPSE, ainda não revisado) ou `auditor`.
+
+**`agent_setChecklistResult`.** `item` tem o mesmo formato do `payload` de `checklist_result` (seção 6.5): `catalogItemId`, `suggestedApplicability`, `investigation` e `justification`. O plugin deriva execução e resultado pela tabela 6.6, com as mesmas exigências. `caidoRequestIds` precisa existir no histórico do projeto e é obrigatório nas classificações de violação confirmada. `evidenceIds` são evidências do plugin, que viram o vínculo do item. `evidenceNotes` vai para a coluna "Evidência / Observações" da planilha. O item precisa estar nas checklists do cadastro.
+
+**`agent_saveFindingDraft`.** `finding` tem `title` (até 200), `description`, `impact`, `recommendation` (até 8.000 cada), `suggestedCriticality` (`Crítica`, `Alta`, `Média`, `Baixa` ou `Informativa`), `owaspClassification?` (um item da lista do plugin), `cwe?` (`CWE-n`), `cvssVector?` (só `CVSS:3.1/`; o plugin calcula a nota), `affectedAssets?` (até 2.000), `linkedCatalogItemIds?` e `evidenceIds` (ao menos uma evidência do projeto). Sem `findingId`, cria a vulnerabilidade com o próximo número, `Rascunho` e criticidade sugerida. Com `findingId`, atualiza: campo opcional omitido mantém o valor atual, e `""` apaga. Status, referência do apontamento e nota do analista nunca mudam por aqui. A criticidade continua sendo decisão do auditor; a tela avisa quando ela não bate com a nota CVSS.
+
+**`agent_addEvidence`.** `evidence` tem duas formas:
+- `{ source: "caido_request", caidoRequestId, title?, caption?, profileName? }`: o plugin lê a requisição e a resposta no histórico do Caido e sanitiza como numa captura do auditor. O SYNAPSE não envia o texto;
+- `{ source: "text", textOrigin, title, text, caption?, profileName? }`: `textOrigin` é `caido_replay`, `browser` ou `other`. O texto (até 64.000) passa pelo sanitizador como texto bruto.
+
+`profileName`, quando houver, é um perfil do cadastro. A evidência fica marcada como do SYNAPSE. A resposta traz o ID em `targetId`.
+
+**`agent_addEndpoint`.** `endpoint` tem `scheme`, `host`, `port?`, `method`, `path`, `observedVia` e `caidoRequestId?`, com as regras de `new_endpoint` (seção 6.5). Endpoint já cadastrado volta `unchanged`. Endpoint novo segue o escopo declarado: host coberto vira `authorized`, o resto fica `pending`. Visto só em documentação ou JavaScript entra com zero ocorrências.
+
+**`agent_setEndpointScope`.** `scopeClass` é `authorized`, `dependency`, `excluded` ou `pending`. Endpoint `pending` vai direto para `dependency` ou `excluded`, que só estreitam. Para `authorized`, sempre com `overwriteConsent`. Classificação já feita, à mão ou pelo escopo declarado, só muda com `overwriteConsent`.
+
+### 11.4 Resposta das funções de escrita
+
+`{"kind":"Ok","value":{ status, changeId, targetId, message, current? }}`:
+
+| `status` | Significado |
+|---|---|
+| `applied` | Gravado, marcado como do SYNAPSE e não revisado |
+| `unchanged` | Nada a mudar, como endpoint já cadastrado. Registrado |
+| `replayed` | A `idempotencyKey` já foi usada. Nada foi gravado de novo. `changeId` é o do pedido original |
+| `refused` | Recusado por regra: SYNAPSE desligado no projeto, item fora das checklists, evidência inexistente, combinação recusada pela tabela 6.6. `message` diz o motivo. Registrado |
+| `needs_consent` | O registro é do auditor, ou a mudança amplia o escopo. `current` traz o valor atual, sem nota do analista nem referência do apontamento. Registrado. Nada mudou |
+
+Recusa por regra volta como `Ok` com `status`, para o SYNAPSE decidir pelo campo e não pelo texto. Repetir a mesma `idempotencyKey` com o mesmo pedido devolve `refused` ou `needs_consent` de novo, com o mesmo `current`. Depois de corrigir ou de obter a autorização, use uma chave nova.
+
+### 11.5 Autorização para substituir trabalho do auditor
+
+1. A função volta `needs_consent` com `current`.
+2. O SYNAPSE mostra ao operador o que o auditor preencheu e o que pretende gravar, lado a lado, e pergunta.
+3. Se o operador concordar, o SYNAPSE repete o pedido com uma `idempotencyKey` nova e `overwriteConsent`: `consentId` (ID da aprovação no SYNAPSE), `grantedAt` (data e hora em UTC) e `operatorWords` (as palavras do operador, até 500 caracteres).
+4. O plugin grava. O registro guarda a autorização junto do valor de antes. O item volta a não revisado.
+
+O plugin não confere a conversa. A autorização vale como registro do que o operador disse, não como prova.
+
+### 11.6 Revisão e desfazer, do lado do auditor
+
+- A checklist e as vulnerabilidades mostram a marca SYNAPSE e "Não revisado". O filtro "Quem preencheu" separa os itens.
+- Salvar pela tela conta como revisão. Há também "Marcar como revisado" no formulário e "Marcar todos como revisados" na aba SYNAPSE, com confirmação. As duas marcam só a versão que estava na tela; se o SYNAPSE gravou depois, o item continua não revisado.
+- Se o SYNAPSE gravar um item que o auditor está editando, o formulário avisa antes de a versão do auditor substituir a gravada.
+- A conferência pré-entrega, na aba Exportar, avisa quantos itens e vulnerabilidades do SYNAPSE seguem sem revisão.
+- A aba SYNAPSE lista o registro com data, alvo, o que mudou, motivo, investigação, autorização e situação. Desfazer volta o valor anterior e grava uma linha nova. Só funciona se o registro ainda está como o SYNAPSE deixou, e não desfaz vulnerabilidade marcada nos Findings do Caido depois da alteração. Rascunho criado pelo SYNAPSE, ao ser desfeito, é removido. Evidência só é removida sem vínculo.
+- O backup JSON leva as marcas de origem e revisão. O registro de alterações fica só no banco do plugin.
+
+### 11.7 O que o SYNAPSE precisa garantir
+
+1. Chamar só as seis funções desta seção, por operações fixas na Bridge, uma por função, nunca uma chamada genérica a `/plugin/backend/*`.
+2. Conferir `caidoProjectId` com o projeto do engagement antes de cada chamada.
+3. Gerar uma `idempotencyKey` nova por pedido e guardar a resposta na investigação.
+4. Nunca enviar `overwriteConsent` sem a resposta do operador na conversa.
+5. Tratar `refused` e `needs_consent` como fim daquele pedido, sem insistir com variações.
+6. Registrar na investigação o `changeId` de cada gravação, para o auditor cruzar o histórico dos dois lados.

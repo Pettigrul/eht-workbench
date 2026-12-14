@@ -16,9 +16,10 @@ import TabExport from "../components/TabExport.vue";
 import TabFindings from "../components/TabFindings.vue";
 import TabIntelligence from "../components/TabIntelligence.vue";
 import TabSurfaceQueue from "../components/TabSurfaceQueue.vue";
+import TabSynapse from "../components/TabSynapse.vue";
 import { useSDK } from "../plugins/sdk.ts";
 
-type ActiveTab = "engagement" | "intelligence" | "surface" | "checklist" | "findings" | "export";
+type ActiveTab = "engagement" | "intelligence" | "surface" | "checklist" | "findings" | "export" | "synapse";
 
 const sdk = useSDK();
 const activeTab = ref<ActiveTab>("engagement");
@@ -62,6 +63,14 @@ const functionalEndpointsCount = computed(() => {
 const profileNames = computed(() =>
   (snapshot.value?.engagement?.profiles ?? []).map((p) => p.role.trim()).filter(Boolean),
 );
+
+const pendingReviewCount = computed(() => {
+  if (!snapshot.value) return 0;
+  return (
+    snapshot.value.executions.filter((e) => e.reviewState === "pending").length +
+    snapshot.value.findings.filter((f) => f.reviewState === "pending").length
+  );
+});
 
 function onEngagementSaved(eng: Engagement): void {
   if (snapshot.value) snapshot.value.engagement = eng;
@@ -172,6 +181,9 @@ onUnmounted(() => {
         <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'intelligence' }" @click="activeTab = 'intelligence'">
           Inteligência
         </button>
+        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'synapse' }" @click="activeTab = 'synapse'">
+          SYNAPSE<template v-if="pendingReviewCount > 0"> ({{ pendingReviewCount }} {{ pendingReviewCount === 1 ? "não revisado" : "não revisados" }})</template>
+        </button>
       </nav>
     </header>
 
@@ -231,6 +243,8 @@ onUnmounted(() => {
             @refresh="loadWorkspace"
             @clear-seed="findingSeed = null"
           />
+
+          <TabSynapse v-else-if="activeTab === 'synapse'" :snapshot="snapshot" @refresh="loadWorkspace" />
 
           <TabExport
             v-else-if="activeTab === 'export'"

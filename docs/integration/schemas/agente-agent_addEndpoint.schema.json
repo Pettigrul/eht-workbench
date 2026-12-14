@@ -1,0 +1,130 @@
+{
+  "$id": "https://eht-workbench.invalid/synapse/agente/2.0/agente-agent_addEndpoint.schema.json",
+  "title": "Argumento de agent_addEndpoint (operação direta 2.0)",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "contractVersion": {
+      "type": "string",
+      "const": "2.0"
+    },
+    "caidoProjectId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^syn-\\d{8}-\\d{6}-[0-9a-f]{6}$"
+    },
+    "investigationId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:/-]{1,200}$"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "activeTrafficUsed": {
+      "type": "boolean"
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000
+    },
+    "overwriteConsent": {
+      "type": "object",
+      "properties": {
+        "consentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "operatorWords": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "consentId",
+        "grantedAt",
+        "operatorWords"
+      ],
+      "additionalProperties": false
+    },
+    "endpoint": {
+      "type": "object",
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "enum": [
+            "http",
+            "https"
+          ]
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 253,
+          "pattern": "^[A-Za-z0-9.-]+$|^\\[[0-9A-Fa-f:.]+\\]$"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "method": {
+          "type": "string",
+          "pattern": "^[A-Z]{1,16}$"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^\\/[^?#]*$"
+        },
+        "observedVia": {
+          "type": "string",
+          "enum": [
+            "caido_history",
+            "caido_replay",
+            "browser",
+            "javascript",
+            "documentation",
+            "other"
+          ]
+        },
+        "caidoRequestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "scheme",
+        "host",
+        "method",
+        "path",
+        "observedVia"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "contractVersion",
+    "caidoProjectId",
+    "runId",
+    "investigationId",
+    "idempotencyKey",
+    "activeTrafficUsed",
+    "rationale",
+    "endpoint"
+  ],
+  "additionalProperties": false
+}

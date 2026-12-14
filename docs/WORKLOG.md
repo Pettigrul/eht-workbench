@@ -2,11 +2,11 @@
 
 Registro curto para retomar o trabalho em outra sessão ou ferramenta. O estado oficial do produto continua em `PROJECT_STATE.md`. Este arquivo deve ser incorporado a ele quando a reconciliação documental for aprovada (P1-10 da revisão).
 
-**Última atualização:** 14/12/2026
+**Última atualização:** 14/12/2026 (0.4.0)
 
 ## Etapa atual
 
-Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, versão 0.3.1. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. Em 14/12 o pacote de entrega ao SYNAPSE ficou pronto (seção "Entrega ao SYNAPSE"). O SYNAPSE concluiu os 12 pedidos no ramo dele e o arquivo de propostas que ele gerou passou no validador do plugin. O responsável decidiu que o SYNAPSE vai operar o plugin por dentro (seção "SYNAPSE operando o plugin"); o próximo passo depende do teste S07.
+Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, agora na versão 0.4.0. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. O S07 passou em 14/12: o SYNAPSE chamou uma função do plugin de fora do Caido. A 0.4.0 traz a operação direta (contrato 2.0, seção 11). O próximo passo é o SYNAPSE implementar o pedido PS-12 e rodar o teste S08 (seção "Operação direta").
 
 ## Concluído
 
@@ -18,6 +18,28 @@ Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas
 | 11/12 | Direção Bloco, a partir de referência do responsável: duas variações em três níveis de detalhe, fallback `fa-cube` | `docs/design/icon-proposals/bloco/BLOCO.md` |
 | 11/12 | Fatia de estabilização P0-1 a P0-3 e P1-1 a P1-6, com ícone B2 aplicado | ramo `fix/estabilizacao-p0-p1`, seção abaixo |
 | 11/12 | Fase 1: visual opção A, campo único de situação, formulário rápido de vulnerabilidade, checklists Web e API, OWASP Top 10:2025 | seção abaixo |
+
+## Operação direta (14/12), versão 0.4.0
+
+O S07 passou no Caido 0.60.0. O relatório do SYNAPSE está em `EHT_INTEGRACAO/relatorios/RELATORIO-S07.md`, no repositório dele, e o resumo está no contrato, seção 7.7.
+
+| Entrega | Onde |
+|---|---|
+| Seis funções `agent_*` com envelope, limpeza de texto, chaves proibidas e tabela 6.6 | `shared/src/agent.ts`, `backend/src/agentCore.ts`, `backend/src/agentApi.ts` |
+| Marcas `agentOrigin` e `reviewState` em checklist e vulnerabilidade, `agentOrigin` em evidência, registro `agent_changes` só de inclusão | migração 7, backup 1.3 |
+| Chave "Permitir que o SYNAPSE altere este projeto", desligada por padrão | aba SYNAPSE |
+| Marcas, filtro "Quem preencheu", "Marcar como revisado" e aviso de edição concorrente | checklist e vulnerabilidades |
+| Histórico com desfazer, filtros e "Marcar todos como revisados" com confirmação | aba SYNAPSE |
+| Aviso de itens do SYNAPSE não revisados | conferência pré-entrega (aba Exportar) |
+| Bundle 1.2: `*.x` sem expandir, sem o aviso de caminho excluído | `shared/src/synapse.ts`, exemplos regenerados |
+| Contrato 2.0: seções 5.5, 7.7 e 11; esquemas `agente-*.schema.json` | `docs/integration/` |
+| Pedido PS-12 e teste S08 para o SYNAPSE, com a pasta `entrega-plugin-0.4.0/` | `~/projetos/SYNAPSE/EHT_INTEGRACAO/` |
+
+Duas coisas que não estavam no esboço:
+- a chave por projeto, que evita gravar no projeto errado;
+- o aviso quando o SYNAPSE grava um item que o auditor está editando.
+
+Testes: 110 passam, 16 deles da operação direta.
 
 ## SYNAPSE operando o plugin (14/12), versão 0.3.1
 

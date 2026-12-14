@@ -114,7 +114,7 @@ test("curinga vira .x quando o domínio-base também está declarado", () => {
   assert.equal(r.warnings.filter((w) => w.includes("Curinga")).length, 0);
 });
 
-test("curinga sem domínio-base entra só com os hosts autorizados já vistos", () => {
+test("curinga sem domínio-base segue como *.x, sem expandir para os hosts vistos (1.2)", () => {
   const r = buildSynapseBundle(
     snap({
       engagement: engagement(["*.api.exemplo.test"]),
@@ -122,10 +122,21 @@ test("curinga sem domínio-base entra só com os hosts autorizados já vistos", 
     }),
     opts(),
   );
-  assert.deepEqual(r.allowHosts, ["v1.api.exemplo.test"]);
-  assert.ok(r.warnings.some((w) => w.includes("Curinga não convertido")));
+  assert.deepEqual(r.allowHosts, ["*.api.exemplo.test"]);
+  assert.equal(r.warnings.filter((w) => w.includes("Curinga")).length, 0);
   const escopo = JSON.parse(file(r, "escopo.json"));
-  assert.equal(escopo.notConverted[0].pattern, "*.api.exemplo.test");
+  assert.deepEqual(escopo.notConverted, []);
+});
+
+test("host autorizado à mão fora do curinga continua entrando; dentro dele, não repete", () => {
+  const r = buildSynapseBundle(
+    snap({
+      engagement: engagement(["*.api.exemplo.test"]),
+      endpoints: [endpoint("v1.api.exemplo.test", "/a", "authorized"), endpoint("api.exemplo.test", "/b", "authorized")],
+    }),
+    opts(),
+  );
+  assert.deepEqual(r.allowHosts, ["*.api.exemplo.test", "api.exemplo.test"]);
 });
 
 test("sem nenhum host autorizado, a exportação é recusada", () => {
@@ -156,12 +167,13 @@ test("host interno exige confirmação para liberar destinos internos", () => {
   assert.equal(JSON.parse(file(confirmado, "escopo.json")).executionContextScope.allowPrivate, true);
 });
 
-test("endpoint excluído em host autorizado gera aviso", () => {
+test("endpoint excluído em host autorizado vai para exclusions, sem aviso (1.2)", () => {
   const r = buildSynapseBundle(
     snap({ endpoints: [endpoint("app.exemplo.test", "/", "authorized"), endpoint("app.exemplo.test", "/admin", "excluded")] }),
     opts(),
   );
-  assert.ok(r.warnings.some((w) => w.includes("Endpoint excluído em host autorizado")));
+  assert.equal(r.warnings.some((w) => w.includes("Endpoint excluído")), false);
+  assert.equal(JSON.parse(file(r, "escopo.json")).exclusions.endpoints.length, 1);
 });
 
 test("integridade: SHA256SUMS ordenado e hash do bundle igual ao hash do SHA256SUMS", () => {
@@ -377,7 +389,7 @@ test("contrato 1.1: vulnerabilidades e sinais só entram quando escolhidos, sem 
   const padrao = buildSynapseBundle(s, opts());
   assert.ok(!padrao.files.some((f) => f.path === "vulnerabilidades.json" || f.path === "sinais.json"));
   assert.equal(padrao.counts.findings, 0);
-  assert.equal(JSON.parse(file(padrao, "manifesto.json")).schemaVersion, "1.1");
+  assert.equal(JSON.parse(file(padrao, "manifesto.json")).schemaVersion, "1.2");
 
   const signals = {
     passive: {

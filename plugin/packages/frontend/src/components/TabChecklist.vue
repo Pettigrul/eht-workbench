@@ -16,6 +16,7 @@ import {
   type EvidenceRecord,
   type SpreadsheetChecklistStatus,
 } from "@eht/shared";
+import AgentReviewNote from "./AgentReviewNote.vue";
 import { useDirty } from "../composables/useDirty.ts";
 import { useSDK } from "../plugins/sdk.ts";
 
@@ -38,6 +39,8 @@ const subTab = ref<"checklist" | "coverage">("checklist");
 const search = ref("");
 const categoryFilter = ref("");
 const statusFilter = ref("");
+// Quem preencheu: o auditor ou o SYNAPSE (operação direta).
+const originFilter = ref<"" | "auditor" | "synapse" | "pending">("");
 const selectedId = ref<string>(items.value[0]?.id ?? "");
 const saving = ref(false);
 const onlyWithSignals = ref(false);
@@ -81,6 +84,13 @@ const filteredItems = computed(() => {
     if (categoryFilter.value && item.categoryCode !== categoryFilter.value) return false;
     if (statusFilter.value && situationOf(execMap.value.get(item.id)) !== statusFilter.value) return false;
     if (onlyWithSignals.value && !hasSignals(item.code)) return false;
+    if (originFilter.value) {
+      const ex = execMap.value.get(item.id);
+      const fromAgent = ex?.agentOrigin === "synapse";
+      if (originFilter.value === "synapse" && !fromAgent) return false;
+      if (originFilter.value === "pending" && ex?.reviewState !== "pending") return false;
+      if (originFilter.value === "auditor" && (!ex || fromAgent || situationOf(ex) === "Pendente")) return false;
+    }
     if (!q) return true;
     return (
       item.code.toLowerCase().includes(q) ||
@@ -112,6 +122,8 @@ function emptyExecution(catalogItemId: string): ChecklistExecution {
     linkedEvidenceIds: [],
     updatedAt: "",
     updatedBy: "",
+    agentOrigin: "",
+    reviewState: "reviewed",
   };
 }
 
@@ -226,6 +238,38 @@ async function saveCurrent(): Promise<boolean> {
   }
 }
 
+const reviewing = ref(false);
+async function markCurrentReviewed(): Promise<void> {
+  reviewing.value = true;
+  try {
+    // Marca só a versão que está no formulário. Se o SYNAPSE gravou depois, o auditor confere de novo.
+    const res = await sdk.backend.markReviewed("checklist", form.catalogItemId, form.updatedAt);
+    if (res.kind === "Ok" && !res.value) {
+      sdk.window.showToast("O item mudou depois que você abriu. Confira a versão gravada antes de marcar como revisado.", { variant: "warning" });
+    } else if (res.kind === "Ok") {
+      const saved = execMap.value.get(form.catalogItemId);
+      if (saved) emit("saved", { ...saved, reviewState: "reviewed" });
+      if (!isDirty.value) {
+        form.reviewState = "reviewed";
+        markClean();
+      }
+      sdk.window.showToast("Item marcado como revisado.", { variant: "success" });
+    } else {
+      sdk.window.showToast(res.error, { variant: "error" });
+    }
+  } finally {
+    reviewing.value = false;
+  }
+}
+
+// O SYNAPSE gravou o item enquanto o auditor editava: salvar substitui a versão dele.
+const changedUnderneath = computed(() => {
+  const saved = execMap.value.get(form.catalogItemId);
+  return isDirty.value && !!saved && saved.updatedAt !== form.updatedAt;
+});
+
+const pendingReviewCount = computed(() => props.executions.filter((e) => e.reviewState === "pending").length);
+
 const coverageRows = computed(() => {
   const map = new Map<string, { code: string; name: string; total: number; ok: number; fail: number; partial: number; na: number; pending: number }>();
   for (const item of items.value) {
@@ -273,6 +317,12 @@ const coverageRows = computed(() => {
               <option v-if="hasLegacyPartial" value="Parcial">{{ SITUATION_LABELS.Parcial }}</option>
             </select>
           </div>
+          <select v-model="originFilter" class="eht-select" aria-label="Quem preencheu">
+            <option value="">Quem preencheu: todos</option>
+            <option value="auditor">Você</option>
+            <option value="synapse">SYNAPSE</option>
+            <option value="pending">SYNAPSE, não revisados ({{ pendingReviewCount }})</option>
+          </select>
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer;">
               <input v-model="onlyWithSignals" type="checkbox" /> Só itens com sinais do tráfego
@@ -294,6 +344,10 @@ const coverageRows = computed(() => {
               <div class="eht-mono" style="font-weight: 700;">{{ item.code }}</div>
               <div style="font-size: 12.5px; opacity: 0.9;">{{ item.title }}</div>
               <div v-if="hasSignals(item.code)" class="eht-note" style="margin: 2px 0 0 0; color: #1953D7;">Sinais do tráfego</div>
+              <div v-if="execMap.get(item.id)?.agentOrigin === 'synapse'" class="eht-agent-mark">
+                <span class="eht-status eht-status--agent">SYNAPSE</span>
+                <span v-if="execMap.get(item.id)?.reviewState === 'pending'" class="eht-status eht-status--warn">Não revisado</span>
+              </div>
             </div>
             <span class="eht-status" :class="situationClass(situationOf(execMap.get(item.id)))">
               {{ situationOf(execMap.get(item.id)) }}
@@ -366,6 +420,21 @@ const coverageRows = computed(() => {
             </p>
           </div>
 
+          <div v-if="changedUnderneath" class="eht-section" style="border-color: #F4A800; margin: 0 0 12px 0; padding: 10px 12px;">
+            <p class="eht-note" style="margin: 0;">
+              Este item mudou enquanto você editava ({{ execMap.get(form.catalogItemId)?.updatedBy || "outro autor" }}). Se salvar, sua versão substitui a gravada.
+            </p>
+            <button class="eht-btn eht-btn--sm" style="margin-top: 6px;" @click="loadSelectedIntoForm(selectedId)">Descartar minhas alterações e ver a gravada</button>
+          </div>
+
+          <AgentReviewNote
+            v-if="execMap.get(form.catalogItemId)?.agentOrigin === 'synapse'"
+            :updated-at="execMap.get(form.catalogItemId)?.updatedAt ?? ''"
+            :pending="execMap.get(form.catalogItemId)?.reviewState === 'pending'"
+            :busy="reviewing"
+            @review="markCurrentReviewed"
+          />
+
           <p v-if="form.updatedAt" class="eht-note" style="margin: -6px 0 12px 0;">
             Última alteração por {{ form.updatedBy || "autor não declarado" }} em {{ new Date(form.updatedAt).toLocaleString("pt-BR") }}.
           </p>
@@ -393,7 +462,7 @@ const coverageRows = computed(() => {
           </div>
 
           <div class="eht-field" style="margin-bottom: 12px;">
-            <label class="eht-label">{{ needsLimitation ? "Limitação (registro anterior marcado como parcial)" : "Limitações (opcional)" }}</label>
+            <label class="eht-label">{{ needsLimitation ? "Limitação (item marcado como parcial)" : "Limitações (opcional)" }}</label>
             <input v-model="form.limitations" class="eht-input" placeholder="Ex.: massa de dados indisponível, WAF bloqueou payloads..." />
           </div>
 

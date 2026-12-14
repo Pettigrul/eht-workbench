@@ -16,7 +16,7 @@ import {
 import { suggestChecklist, type AnalysisSignals } from "./assist.ts";
 import type { PassiveReport } from "./passive.ts";
 
-export const SYNAPSE_CONTRACT_VERSION = "1.1";
+export const SYNAPSE_CONTRACT_VERSION = "1.2";
 export const SYNAPSE_LIMITS = { endpoints: 20_000, evidences: 500, totalBytes: 64 * 1024 * 1024 };
 
 export type BundleOptions = {
@@ -90,12 +90,16 @@ export function isInternalHost(host: string): boolean {
 }
 
 // Semântica do SYNAPSE: "x" cobre só x; ".x" cobre x e subdomínios.
+// Formas do allowHosts do SYNAPSE: "x" só o host; ".x" o próprio x e os subdomínios;
+// "*.x" só os subdomínios (aceita desde o PS-03, contrato 1.2).
 function coveredBySynapse(host: string, allow: Set<string>): boolean {
   if (allow.has(host)) return true;
   for (const a of allow) {
-    if (!a.startsWith(".")) continue;
-    const base = a.slice(1);
-    if (host === base || host.endsWith(a)) return true;
+    if (a.startsWith(".")) {
+      if (host === a.slice(1) || host.endsWith(a)) return true;
+    } else if (a.startsWith("*.")) {
+      if (host.endsWith(a.slice(1)) && host !== a.slice(2)) return true;
+    }
   }
   return false;
 }
@@ -141,19 +145,12 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
     allow.add(`.${base}`);
     sources.push({ entry: `.${base}`, from: "declarado" });
   }
+  // Curinga sem o domínio-base segue como "*.x": cobre só os subdomínios, como no cadastro.
   for (const p of wildcards) {
     const base = p.slice(2);
-    if (plain.has(base) || coveredBySynapse(base, allow)) continue;
-    const seen = Array.from(
-      new Set(endpoints.filter((e) => e.scopeClass === "authorized" && e.host.endsWith(`.${base}`)).map((e) => e.host)),
-    ).sort();
-    for (const h of seen) {
-      if (coveredBySynapse(h, allow)) continue;
-      allow.add(h);
-      sources.push({ entry: h, from: "declarado" });
-    }
-    notConverted.push({ pattern: p, reason: "O SYNAPSE não tem curinga só de subdomínios; entraram os hosts já vistos." });
-    warnings.push(`Curinga não convertido: ${p}. Só os hosts já vistos entraram.`);
+    if (plain.has(base) || coveredBySynapse(`sub.${base}`, allow)) continue;
+    allow.add(p);
+    sources.push({ entry: p, from: "declarado" });
   }
   for (const p of plain) {
     if (coveredBySynapse(p, allow)) continue;
@@ -165,8 +162,18 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
     allow.add(e.host);
     sources.push({ entry: e.host, from: "endpoint" });
   }
-  // ".x" já cobre "x": remove o host simples repetido.
-  for (const a of Array.from(allow)) if (a.startsWith(".") && allow.has(a.slice(1))) allow.delete(a.slice(1));
+  // ".x" já cobre "x" e "*.x"; "*.x" já cobre os subdomínios: remove o que ficou repetido.
+  for (const a of Array.from(allow)) {
+    if (a.startsWith(".")) {
+      allow.delete(a.slice(1));
+      allow.delete(`*${a}`);
+    }
+  }
+  for (const a of Array.from(allow)) {
+    if (a.startsWith(".") || a.startsWith("*.")) continue;
+    const others = new Set(Array.from(allow).filter((x) => x !== a));
+    if (coveredBySynapse(a, others)) allow.delete(a);
+  }
   const allowHosts = Array.from(allow).sort();
   if (allowHosts.length === 0) {
     throw new BundleRefusal(
@@ -174,11 +181,9 @@ export function buildSynapseBundle(snapshot: WorkspaceSnapshot, opts: BundleOpti
     );
   }
 
+  // Endpoint excluído em host autorizado não gera mais aviso: o Scope Guard do SYNAPSE nega
+  // o caminho pela lista exclusions.endpoints (PS-03).
   const excluded = endpoints.filter((e) => e.scopeClass === "excluded");
-  const excludedHostsInScope = new Set(excluded.filter((e) => coveredBySynapse(e.host, allow)).map((e) => e.host));
-  for (const h of Array.from(excludedHostsInScope).sort()) {
-    warnings.push(`Endpoint excluído em host autorizado (${h}): o SYNAPSE não consegue bloquear só o caminho.`);
-  }
   if (endpoints.some((e) => e.scopeClass === "authorized" && e.port !== 80 && e.port !== 443)) {
     warnings.push("Há porta não padrão em host autorizado: o escopo do SYNAPSE não restringe porta.");
   }

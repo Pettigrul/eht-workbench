@@ -118,6 +118,41 @@ export const MIGRATIONS: Array<{ version: number; sql: string }> = [
       );
     `,
   },
+  {
+    version: 7,
+    sql: `
+      -- Operação direta do SYNAPSE (contrato 2.0): origem e revisão de cada registro.
+      ALTER TABLE checklist_executions ADD COLUMN agent_origin TEXT NOT NULL DEFAULT '';
+      ALTER TABLE checklist_executions ADD COLUMN review_state TEXT NOT NULL DEFAULT 'reviewed';
+      ALTER TABLE findings ADD COLUMN agent_origin TEXT NOT NULL DEFAULT '';
+      ALTER TABLE findings ADD COLUMN review_state TEXT NOT NULL DEFAULT 'reviewed';
+      ALTER TABLE evidences ADD COLUMN agent_origin TEXT NOT NULL DEFAULT '';
+      -- Registro das alterações do SYNAPSE. Só inclusão: desfazer grava uma linha nova.
+      CREATE TABLE IF NOT EXISTS agent_changes (
+        id TEXT PRIMARY KEY,
+        caido_project_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        run_id TEXT NOT NULL,
+        investigation_id TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL,
+        request_hash TEXT NOT NULL DEFAULT '',
+        function_name TEXT NOT NULL,
+        target_kind TEXT NOT NULL DEFAULT '',
+        target_id TEXT NOT NULL DEFAULT '',
+        target_label TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL,
+        message TEXT NOT NULL DEFAULT '',
+        rationale TEXT NOT NULL DEFAULT '',
+        active_traffic_used INTEGER NOT NULL DEFAULT 0,
+        consent_json TEXT NOT NULL DEFAULT 'null',
+        before_json TEXT NOT NULL DEFAULT 'null',
+        after_json TEXT NOT NULL DEFAULT 'null',
+        undo_of TEXT
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_changes_key ON agent_changes (caido_project_id, idempotency_key);
+      CREATE INDEX IF NOT EXISTS idx_agent_changes_project ON agent_changes (caido_project_id, created_at);
+    `,
+  },
 ];
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
 

@@ -83,22 +83,26 @@ const InvestigationSchema = z.strictObject({
   coversWholeItem: z.boolean(),
 });
 
+// Também usado pela operação direta (agent.ts), para os dois caminhos seguirem a mesma tabela 6.6.
+export const ChecklistPayloadSchema = z.discriminatedUnion("suggestedApplicability", [
+  z.strictObject({
+    catalogItemId: z.string().min(1),
+    suggestedApplicability: z.literal("applicable"),
+    investigation: InvestigationSchema,
+    justification: longText.min(1),
+  }),
+  z.strictObject({
+    catalogItemId: z.string().min(1),
+    suggestedApplicability: z.literal("not_applicable"),
+    justification: longText.min(1),
+  }),
+]);
+export type ChecklistPayload = z.infer<typeof ChecklistPayloadSchema>;
+
 const ChecklistResultSchema = z.strictObject({
   ...common,
   type: z.literal("checklist_result"),
-  payload: z.discriminatedUnion("suggestedApplicability", [
-    z.strictObject({
-      catalogItemId: z.string().min(1),
-      suggestedApplicability: z.literal("applicable"),
-      investigation: InvestigationSchema,
-      justification: longText.min(1),
-    }),
-    z.strictObject({
-      catalogItemId: z.string().min(1),
-      suggestedApplicability: z.literal("not_applicable"),
-      justification: longText.min(1),
-    }),
-  ]),
+  payload: ChecklistPayloadSchema,
 });
 
 const NewEndpointSchema = z.strictObject({
@@ -245,7 +249,7 @@ export function cleanUntrustedText(text: string): { text: string; removed: numbe
   return { text: cleaned, removed };
 }
 
-function cleanDeep<T>(value: T, counter: { n: number }): T {
+export function cleanDeep<T>(value: T, counter: { n: number }): T {
   if (typeof value === "string") {
     const r = cleanUntrustedText(value);
     counter.n += r.removed;
@@ -277,8 +281,16 @@ export type DerivedExecution = Pick<ChecklistExecution, "applicability" | "execu
 export function deriveChecklistExecution(
   p: Extract<Proposal, { type: "checklist_result" }>,
 ): { ok: true; value: DerivedExecution } | { ok: false; error: string } {
-  const pl = p.payload;
-  const limitations = (p.limitations ?? "").trim();
+  return deriveExecutionFromPayload(p.payload, p.limitations ?? "", p.evidenceRefs?.caidoRequestIds.length ?? 0);
+}
+
+// Núcleo da tabela 6.6, sem o envelope da proposta.
+export function deriveExecutionFromPayload(
+  pl: ChecklistPayload,
+  rawLimitations: string,
+  caidoRequestCount: number,
+): { ok: true; value: DerivedExecution } | { ok: false; error: string } {
+  const limitations = rawLimitations.trim();
   const need = (what: string) => ({ ok: false as const, error: `limitations é obrigatório quando ${what}.` });
   let d: DerivedExecution;
   if (pl.suggestedApplicability === "not_applicable") {
@@ -296,8 +308,8 @@ export function deriveChecklistExecution(
       status = cls;
     }
     if ((CONFIRMED_CLASSIFICATIONS as readonly string[]).includes(status)) {
-      if ((p.evidenceRefs?.caidoRequestIds.length ?? 0) === 0) {
-        return { ok: false, error: `${status} exige ao menos um item em evidenceRefs.caidoRequestIds.` };
+      if (caidoRequestCount === 0) {
+        return { ok: false, error: `${status} exige ao menos um item em caidoRequestIds.` };
       }
       d = { applicability: "applicable", executionStatus: "partial", outcome: "issue_found", needsFindingLink: true };
     } else if ((OBSERVED_CLASSIFICATIONS as readonly string[]).includes(status)) {
@@ -332,6 +344,8 @@ export function deriveChecklistExecution(
     linkedEvidenceIds: [],
     updatedAt: "",
     updatedBy: "",
+    agentOrigin: "",
+    reviewState: "reviewed",
   });
   if (!norm.ok) return { ok: false, error: norm.error };
   return { ok: true, value: d };

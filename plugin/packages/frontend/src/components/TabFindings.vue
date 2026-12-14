@@ -11,6 +11,7 @@ import {
   type FindingRecord,
   type FindingSeed,
 } from "@eht/shared";
+import AgentReviewNote from "./AgentReviewNote.vue";
 import { useDirty } from "../composables/useDirty.ts";
 import { openInReplay } from "../plugins/replay.ts";
 import { useSDK } from "../plugins/sdk.ts";
@@ -66,6 +67,8 @@ function emptyFinding(): FindingRecord {
     caidoFindingId: null,
     updatedAt: "",
     updatedBy: "",
+    agentOrigin: "",
+    reviewState: "reviewed",
   };
 }
 
@@ -237,6 +240,31 @@ async function removeCurrent(): Promise<void> {
   }
 }
 
+const savedCurrent = computed(() => (form.id ? props.findings.find((f) => f.id === form.id) : undefined));
+const changedUnderneath = computed(() => isDirty.value && !!savedCurrent.value && savedCurrent.value.updatedAt !== form.updatedAt);
+const reviewing = ref(false);
+async function markCurrentReviewed(): Promise<void> {
+  if (!form.id) return;
+  reviewing.value = true;
+  try {
+    const res = await sdk.backend.markReviewed("finding", form.id, form.updatedAt);
+    if (res.kind === "Ok" && !res.value) {
+      sdk.window.showToast("A vulnerabilidade mudou depois que você abriu. Confira a versão gravada antes de marcar como revisada.", { variant: "warning" });
+    } else if (res.kind === "Ok") {
+      if (!isDirty.value) {
+        form.reviewState = "reviewed";
+        markClean();
+      }
+      sdk.window.showToast("Vulnerabilidade marcada como revisada.", { variant: "success" });
+      emit("refresh");
+    } else {
+      sdk.window.showToast(res.error, { variant: "error" });
+    }
+  } finally {
+    reviewing.value = false;
+  }
+}
+
 const firstLinkedRequestId = computed(() => {
   for (const id of form.linkedEvidenceIds) {
     const ev = props.evidences.find((e) => e.id === id);
@@ -286,6 +314,10 @@ async function pushToNativeFindings(): Promise<void> {
               {{ f.auditIssueRef ? `${f.auditIssueRef} — ` : "" }}{{ f.title }}
             </div>
             <div class="eht-note" style="margin-top: 2px;">{{ f.status }}{{ f.cwe ? `, ${f.cwe}` : "" }}</div>
+            <div v-if="f.agentOrigin === 'synapse'" class="eht-agent-mark">
+              <span class="eht-status eht-status--agent">SYNAPSE</span>
+              <span v-if="f.reviewState === 'pending'" class="eht-status eht-status--warn">Não revisada</span>
+            </div>
           </div>
           <span class="eht-status" :class="critClass(f.criticality)">{{ f.criticality }}</span>
         </button>
@@ -331,6 +363,21 @@ async function pushToNativeFindings(): Promise<void> {
             <button class="eht-btn eht-btn--sm" @click="pending = null">Continuar editando</button>
           </div>
         </div>
+
+        <div v-if="changedUnderneath" class="eht-section" style="border-color: #F4A800; margin: 0 0 12px 0; padding: 10px 12px;">
+          <p class="eht-note" style="margin: 0;">
+            Esta vulnerabilidade mudou enquanto você editava ({{ savedCurrent?.updatedBy || "outro autor" }}). Se salvar, sua versão substitui a gravada.
+          </p>
+          <button class="eht-btn eht-btn--sm" style="margin-top: 6px;" @click="savedCurrent && selectFinding(savedCurrent)">Descartar minhas alterações e ver a gravada</button>
+        </div>
+
+        <AgentReviewNote
+          v-if="savedCurrent?.agentOrigin === 'synapse'"
+          :updated-at="savedCurrent.updatedAt"
+          :pending="savedCurrent.reviewState === 'pending'"
+          :busy="reviewing"
+          @review="markCurrentReviewed"
+        />
 
         <p v-if="form.updatedAt" class="eht-note" style="margin: 0 0 12px 0;">
           Última alteração por {{ form.updatedBy || "autor não declarado" }} em {{ new Date(form.updatedAt).toLocaleString("pt-BR") }}.

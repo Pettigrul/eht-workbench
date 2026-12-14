@@ -77,6 +77,14 @@ export async function setSetting(db: Database, key: string, value: string): Prom
 
 export const AUDITOR_SETTING_KEY = "auditor_name";
 
+// Marcas da operação direta do SYNAPSE, lidas de uma linha de checklist_executions ou findings.
+export function agentMarks(r: Record<string, unknown>): { agentOrigin: "" | "synapse"; reviewState: "reviewed" | "pending" } {
+  return {
+    agentOrigin: String(r.agent_origin ?? "") === "synapse" ? "synapse" : "",
+    reviewState: String(r.review_state ?? "") === "pending" ? "pending" : "reviewed",
+  };
+}
+
 function parseJsonArray<T>(raw: unknown): T[] {
   try {
     const v = JSON.parse(String(raw ?? "[]"));
@@ -256,7 +264,7 @@ export async function loadWorkspaceSnapshot(
 
   const evRows = await (
     await db.prepare(
-      "SELECT id, caido_project_id, title, caption, origin_type, caido_request_id, profile_name, sanitized_text, sanitized_sha256, redactions_count, captured_by, captured_at FROM evidences WHERE caido_project_id = ? ORDER BY captured_at DESC;",
+      "SELECT id, caido_project_id, title, caption, origin_type, caido_request_id, profile_name, sanitized_text, sanitized_sha256, redactions_count, captured_by, captured_at, agent_origin FROM evidences WHERE caido_project_id = ? ORDER BY captured_at DESC;",
     )
   ).all<Record<string, unknown>>(projectId);
 
@@ -273,6 +281,7 @@ export async function loadWorkspaceSnapshot(
     redactionsCount: Number(r.redactions_count),
     capturedBy: String(r.captured_by),
     capturedAt: String(r.captured_at),
+    agentOrigin: String(r.agent_origin ?? "") === "synapse" ? "synapse" : "",
   }));
 
   const exRows = await (
@@ -290,6 +299,7 @@ export async function loadWorkspaceSnapshot(
     linkedEvidenceIds: safeJsonParse(String(r.linked_evidence_ids_json), []),
     updatedAt: String(r.updated_at),
     updatedBy: String(r.updated_by ?? ""),
+    ...agentMarks(r),
   }));
 
   const fRows = await (
@@ -318,6 +328,7 @@ export async function loadWorkspaceSnapshot(
     caidoFindingId: r.caido_finding_id ? String(r.caido_finding_id) : null,
     updatedAt: String(r.updated_at),
     updatedBy: String(r.updated_by ?? ""),
+    ...agentMarks(r),
   }));
 
   const cpRow = await (

@@ -1,5 +1,5 @@
 {
-  "$id": "https://eht-workbench.invalid/synapse/bundle/1.1/bundle-ultimo-bundle.schema.json",
+  "$id": "https://eht-workbench.invalid/synapse/bundle/1.2/bundle-ultimo-bundle.schema.json",
   "title": "Ponteiro 4-Analysis/eht/ultimo-bundle.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",

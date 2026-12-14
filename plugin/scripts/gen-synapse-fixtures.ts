@@ -14,6 +14,14 @@ import { buildSynapseBundle } from "../packages/shared/src/synapse.ts";
 import { sanitizeHttpText } from "../packages/shared/src/sanitize.ts";
 import { BUNDLE_FILE_SCHEMAS, PointerSchema, toJsonSchema } from "../packages/shared/src/synapseSchemas.ts";
 import { ProposalsFileSchema } from "../packages/shared/src/synapseProposals.ts";
+import {
+  AgentChecklistInputSchema,
+  AgentEndpointInputSchema,
+  AgentEvidenceInputSchema,
+  AgentFindingInputSchema,
+  AgentScopeInputSchema,
+  AgentStateInputSchema,
+} from "../packages/shared/src/agent.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const docs = resolve(here, "../../docs/integration");
@@ -28,16 +36,27 @@ const write = (path: string, content: string): void => {
 const schemasDir = join(docs, "schemas");
 rmSync(schemasDir, { recursive: true, force: true });
 // O bundle segue o contrato 1.1; o arquivo de propostas tem versão própria, 1.0.
-const emit = (file: string, title: string, schema: Parameters<typeof toJsonSchema>[0], version = "bundle/1.1"): void => {
+const emit = (file: string, title: string, schema: Parameters<typeof toJsonSchema>[0], version = "bundle/1.2"): void => {
   const js = toJsonSchema(schema);
   write(join(schemasDir, file), json({ $id: `https://eht-workbench.invalid/synapse/${version}/${file}`, title, ...js }));
 };
 const schemaName = (path: string): string => `bundle-${path.replace(/\//g, "-").replace(/\.json$/, "")}.schema.json`;
 for (const [path, schema] of Object.entries(BUNDLE_FILE_SCHEMAS)) {
-  emit(schemaName(path), `Bundle EHT, arquivo ${path} (contrato 1.1)`, schema);
+  emit(schemaName(path), `Bundle EHT, arquivo ${path} (contrato 1.2)`, schema);
 }
 emit("bundle-ultimo-bundle.schema.json", "Ponteiro 4-Analysis/eht/ultimo-bundle.json", PointerSchema);
 emit("propostas.schema.json", "Arquivo de propostas do SYNAPSE (envelope 1.0)", ProposalsFileSchema, "propostas/1.0");
+// Operação direta (contrato 2.0, seção 11): argumento de cada função agent_*.
+for (const [name, schema] of [
+  ["agent_getState", AgentStateInputSchema],
+  ["agent_setChecklistResult", AgentChecklistInputSchema],
+  ["agent_saveFindingDraft", AgentFindingInputSchema],
+  ["agent_addEvidence", AgentEvidenceInputSchema],
+  ["agent_addEndpoint", AgentEndpointInputSchema],
+  ["agent_setEndpointScope", AgentScopeInputSchema],
+] as const) {
+  emit(`agente-${name}.schema.json`, `Argumento de ${name} (operação direta 2.0)`, schema, "agente/2.0");
+}
 
 // ---------- Projeto sintético ----------
 const PROJECT = "11111111-2222-4333-8444-555555555555";
