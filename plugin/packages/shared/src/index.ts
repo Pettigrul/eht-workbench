@@ -15,9 +15,10 @@ export * from "./openapi.ts";
 export * from "./jsextract.ts";
 export * from "./assist.ts";
 export * from "./passive.ts";
+export * from "./cvss.ts";
 
 // Versão do plugin; acompanha caido.config.ts.
-export const PLUGIN_VERSION = "0.3.0";
+export const PLUGIN_VERSION = "0.3.1";
 
 export type Result<T> = { kind: "Ok"; value: T } | { kind: "Error"; error: string };
 export const ok = <T>(value: T): Result<T> => ({ kind: "Ok", value });

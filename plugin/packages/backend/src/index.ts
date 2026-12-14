@@ -9,6 +9,7 @@ import {
   EngagementSchema,
   FindingRecordSchema,
   findingConfirmationProblems,
+  parseCvss31,
   WorkspaceSnapshotSchema,
   buildEndpointKey,
   hostInDeclaredScope,
@@ -936,6 +937,13 @@ export async function init(sdk: BackendSDK): Promise<void> {
     });
     if (!parsed.success) return err(`Dados inválidos na vulnerabilidade: ${parsed.error.message}`);
     const f = parsed.data;
+    // Com vetor, a nota sai do vetor (CVSS 3.1). Sem vetor, vale a nota informada.
+    if (f.cvssVector.trim()) {
+      const cvss = parseCvss31(f.cvssVector);
+      if (!cvss.ok) return err(`Vetor CVSS: ${cvss.error} Corrija o vetor ou apague-o e informe só a nota.`);
+      f.cvssVector = cvss.vector;
+      f.cvssScore = cvss.score.toFixed(1);
+    }
     // A regra vale na passagem para Confirmada. Vulnerabilidade confirmada antes dela continua
     // editável; a conferência pré-entrega aponta o que falta.
     const alreadyConfirmed = owner && String(owner.status) === "Confirmada";

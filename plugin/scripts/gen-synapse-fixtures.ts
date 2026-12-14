@@ -467,81 +467,72 @@ write(join(propostas, `${validRun}.json`), json(valid));
 
 // Exemplos inválidos, um por regra. O teste tests/synapseProposals.test.ts confere cada um.
 const invalid = join(exemplos, "propostas-invalidas");
+// Cada caso fica numa pasta com o nome da regra, e o arquivo leva o nome <runId>.json,
+// como na pasta propostas/. Assim a conferência do nome (I4) não esconde a regra do caso.
+const writeInvalid = (caseName: string, env: { runId: string }): void =>
+  write(join(invalid, caseName, `${env.runId}.json`), json(env));
 const goodChecklist = (valid.proposals as unknown[])[3];
-write(
-  join(invalid, "I3-chave-proibida.json"),
-  json(
-    envelope("syn-20261211-100100-000001", false, [
-      { ...(goodChecklist as object), payload: { ...((goodChecklist as { payload: object }).payload), status: "OK" } },
-    ]),
-  ),
+writeInvalid(
+  "I3-chave-proibida",
+  envelope("syn-20261211-100100-000001", false, [
+    { ...(goodChecklist as object), payload: { ...((goodChecklist as { payload: object }).payload), status: "OK" } },
+  ]),
 );
-write(
-  join(invalid, "I4-campo-desconhecido.json"),
-  json(envelope("syn-20261211-100200-000002", false, [goodChecklist], { observacao: "campo fora do contrato" })),
-);
-write(
-  join(invalid, "I4-trafego-incoerente.json"),
-  json(envelope("syn-20261211-100300-000003", false, [{ ...(goodChecklist as object), activeTrafficUsed: true }])),
-);
-write(
-  join(invalid, "I5-outro-projeto.json"),
-  json(envelope("syn-20261211-100400-000004", false, [goodChecklist], { caidoProjectId: "99999999-0000-4000-8000-000000000000" })),
-);
+writeInvalid("I4-campo-desconhecido", envelope("syn-20261211-100200-000002", false, [goodChecklist], { observacao: "campo fora do contrato" }));
+writeInvalid("I4-trafego-incoerente", envelope("syn-20261211-100300-000003", false, [{ ...(goodChecklist as object), activeTrafficUsed: true }]));
+writeInvalid("I5-outro-projeto", envelope("syn-20261211-100400-000004", false, [goodChecklist], { caidoProjectId: "99999999-0000-4000-8000-000000000000" }));
 const wrongBasis = envelope("syn-20261211-100500-000005", false, [goodChecklist]);
 (wrongBasis.basis as { bundleHash: string }).bundleHash = "0".repeat(64);
-write(join(invalid, "I6-bundle-desconhecido.json"), json(wrongBasis));
-write(
-  join(invalid, "I8-propostas-recusadas.json"),
-  json(
-    envelope("syn-20261211-100600-000006", false, [
-      {
-        ...base(11, "finding_draft", false),
-        rationale: "Rascunho sem evidência.",
-        evidenceRefs: noRefs,
-        payload: {
-          title: "Rascunho sem evidência",
-          description: "Sem evidência não há rascunho.",
-          impact: "-",
-          recommendation: "-",
-          suggestedCriticality: "Média",
-        },
+writeInvalid("I6-bundle-desconhecido", wrongBasis);
+writeInvalid(
+  "I8-propostas-recusadas",
+  envelope("syn-20261211-100600-000006", false, [
+    {
+      ...base(11, "finding_draft", false),
+      rationale: "Rascunho sem evidência.",
+      evidenceRefs: noRefs,
+      payload: {
+        title: "Rascunho sem evidência",
+        description: "Sem evidência não há rascunho.",
+        impact: "-",
+        recommendation: "-",
+        suggestedCriticality: "Média",
       },
-      {
-        ...base(12, "checklist_result", false),
-        rationale: "Anomalia sem limitações.",
-        payload: {
-          catalogItemId: "WSTG-v42-ATHZ-02",
-          suggestedApplicability: "applicable",
-          investigation: { recordStatus: "anomalia", validator: null, validatorClassification: null, coversWholeItem: false },
-          justification: "Comportamento diferente entre perfis.",
-        },
+    },
+    {
+      ...base(12, "checklist_result", false),
+      rationale: "Anomalia sem limitações.",
+      payload: {
+        catalogItemId: "WSTG-v42-ATHZ-02",
+        suggestedApplicability: "applicable",
+        investigation: { recordStatus: "anomalia", validator: null, validatorClassification: null, coversWholeItem: false },
+        justification: "Comportamento diferente entre perfis.",
       },
-      {
-        ...base(13, "checklist_result", false),
-        rationale: "Classificação inventada.",
-        limitations: "-",
-        payload: {
-          catalogItemId: "WSTG-v42-ATHZ-02",
-          suggestedApplicability: "applicable",
-          investigation: { recordStatus: "anomalia", validator: "authz-matrix", validatorClassification: "quase-certo", coversWholeItem: false },
-          justification: "-",
-        },
+    },
+    {
+      ...base(13, "checklist_result", false),
+      rationale: "Classificação inventada.",
+      limitations: "-",
+      payload: {
+        catalogItemId: "WSTG-v42-ATHZ-02",
+        suggestedApplicability: "applicable",
+        investigation: { recordStatus: "anomalia", validator: "authz-matrix", validatorClassification: "quase-certo", coversWholeItem: false },
+        justification: "-",
       },
-      {
-        ...base(14, "checklist_result", false),
-        rationale: "N/A com bloco de investigação.",
-        payload: {
-          catalogItemId: "WSTG-v42-CLNT-10",
-          suggestedApplicability: "not_applicable",
-          investigation: { recordStatus: "conforme", validator: null, validatorClassification: null, coversWholeItem: true },
-          justification: "-",
-        },
+    },
+    {
+      ...base(14, "checklist_result", false),
+      rationale: "N/A com bloco de investigação.",
+      payload: {
+        catalogItemId: "WSTG-v42-CLNT-10",
+        suggestedApplicability: "not_applicable",
+        investigation: { recordStatus: "conforme", validator: null, validatorClassification: null, coversWholeItem: true },
+        justification: "-",
       },
-      { ...base(15, "new_endpoint", false), rationale: "Válida.", payload: { scheme: "https", host: "api.exemplo.test", method: "GET", path: "/v1/limites", observedVia: "javascript" } },
-      { ...base(15, "new_endpoint", false), rationale: "proposalId repetido.", payload: { scheme: "https", host: "api.exemplo.test", method: "GET", path: "/v1/limites2", observedVia: "javascript" } },
-    ]),
-  ),
+    },
+    { ...base(15, "new_endpoint", false), rationale: "Válida.", payload: { scheme: "https", host: "api.exemplo.test", method: "GET", path: "/v1/limites", observedVia: "javascript" } },
+    { ...base(15, "new_endpoint", false), rationale: "proposalId repetido.", payload: { scheme: "https", host: "api.exemplo.test", method: "GET", path: "/v1/limites2", observedVia: "javascript" } },
+  ]),
 );
 
 console.log(`Esquemas em ${schemasDir}`);

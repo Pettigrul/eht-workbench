@@ -116,11 +116,17 @@ test("exemplo: o arquivo de propostas válido passa no esquema e no validador", 
   assert.equal(byItem.get("WSTG-v42-CLNT-10")?.applicability, "not_applicable");
 });
 
-test("exemplos inválidos: cada arquivo para na etapa do nome", () => {
+test("exemplos inválidos: cada caso para na etapa do nome da pasta, com o nome de arquivo conferido", () => {
   const dir = join(ROOT, "propostas-invalidas");
-  for (const name of readdirSync(dir).filter((n) => n.endsWith(".json"))) {
+  const cases = readdirSync(dir);
+  assert.equal(cases.length, 6);
+  for (const name of cases) {
     const stage = name.slice(0, 2);
-    const r = validateProposalsFile(readFileSync(join(dir, name), "utf8"), context());
+    const files = readdirSync(join(dir, name));
+    assert.equal(files.length, 1, name);
+    const fileName = files[0]!;
+    assert.match(fileName, /^syn-\d{8}-\d{6}-[0-9a-f]{6}\.json$/, name);
+    const r = validateProposalsFile(readFileSync(join(dir, name, fileName), "utf8"), { ...context(), fileName });
     if (stage === "I8") {
       assert.ok(r.ok, name);
       if (!r.ok) continue;
@@ -223,6 +229,23 @@ test("propostas: conforme e inconclusivo dos validadores do SYNAPSE; classifica�
   ]);
   assert.match(r.rejected[0]!.reason, /desconhecida para authz-matrix/);
   assert.match(r.rejected[1]!.reason, /exige validator/);
+});
+
+test("propostas: matriz com casos divergentes (validator preenchido, classificação nula) segue recordStatus", () => {
+  const ctx = context();
+  const file = oneProposal("syn-20261211-120500-cccccc", [
+    checklistResult(5, { recordStatus: "anomalia", validator: "authz-matrix", validatorClassification: null, coversWholeItem: false }, { limitations: "Casos divergentes." }),
+    checklistResult(6, { recordStatus: "conforme", validator: "authz-matrix", validatorClassification: null, coversWholeItem: true }),
+    checklistResult(7, { recordStatus: "anomalia", validator: "race-validator", validatorClassification: null, coversWholeItem: false }),
+  ]);
+  const r = validateProposalsFile(JSON.stringify(file), ctx);
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.deepEqual(r.accepted.map((a) => [a.index, a.derived?.executionStatus, a.derived?.outcome]), [
+    [0, "partial", "inconclusive"],
+    [1, "completed", "no_issue_observed"],
+  ]);
+  assert.match(r.rejected[0]!.reason, /limitations é obrigatório/);
 });
 
 test("propostas: evidência recusada não sustenta rascunho; título só com caractere invisível é recusado", () => {

@@ -1,6 +1,6 @@
 {
   "name": "eht-workbench",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "workspaces": [
     "packages/*"
@@ -9,7 +9,7 @@
     "build": "caido-dev build",
     "typecheck": "npm --workspace=packages/backend run typecheck && npm --workspace=packages/frontend run typecheck",
     "verify": "node scripts/verify-plugin.mjs",
-    "test": "node --experimental-strip-types --test tests/importer.test.ts tests/shared.test.ts tests/synapse.test.ts tests/synapseFs.test.ts tests/passive.test.ts tests/jsclient.test.ts tests/assist.test.ts tests/synapseProposals.test.ts",
+    "test": "node --experimental-strip-types --test tests/importer.test.ts tests/shared.test.ts tests/synapse.test.ts tests/synapseFs.test.ts tests/passive.test.ts tests/jsclient.test.ts tests/assist.test.ts tests/synapseProposals.test.ts tests/cvss.test.ts",
     "synapse:fixtures": "node --experimental-strip-types --no-warnings scripts/gen-synapse-fixtures.ts"
   },
   "devDependencies": {

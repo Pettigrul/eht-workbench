@@ -2,11 +2,11 @@
 
 Registro curto para retomar o trabalho em outra sessão ou ferramenta. O estado oficial do produto continua em `PROJECT_STATE.md`. Este arquivo deve ser incorporado a ele quando a reconciliação documental for aprovada (P1-10 da revisão).
 
-**Última atualização:** 12/12/2026
+**Última atualização:** 14/12/2026
 
 ## Etapa atual
 
-Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, versão 0.3.0. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. Em 14/12 o pacote de entrega ao SYNAPSE ficou pronto (seção "Entrega ao SYNAPSE"). Pendentes: importação de propostas para a fila e tela de revisão (itens 8 a 11 e 13 da seção 9 do contrato).
+Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, versão 0.3.1. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. Em 14/12 o pacote de entrega ao SYNAPSE ficou pronto (seção "Entrega ao SYNAPSE"). O SYNAPSE concluiu os 12 pedidos no ramo dele e o arquivo de propostas que ele gerou passou no validador do plugin. O responsável decidiu que o SYNAPSE vai operar o plugin por dentro (seção "SYNAPSE operando o plugin"); o próximo passo depende do teste S07.
 
 ## Concluído
 
@@ -18,6 +18,26 @@ Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas
 | 11/12 | Direção Bloco, a partir de referência do responsável: duas variações em três níveis de detalhe, fallback `fa-cube` | `docs/design/icon-proposals/bloco/BLOCO.md` |
 | 11/12 | Fatia de estabilização P0-1 a P0-3 e P1-1 a P1-6, com ícone B2 aplicado | ramo `fix/estabilizacao-p0-p1`, seção abaixo |
 | 11/12 | Fase 1: visual opção A, campo único de situação, formulário rápido de vulnerabilidade, checklists Web e API, OWASP Top 10:2025 | seção abaixo |
+
+## SYNAPSE operando o plugin (14/12), versão 0.3.1
+
+Decisão do responsável: o SYNAPSE preenche a checklist, cadastra vulnerabilidades, anexa evidências e adiciona endpoints direto no plugin, sem passar pelo arquivo de propostas.
+
+| Regra | Como fica |
+|---|---|
+| Marca | Tudo o que o SYNAPSE cria ou altera fica marcado e "não revisado" até o auditor conferir. A exportação avisa se sobrar item assim |
+| Apagar | O SYNAPSE não apaga nada |
+| Vulnerabilidade | Sempre Rascunho. Só o auditor confirma |
+| Item preenchido à mão | O SYNAPSE só altera com aprovação do auditor no chat, registrada no histórico |
+| Histórico | Só de inclusão, com antes e depois, e desfazer por alteração |
+
+Esboço das telas aprovado (checklist, vulnerabilidades, aba SYNAPSE com histórico, aviso na exportação). Antes de escrever as funções `agent_*` e o contrato 2.0, o SYNAPSE roda o teste S07: chamada de fora do Caido a uma função de leitura do plugin, `POST /plugin/backend/<id>/function`.
+
+Também nesta versão:
+
+- Nota CVSS 3.1 calculada a partir do vetor (`shared/src/cvss.ts`, fórmulas da especificação pública da FIRST). Com vetor, a nota não é digitada. Sem vetor, vale a nota informada. Vetor de outra versão é recusado ao salvar, com o motivo. A tela mostra a faixa da nota e avisa quando a criticidade escolhida é de outra faixa.
+- Exemplos inválidos do contrato em uma pasta por caso, com o arquivo `<runId>.json`, para a conferência do nome não esconder a regra.
+- Teste e frase no contrato para validador preenchido com classificação nula (matriz com casos divergentes).
 
 ## Entrega ao SYNAPSE (14/12)
 

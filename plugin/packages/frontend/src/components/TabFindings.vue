@@ -2,7 +2,9 @@
 import { computed, reactive, ref, watch } from "vue";
 import {
   OWASP_CLASSIFICATION_OPTIONS,
+  cvssCriticalityMismatch,
   findingConfirmationProblems,
+  parseCvss31,
   type Criticality,
   type EndpointRecord,
   type EvidenceRecord,
@@ -167,6 +169,11 @@ const owaspOptions = computed(() => {
   if (form.owaspClassification && !list.includes(form.owaspClassification)) list.unshift(form.owaspClassification);
   return list;
 });
+
+// Com vetor, a nota sai do vetor (CVSS 3.1) e não é digitada. Sem vetor, vale a nota informada.
+const cvss = computed(() => (form.cvssVector.trim() ? parseCvss31(form.cvssVector) : null));
+const cvssScoreShown = computed(() => (cvss.value?.ok ? cvss.value.score.toFixed(1) : form.cvssScore));
+const cvssMismatch = computed(() => (cvss.value?.ok ? cvssCriticalityMismatch(cvss.value.score, form.criticality) : null));
 
 // Formulário rápido em cima; o resto fica em "Detalhes para confirmar".
 const detailsOpen = ref(false);
@@ -435,14 +442,25 @@ async function pushToNativeFindings(): Promise<void> {
               <input v-model="form.cwe" class="eht-input" placeholder="Ex.: CWE-639" />
             </div>
             <div class="eht-field">
-              <label class="eht-label">CVSS (opcional)</label>
-              <input v-model="form.cvssScore" class="eht-input" placeholder="Ex.: 7.5" />
+              <label class="eht-label">Nota CVSS 3.1 (opcional)</label>
+              <input
+                v-if="!form.cvssVector.trim()"
+                v-model="form.cvssScore"
+                class="eht-input"
+                placeholder="Ex.: 7.5"
+              />
+              <input v-else :value="cvssScoreShown" class="eht-input" readonly title="Calculada a partir do vetor" />
             </div>
           </div>
 
           <div class="eht-field" style="margin-bottom: 12px;">
-            <label class="eht-label">Vetor CVSS (opcional)</label>
-            <input v-model="form.cvssVector" class="eht-input" placeholder="CVSS:4.0/..." />
+            <label class="eht-label">Vetor CVSS 3.1 (opcional)</label>
+            <input v-model="form.cvssVector" class="eht-input" placeholder="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" />
+            <span v-if="cvss && !cvss.ok" class="eht-note" style="margin: 0; color: #e06c75;">{{ cvss.error }}</span>
+            <span v-else-if="cvss && cvss.ok" class="eht-note" style="margin: 0;">
+              Nota {{ cvss.score.toFixed(1) }}, faixa {{ cvss.severity }}. Calculada a partir do vetor.
+            </span>
+            <span v-if="cvssMismatch" class="eht-note" style="margin: 0;">{{ cvssMismatch }} A criticidade continua sendo decisão sua.</span>
           </div>
 
           <div class="eht-field" style="margin-bottom: 12px;">

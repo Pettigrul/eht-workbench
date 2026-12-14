@@ -27,13 +27,13 @@ O bundle cobre os casos que mais pedem atenção de quem lê:
 
 ## `propostas-invalidas/`
 
-Um arquivo por regra de recusa. O prefixo é a etapa da seção 6.9 do contrato em que o plugin para.
+Uma pasta por regra de recusa. O prefixo da pasta é a etapa da seção 6.9 do contrato em que o plugin para. Dentro dela, o arquivo tem o nome `<runId>.json`, como em `propostas/`, para que a conferência do nome na etapa I4 não esconda a regra do caso.
 
-| Arquivo | Por que é recusado |
+| Pasta | Por que é recusado |
 |---|---|
-| `I3-chave-proibida.json` | Chave `status` dentro do `payload` (seção 6.7) |
-| `I4-campo-desconhecido.json` | Chave fora do envelope |
-| `I4-trafego-incoerente.json` | Proposta com `activeTrafficUsed: true` e envelope com `false` |
-| `I5-outro-projeto.json` | `caidoProjectId` de outro projeto |
-| `I6-bundle-desconhecido.json` | `bundleHash` que o plugin não exportou |
-| `I8-propostas-recusadas.json` | O arquivo passa, mas cinco das seis propostas são recusadas: rascunho sem evidência, anomalia sem `limitations`, classificação de validador desconhecida, N/A com bloco `investigation` e `proposalId` repetido |
+| `I3-chave-proibida/` | Chave `status` dentro do `payload` (seção 6.7) |
+| `I4-campo-desconhecido/` | Chave fora do envelope |
+| `I4-trafego-incoerente/` | Proposta com `activeTrafficUsed: true` e envelope com `false` |
+| `I5-outro-projeto/` | `caidoProjectId` de outro projeto |
+| `I6-bundle-desconhecido/` | `bundleHash` que o plugin não exportou |
+| `I8-propostas-recusadas/` | O arquivo passa, mas cinco das seis propostas são recusadas: rascunho sem evidência, anomalia sem `limitations`, classificação de validador desconhecida, N/A com bloco `investigation` e `proposalId` repetido |

@@ -464,7 +464,7 @@ Coerência exigida: se a soma de `activeOperations` for maior que zero, `activeT
 | `suggestedApplicability` | enum `applicable`, `not_applicable` | sim | `out_of_scope` não é aceito: escopo é decisão do auditor |
 | `investigation.recordStatus` | enum `conforme`, `anomalia`, `inconclusivo`, `bloqueado`, `incompleto` | se `applicable` | Status do registro de investigação, sem tradução. Quando o registro termina com a classificação literal do validador (o `InvestigationRecord` permite isso), use `conforme` para `conforme`, `inconclusivo` para `inconclusivo` e `anomalia` para as demais, e copie a classificação em `validatorClassification`, que vale primeiro |
 | `investigation.validator` | enum `authz-matrix`, `race-validator` ou `null` | se `applicable` | Validador que classificou, quando houver |
-| `investigation.validatorClassification` | string ≤ 100 ou `null` | se `applicable` | Classificação do validador, copiada sem alteração. Exige `validator` preenchido e precisa ser uma das classificações daquele validador (tabela 6.6) |
+| `investigation.validatorClassification` | string ≤ 100 ou `null` | se `applicable` | Classificação do validador, copiada sem alteração. Exige `validator` preenchido e precisa ser uma das classificações daquele validador (tabela 6.6). Com `validator` preenchido e classificação `null`, como na matriz cujos casos divergem, vale `recordStatus` |
 | `investigation.coversWholeItem` | boolean | se `applicable` | `true` só quando o operador do SYNAPSE declarou que a investigação cobriu todos os objetivos do item. O agente não deduz isso sozinho. Na dúvida, `false` |
 | `justification` | string ≤ 8.000 | sim | |
 
