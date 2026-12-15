@@ -257,7 +257,7 @@ async function syncScopeToCaido(): Promise<void> {
         </div>
       </div>
 
-      <div class="eht-grid-3">
+      <div class="eht-grid-2">
         <div class="eht-field">
           <label class="eht-label">Modalidade</label>
           <select v-model="form.modality" class="eht-select">
@@ -265,10 +265,6 @@ async function syncScopeToCaido(): Promise<void> {
             <option value="Graybox">Graybox</option>
             <option value="Whitebox">Whitebox</option>
           </select>
-        </div>
-        <div class="eht-field">
-          <label class="eht-label">Referência de autorização</label>
-          <input v-model="form.authorizationRef" class="eht-input" placeholder="Chamado, OS ou documento de aprovação" />
         </div>
         <div class="eht-field">
           <label class="eht-label">Classificação do documento</label>
@@ -322,7 +318,7 @@ async function syncScopeToCaido(): Promise<void> {
           <tr v-for="(h, idx) in form.hosts" :key="h.id">
             <td><input v-model="h.asset" class="eht-input" placeholder="Ex.: Portal Web + API" /></td>
             <td><input v-model="h.domainOrIp" class="eht-input" placeholder="app.exemplo.com ou *.exemplo.com" /></td>
-            <td><input v-model="h.environment" class="eht-input" placeholder="UAT / PRD" /></td>
+            <td><input v-model="h.environment" class="eht-input" placeholder="PRD" /></td>
             <td><input v-model="h.notes" class="eht-input" placeholder="Backends, gateways ou restrições" /></td>
             <td>
               <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeHost(idx)">×</button>

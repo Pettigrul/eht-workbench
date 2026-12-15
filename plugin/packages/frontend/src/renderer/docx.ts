@@ -238,7 +238,6 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
         labelValueRow("Responsável técnico", eng?.leadAuditor ?? ""),
         labelValueRow("Revisor", eng?.reviewer ?? ""),
         labelValueRow("Modalidade", eng?.modality ?? ""),
-        labelValueRow("Referência de autorização", eng?.authorizationRef ?? ""),
         labelValueRow("Classificação", classification),
       ],
     }),

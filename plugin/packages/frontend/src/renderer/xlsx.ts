@@ -285,7 +285,6 @@ function buildSheet1DadosDoAlvo(snapshot: WorkspaceSnapshot): string {
     ["Responsável técnico", e?.leadAuditor ?? ""],
     ["Revisor", e?.reviewer ?? ""],
     ["Modalidade", e?.modality ?? ""],
-    ["Referência de autorização", e?.authorizationRef ?? ""],
     ["Situação do relatório", e?.reportStatus === "Final" ? "Versão final" : "Rascunho, versão não submetida"],
   ];
 

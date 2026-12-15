@@ -2,7 +2,7 @@
 
 Registro curto para retomar o trabalho em outra sessão ou ferramenta. O estado oficial do produto continua em `PROJECT_STATE.md`. Este arquivo deve ser incorporado a ele quando a reconciliação documental for aprovada (P1-10 da revisão).
 
-**Última atualização:** 14/12/2026 (0.4.0)
+**Última atualização:** 15/12/2026 (0.4.1)
 
 ## Etapa atual
 
@@ -18,6 +18,15 @@ Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas
 | 11/12 | Direção Bloco, a partir de referência do responsável: duas variações em três níveis de detalhe, fallback `fa-cube` | `docs/design/icon-proposals/bloco/BLOCO.md` |
 | 11/12 | Fatia de estabilização P0-1 a P0-3 e P1-1 a P1-6, com ícone B2 aplicado | ramo `fix/estabilizacao-p0-p1`, seção abaixo |
 | 11/12 | Fase 1: visual opção A, campo único de situação, formulário rápido de vulnerabilidade, checklists Web e API, OWASP Top 10:2025 | seção abaixo |
+
+## Ajustes finos (15/12), versão 0.4.1
+
+| Mudança | Onde |
+|---|---|
+| Campo Referência de autorização fora da tela e dos relatórios Word, Excel e HTML. A chave segue no banco e no bundle, vazia em trabalho novo | `TabEngagement.vue`, `renderer/*` |
+| Exemplo do campo Ambiente: PRD | `TabEngagement.vue` |
+
+O Caido 0.60.0 não mostra README nem changelog de pacote instalado por arquivo. A tela de Plugins busca os dois na loja, pela internet. O README.md que vai no zip é descartado na instalação. Por decisão do responsável, o plugin não ganha aba de guia.
 
 ## Operação direta (14/12), versão 0.4.0
 

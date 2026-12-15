@@ -305,7 +305,6 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
         <div><strong>Responsável técnico</strong>${escapeHtml(eng?.leadAuditor || "—")}</div>
         <div><strong>Revisor</strong>${escapeHtml(eng?.reviewer || "—")}</div>
         <div><strong>Modalidade</strong>${escapeHtml(eng?.modality || "—")}</div>
-        <div><strong>Autorização</strong>${escapeHtml(eng?.authorizationRef || "—")}</div>
         <div><strong>Classificação</strong>${escapeHtml(classification)}</div>
       </div>
     </header>

@@ -186,7 +186,7 @@ Quem lê o bundle confere, nesta ordem:
 | `startDate`, `endDate` | string | idem | Formato do cadastro |
 | `modality` | enum `Blackbox`, `Graybox`, `Whitebox` | `Engagement.modality` | |
 | `modalityExecutionContext` | enum `blackbox`, `graybox`, `whitebox` | derivado | Tabela abaixo. É informação, não autorização |
-| `authorizationRef` | string | `Engagement.authorizationRef` | |
+| `authorizationRef` | string | `Engagement.authorizationRef` | O campo saiu da tela na 0.4.1. Vem vazio em trabalho novo; a chave continua no bundle |
 | `classification` | enum `INTERNO`, `CONFIDENCIAL` | idem | |
 | `methodologyVersion` | string | idem | |
 | `reportStatus` | enum `Rascunho`, `Final` | idem | |
