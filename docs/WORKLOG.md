@@ -6,7 +6,7 @@ Registro curto para retomar o trabalho em outra sessão ou ferramenta. O estado 
 
 ## Etapa atual
 
-Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, agora na versão 0.4.0. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. O S07 passou em 14/12: o SYNAPSE chamou uma função do plugin de fora do Caido. A 0.4.0 traz a operação direta (contrato 2.0, seção 11). O próximo passo é o SYNAPSE implementar o pedido PS-12 e rodar o teste S08 (seção "Operação direta").
+Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, agora na versão 0.4.1. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. O S07 passou em 14/12: o SYNAPSE chamou uma função do plugin de fora do Caido. A 0.4.0 trouxe a operação direta (contrato 2.0, seção 11). A 0.4.1 ajustou o cadastro do alvo, e a documentação do produto foi reescrita em 15/12 (`README.md`, `docs/README.md`). O próximo passo é o SYNAPSE implementar o pedido PS-12 e rodar o teste S08 (seção "Operação direta").
 
 ## Concluído
 
@@ -48,7 +48,7 @@ Duas coisas que não estavam no esboço:
 - a chave por projeto, que evita gravar no projeto errado;
 - o aviso quando o SYNAPSE grava um item que o auditor está editando.
 
-Testes: 110 passam, 16 deles da operação direta.
+Testes: 116 passam, 22 deles da operação direta (contagem depois das correções da revisão independente).
 
 ## SYNAPSE operando o plugin (14/12), versão 0.3.1
 

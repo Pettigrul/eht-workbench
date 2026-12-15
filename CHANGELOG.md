@@ -1,0 +1,48 @@
+# Histórico de versões
+
+As versões seguem o campo `version` de `plugin/caido.config.ts`. Datas em DD/MM/AAAA. Até a 0.3.0, várias entregas saíram sem trocar o número da versão. Cada uma aparece na primeira versão numerada publicada depois dela.
+
+## 0.4.1 · 15/12/2026
+
+- Alvo e escopo: o campo Referência de autorização saiu da tela e dos relatórios Word, Excel e HTML. A chave `authorizationRef` continua no banco, no arquivo do trabalho, na exportação para a base de conhecimento e no bundle do SYNAPSE, vazia em trabalho novo.
+- Alvo e escopo: o texto de exemplo do campo Ambiente passou a ser PRD. Linhas novas de host ainda vêm preenchidas com HML.
+
+## 0.4.0 · 14/12/2026
+
+- Operação direta pelo SYNAPSE (contrato 2.0): ele preenche a checklist, cadastra vulnerabilidades em rascunho, anexa evidências e inclui endpoints. Só funciona com a chave do projeto ligada na aba SYNAPSE, que começa desligada.
+- Tudo o que o SYNAPSE grava fica marcado como não revisado até o auditor conferir. A conferência pré-entrega avisa se sobrar item assim.
+- O SYNAPSE não apaga nada e não confirma vulnerabilidade. Item preenchido à mão só muda com aprovação do auditor, registrada no histórico.
+- Aba SYNAPSE com o histórico das alterações, desfazer por alteração e marcação em lote como revisado.
+- Filtro Quem preencheu na checklist. Marcas SYNAPSE e Não revisado na checklist e nas vulnerabilidades, e aviso quando o registro muda enquanto o auditor edita.
+- Bundle 1.2: domínio com curinga sai como `*.dominio`, sem expandir. Saiu o aviso de caminho excluído.
+- Backup do trabalho na versão 1.3 do esquema. Arquivos antigos continuam aceitos.
+
+## 0.3.1 · 14/12/2026
+
+- Nota CVSS 3.1 calculada a partir do vetor. Sem vetor, vale a nota informada. Vetor de outra versão é recusado.
+- Aviso quando a criticidade escolhida não bate com a faixa da nota.
+- Pacote de entrega ao SYNAPSE com esquemas JSON, exemplos sintéticos e validador do arquivo de propostas.
+
+## 0.3.0 · 12/12/2026
+
+- Visual mais limpo, checklists Web e API escolhidas por trabalho e situação única OK, NOK, N/A ou OOS. Justificativa opcional, obrigatória só em NOK.
+- Classificação OWASP Top 10:2025, formulário rápido de vulnerabilidade e resposta ao lado da requisição nas evidências.
+- Exportação para a base de conhecimento.
+- Checklist do WSTG em português e modalidade Blackbox, Graybox ou Whitebox.
+- Integração com o Replay: abrir requisição e, na barra da sessão, salvar na fila ou capturar evidência.
+- Exportar e importar o trabalho em `*_Trabalho_EHT.json`, inclusive para outro Caido.
+- Endpoints e fila, sub-aba Análise do histórico: parâmetros que merecem teste, pontos de atenção por host e mecanismos de sessão, sem guardar valores.
+- Leitura de JavaScript ampliada: sinks de DOM, `postMessage`, armazenamento local, WebSocket, rotas e source maps. Botão para reanalisar os arquivos já lidos.
+- Checklist com os sinais do tráfego por item e sugestão de N/A com rascunho de justificativa.
+- Bundle do SYNAPSE 1.1 com `sinais.json` e `vulnerabilidades.json`.
+- Host do escopo e do endpoint lido com ou sem protocolo.
+
+## 0.2.0 · 11/12/2026
+
+- Estabilização P0/P1 da revisão independente, com o ícone novo.
+- Escopo declarado com sincronização no Caido, fila integrada, importação de OpenAPI e leitura de JavaScript.
+- Exportação do bundle para o SYNAPSE (contrato 1.0).
+
+## 0.1.0 · 10/12/2026
+
+- Primeira versão: cadastro do alvo, inventário de endpoints, fila de análise, evidências sanitizadas, checklist OWASP, vulnerabilidades e relatórios Excel, Word, HTML e pacote ZIP gerados dentro do Caido.

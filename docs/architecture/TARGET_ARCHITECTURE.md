@@ -1,5 +1,7 @@
 # Target Architecture — EHT Workbench (Proposta R&A, Não Aprovada)
 
+> **Documento histórico.** Proposta escrita antes do código, na fase de pesquisa. O plugin como foi construído está em [`ARQUITETURA.md`](ARQUITETURA.md). Índice em [`docs/README.md`](../README.md).
+
 **Status:** Proposta fundamentada em pesquisa estática (Fase R&A) — **decisão definitiva condicionada aos Technical Spikes ([`SPIKES_AND_POC_PLAN.md`](../validation/SPIKES_AND_POC_PLAN.md)) e aprovações corporativas.**  
 **Restrição eliminatória:** Desenvolvimento em Omarchy (Arch Linux); operação em Windows corporativo bancário apenas sobre o Caido homologado, com **zero executáveis, serviços, servidores, sidecars ou downloads externos em runtime**.
 

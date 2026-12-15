@@ -1,5 +1,7 @@
 # Key Architectural Decisions (Propostas — Não Aprovadas)
 
+> **Documento histórico.** Proposta escrita antes do código, na fase de pesquisa. O plugin como foi construído está em [`ARQUITETURA.md`](ARQUITETURA.md). Índice em [`docs/README.md`](../README.md).
+
 > **Abordagem Lean:** Apenas **7 decisões estruturais (load-bearing)** são registradas nesta etapa de R&A. Decisões detalhadas de implementação serão especificadas *Just-in-Time* em cada fatia vertical após a validação dos Technical Spikes. **Nenhuma decisão abaixo está aprovada.**
 
 ---

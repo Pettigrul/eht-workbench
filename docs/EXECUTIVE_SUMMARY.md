@@ -1,5 +1,7 @@
 # Executive Summary — EHT Workbench (Research & Architecture)
 
+> **Documento histórico.** Resumo da fase de pesquisa, de 10/12/2026. Estado atual em [`PROJECT_STATE.md`](../PROJECT_STATE.md) e visão do produto no [`README.md`](../README.md).
+
 **Data:** 10/12/2026 | **Mandato:** [`Prompt_Mestre_EHT_v2.md`](../Prompt_Mestre_EHT_v2.md) (Revisão 2) | **Estado atual:** R&A concluída · F0 validada no Windows · MVP v0.1.0 construído (ver [`PROJECT_STATE.md`](../PROJECT_STATE.md))
 
 ---

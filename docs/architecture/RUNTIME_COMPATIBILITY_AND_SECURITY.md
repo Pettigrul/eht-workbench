@@ -1,5 +1,7 @@
 # Runtime Compatibility, Supply Chain & Security — EHT Workbench
 
+> **Documento histórico.** Proposta escrita antes do código, na fase de pesquisa. O plugin como foi construído está em [`ARQUITETURA.md`](ARQUITETURA.md). Índice em [`docs/README.md`](../README.md).
+
 **Escopo:** Gate de compliance (build vs runtime, dependências diretas/transitivas, APIs exigidas, licenças e fallbacks), modelo de ameaças consolidado e requisitos de implantação offline no Windows corporativo.
 
 ---

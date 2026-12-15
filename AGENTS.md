@@ -21,7 +21,9 @@ Leia [`PROJECT_STATE.md`](./PROJECT_STATE.md) antes de propor ou alterar qualque
 
 ## Mapa Rápido de Pastas
 
+- `README.md` — visão do produto, instalação e uso rápido. `CHANGELOG.md` — mudanças por versão.
 - `PROJECT_STATE.md` — estado vivo, validações concluídas e próximos blocos.
+- `docs/README.md` — índice da documentação: o que vale hoje (manual, arquitetura, desenvolvimento, contrato SYNAPSE) e o que é histórico da pesquisa.
 - `plugin/` — código-fonte do plugin real (`packages/shared`, `packages/backend`, `packages/frontend`) e pacote compilado `plugin/dist/plugin_package.zip`.
 - `spikes/eht-spike/` — prova de conceito histórica da Fase F0 (validada no Windows em 10/12/2026).
-- `docs/` — estudo R&A completo (`EXECUTIVE_SUMMARY.md`, `research/R01..R12`, `architecture/*`, `validation/*`, `roadmap/LEAN_ROADMAP.md`).
+- `docs/` — documentação atual (`manual/`, `architecture/ARQUITETURA.md`, `DESENVOLVIMENTO.md`, `integration/`) e estudo R&A histórico (`EXECUTIVE_SUMMARY.md`, `research/`, demais arquivos de `architecture/`, `validation/`, `roadmap/`).

@@ -1,64 +1,49 @@
-# Estado do Projeto — EHT Workbench
+# Estado do projeto — EHT Workbench
 
-**Última atualização:** 10/12/2026  
-**Repositório privado:** `Pettigrul/eht-workbench` (branch `main`)  
-**Versão atual do plugin:** `0.1.0` (`plugin/dist/plugin_package.zip`)  
-**Ambiente alvo validado:** Windows corporativo + **Caido Desktop `0.60.0`** (instalação local `.zip`, zero executáveis auxiliares)
+**Última atualização:** 15/12/2026
+**Repositório privado:** `Pettigrul/eht-workbench`. Trabalho no ramo `fix/estabilizacao-p0-p1`, levado à `main` a cada versão.
+**Versão do plugin:** 0.4.1 (`plugin/dist/plugin_package.zip`)
+**Ambiente alvo:** Caido 0.60.0 no Windows corporativo, instalação local do zip, sem executáveis auxiliares.
 
----
+Visão geral do produto no [`README.md`](README.md). Mudanças por versão no [`CHANGELOG.md`](CHANGELOG.md). Registro detalhado de cada entrega no [`docs/WORKLOG.md`](docs/WORKLOG.md).
 
-## 1. Onde Estamos Agora (Status Real)
+## 1. Onde estamos
 
-| Etapa | Status | Nível de Evidência | Artefato Principal |
-|---|---|---|---|
-| **Pesquisa & Arquitetura (12 frentes R01–R12)** | Concluída | `INSPECIONADO NO CÓDIGO` / `DOCUMENTADO` | `docs/research/R01..R12`, `REFERENCE_MATRIX.md`, `docs/architecture/*` |
-| **Fase F0 — Technical Spikes (S01–S06)** | Concluída | **`VALIDADO REAL` no Windows corporativo** | `spikes/eht-spike/`, `docs/validation/SPIKE_F0_RESULTS.md` |
-| **Fase F1 — MVP v0.1.0 (Plugin Real + BV DS 3.0.0)** | Construída | **`VALIDADO OFFLINE` no Omarchy** (aguardando avaliação visual no Windows) | `plugin/`, `plugin/dist/plugin_package.zip` |
-| **Refino do MVP (Bloco 1)** | Pendente | — | Tradução dos 97 itens WSTG, prints/screenshots, comparação HTTP |
-| **Revisão & OpenAPI (Bloco 2 / F2)** | Pendente | — | Modo revisão por snapshot ZIP, import OpenAPI/Postman, gráficos BV |
-| **Expansão Metodológica (Bloco 3 / F3)** | Pendente | — | Catálogos Mobile (MASVS/MASTG), Wi-Fi, Active Directory, templates de finding, retestes |
-| **SYNAPSE & Tech Passiva (Bloco 4 / F4)** | Pendente | — | Interoperabilidade offline `ai-safe` + propostas JSON, detecção passiva |
+| Etapa | Situação | Evidência |
+|---|---|---|
+| Pesquisa e arquitetura (R01 a R14) | Concluída | `docs/research/`, `docs/architecture/` (propostas históricas) |
+| F0, testes técnicos no Caido 0.60.0 | Validada no Windows em 10/12 | `docs/validation/SPIKE_F0_RESULTS.md` |
+| 0.1.0 e 0.2.0 | Conferidas no Windows em 11/12 | `docs/roadmap/LEAN_ROADMAP.md` |
+| Fases 1 a 6 do roteiro (0.3.0) | Entregues em 11 e 12/12. Aguardam uma conferência única no Windows | `docs/WORKLOG.md`, seção "Fases 3 a 6" |
+| CVSS calculado e pacote de entrega ao SYNAPSE (0.3.1) | Entregues em 14/12 | `docs/WORKLOG.md` |
+| Operação direta pelo SYNAPSE (0.4.0, contrato 2.0) | Entregue em 14/12. Aguarda o teste S08 do lado do SYNAPSE | `docs/integration/SYNAPSE_CONTRATO.md`, seção 11 |
+| Ajustes do cadastro do alvo (0.4.1) | Entregues em 15/12 | `CHANGELOG.md` |
+| Documentação do produto como construído | Entregue em 15/12 | `README.md`, `docs/README.md` |
 
----
+Testes locais: 116 passam (`npm test`). `typecheck`, `build` e `verify` sem erro.
 
-## 2. Decisões Técnicas Já Confirmadas na Prática
+## 2. Decisões confirmadas na prática
 
-1. **Caido `0.60.0` + plugin local `.zip`:** validado em Windows corporativo sem processos auxiliares, sem Node/Python/Docker/Chromium externo e sem chamadas de rede/CDN.
-2. **Persistência SQLite local isolada por projeto:** `open({ filename: "<meta.path>/eht-workbench.sqlite", maxConnections: 1, foreignKeys: true, wal: true })` com fallback para `sdk.meta.db()` + fila serializada JS; seed obrigatório `sdk.projects.getCurrent()` no boot + `onProjectChange`.
-3. **Sync de superfície paginado:** `sdk.requests.query().ascending("req", "id").first(250)` validado com **813 endpoints reais** sem instabilidade QuickJS (`caido#2211`).
-4. **Renderizador 100% embarcado no Frontend sobre `fflate`:**
-   - **Excel (.xlsx) 4 abas:** gerador OOXML puro em TypeScript (`plugin/packages/frontend/src/renderer/xlsx.ts`), eliminando `exceljs` (~1,2 MB estagnado + polyfills). Validado abrindo limpo no Microsoft Excel do Windows.
-   - **Word (.docx):** `docx` v9.16.2 (MIT, `fflate`) — editável no Microsoft Word do Windows.
-   - **HTML & Pacote ZIP:** relatório HTML offline aprovado com **0 erros** no verificador do Design System BV + pacote ZIP com `manifest.json`, `SHA256SUMS.txt` e proteção anti-ZIP-slip.
-5. **Contratos & CSP:** `zod` v4.6.7 com `z.config({ jitless: true })` (zero `new Function` / zero violação CSP).
-6. **Identidade visual e texto:** Design System do banco BV `3.0.0` (Atlantic `#002BAB`, Smooth `#1953D7`, Mist 20% `#E8EFF9`, neutros e funcionais BV, tipografia **BV Leve** embarcada em `.woff2`), redação natural em português brasileiro (pt-BR), sem jargão de IA e sem caixa alta indevida.
+1. **Caido 0.60.0 e zip local.** Funciona no Windows corporativo sem processo auxiliar, sem rede e sem CDN.
+2. **SQLite local por projeto.** Arquivo `eht-workbench.sqlite` na pasta do plugin (`sdk.meta.path()`), uma conexão, WAL, com `sdk.meta.db()` como alternativa. Toda consulta filtra por `caido_project_id`. O projeto ativo vem de `sdk.projects.getCurrent()` no início e de `onProjectChange`. Sete migrações até a 0.4.x.
+3. **Histórico lido em páginas.** `sdk.requests.query()` em ordem crescente, por páginas, retomando de onde parou. Validado com 813 endpoints reais sem travar o Caido.
+4. **Relatórios gerados no frontend.** Excel em OOXML próprio, Word com `docx` (MIT), HTML offline e ZIP com `manifest.json` e `SHA256SUMS.txt`. Excel e Word abrem limpos no Windows.
+5. **zod v4 com `jitless`.** Sem `new Function`, compatível com a CSP do Caido.
+6. **Gancho de resposta leve.** `onInterceptResponse` só anota o ID de arquivos JavaScript. A leitura acontece fora do gancho.
+7. **SYNAPSE chama o plugin de fora do Caido.** Teste S07 aprovado em 14/12: `POST /plugin/backend/<id>/function` com token de acesso trocado a partir do PAT.
+8. **README e changelog não aparecem no Caido.** O 0.60.0 só mostra esses textos para plugins da loja. O histórico fica no repositório.
 
----
+## 3. Pendências
 
-## 3. Como Compilar e Verificar Localmente (Omarchy)
+| Item | Com quem |
+|---|---|
+| Conferência no Windows das fases 1 a 6 e da 0.4.x | Responsável |
+| PS-12 e teste S08 da operação direta (relatório `RELATORIO-S08.md`) | SYNAPSE, com o responsável |
+| Importação de dados do ASM e do CMDB na aba Inteligência | Formato em estudo pelo responsável |
+| Sugestão de texto por campo e tela de importação de propostas (itens 8 a 11 da seção 9 do contrato) | Em espera; a operação direta cobre o uso por enquanto |
 
-```bash
-cd plugin
-npm run typecheck   # tsc (backend) + vue-tsc (frontend)
-npm run build       # gera plugin/dist/plugin_package.zip via @caido-community/dev
-npm run verify      # valida catálogo (107 itens), XLSX, DOCX, HTML, ZIP, anti-ZIP-slip e auditoria estática do ZIP
-```
+Fora do plano desta etapa: matriz de autorização por perfil (o teste com outro perfil segue manual, pelo Replay) e checklist Mobile (marcada "em construção" na tela).
 
-Verificação de conformidade visual do relatório HTML contra o Design System BV (quando `design-system/` estiver presente localmente):
-```bash
-python3 design-system/regras/verificar.py --sem-navegador plugin/out/Amostra_Relatorio_EHT.html
-```
+## 4. Como compilar e conferir
 
----
-
-## 4. Próximos Passos Prioritários
-
-1. **Validação no Windows (usuário):** testar `plugin/dist/plugin_package.zip` no Caido `0.60.0` e revisar layout da UI, Excel 4 abas e Word.
-2. **Bloco 1 (Refino imediato do MVP):**
-   - Traduzir/adaptar os 97 títulos e descrições objetivas da OWASP WSTG v4.2 para português natural (hoje apenas categorias e os 10 `INST-API` estão em pt-BR).
-   - Suporte a upload de screenshots (PNG/JPEG) com remoção de EXIF no browser, tarja opcional e embutimento automático no Word/HTML/ZIP.
-   - Visualizador HTTP nativo (`sdk.ui.httpRequestEditor`/`httpResponseEditor`), comparação lado a lado de evidências e atalho para abrir no HTTP History.
-   - Ajustes visuais pedidos após o teste no Windows (e eventual inclusão do logo SVG oficial BV nos relatórios).
-3. **Bloco 2 (F2):** Modo revisão por snapshot ZIP dentro do Caido (comentários por registro, aceite/devolução), importação de OpenAPI (JSON/YAML via `js-yaml`) e Postman, gráficos SVG BV.
-4. **Bloco 3 (F3):** Novos catálogos (**Mobile MASVS/MASTG**, **Wi-Fi**, **Active Directory**), templates reutilizáveis de vulnerabilidade e controle de retestes.
-5. **Bloco 4 (F4):** Integração opcional com **SYNAPSE** (offline primeiro via bundle `ai-safe` + `propostas.json`) e detecção passiva de tecnologias/WAF (`wafw00f` subconjunto passivo BSD-3).
+Comandos, testes e passos para publicar uma versão em [`docs/DESENVOLVIMENTO.md`](docs/DESENVOLVIMENTO.md).

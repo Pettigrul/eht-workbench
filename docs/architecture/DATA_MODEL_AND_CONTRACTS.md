@@ -1,5 +1,7 @@
 # Data Model & Contracts — EHT Workbench (Proposta R&A)
 
+> **Documento histórico.** Proposta escrita antes do código, na fase de pesquisa. O plugin como foi construído está em [`ARQUITETURA.md`](ARQUITETURA.md). Índice em [`docs/README.md`](../README.md).
+
 **Princípio:** Modelo relacional enxuto em **SQLite local** (único escritor no backend QuickJS), contratos tipados em **Zod v4 (`z.config({ jitless: true })`)** compartilhados entre backend/frontend/exportação (com geração nativa de JSON Schema via `z.toJSONSchema()`), evitando tabelas especulativas para recursos pós-MVP.
 
 ---

@@ -34,3 +34,8 @@ spikes/eht-spike/dist/*
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Material local que não vai para o Git
+ASM-documentacao-institucional/
+/docs.zip
+/spikes.zip
