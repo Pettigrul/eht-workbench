@@ -45,7 +45,8 @@ export async function generateReviewPackageZip(snapshot: WorkspaceSnapshot): Pro
 
   for (const ev of snapshot.evidences) {
     files[`evidencias/${ev.id}.sanitized.txt`] = strToU8(
-      `Título: ${ev.title}\nPerfil: ${ev.profileName || "—"}\nSHA-256: ${ev.sanitizedSha256}\nCapturada em: ${ev.capturedAt}\n\n${ev.sanitizedText}`,
+      `Título: ${ev.title}\nPerfil: ${ev.profileName || "—"}\nSHA-256: ${ev.sanitizedSha256}\nCapturada em: ${ev.capturedAt}\n` +
+        `${(ev.caidoRequestIds ?? []).length > 0 ? `Requisições no Caido, na ordem dos passos: ${ev.caidoRequestIds.join(", ")}\n` : ""}\n${ev.sanitizedText}`,
     );
   }
 

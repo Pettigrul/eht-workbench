@@ -94,6 +94,18 @@ function parseJsonArray<T>(raw: unknown): T[] {
   }
 }
 
+function endpointTestStatus(raw: unknown): EndpointRecord["testStatus"] {
+  const v = String(raw ?? "");
+  return v === "testing" || v === "tested" || v === "not_applicable" ? v : "not_tested";
+}
+
+// Evidência gravada antes da 0.4.3 não tem a lista; vale a requisição única que ela já tinha.
+function evidenceRequestIds(rawList: unknown, single: unknown): string[] {
+  const list = parseJsonArray<unknown>(rawList).map(String).filter(Boolean);
+  if (list.length > 0) return list;
+  return single ? [String(single)] : [];
+}
+
 // Escopo que o auditor declarou no cadastro do alvo (hosts e superfícies aplicáveis).
 function parseChecklists(raw: unknown): Engagement["checklists"] {
   const list = safeJsonParse<unknown[]>(String(raw ?? ""), []);
@@ -242,6 +254,7 @@ export async function loadWorkspaceSnapshot(
     isStaticNoise: Number(r.is_static_noise) === 1,
     hitCount: Number(r.hit_count),
     lastSeenAt: String(r.last_seen_at),
+    testStatus: endpointTestStatus(r.test_status),
   }));
 
   const qRows = await (
@@ -264,7 +277,7 @@ export async function loadWorkspaceSnapshot(
 
   const evRows = await (
     await db.prepare(
-      "SELECT id, caido_project_id, title, caption, origin_type, caido_request_id, profile_name, sanitized_text, sanitized_sha256, redactions_count, captured_by, captured_at, agent_origin FROM evidences WHERE caido_project_id = ? ORDER BY captured_at DESC;",
+      "SELECT id, caido_project_id, title, caption, origin_type, caido_request_id, caido_request_ids_json, profile_name, sanitized_text, sanitized_sha256, redactions_count, captured_by, captured_at, agent_origin FROM evidences WHERE caido_project_id = ? ORDER BY captured_at DESC;",
     )
   ).all<Record<string, unknown>>(projectId);
 
@@ -275,6 +288,7 @@ export async function loadWorkspaceSnapshot(
     caption: String(r.caption),
     originType: (String(r.origin_type) as EvidenceRecord["originType"]) || "caido_http",
     caidoRequestId: r.caido_request_id ? String(r.caido_request_id) : null,
+    caidoRequestIds: evidenceRequestIds(r.caido_request_ids_json, r.caido_request_id),
     profileName: String(r.profile_name),
     sanitizedText: String(r.sanitized_text),
     sanitizedSha256: String(r.sanitized_sha256),
@@ -437,6 +451,17 @@ export async function collapseJsAnyDuplicates(db: Database, projectId: string): 
       )
       WHERE caido_project_id = ? AND method <> 'ANY' AND scope_class = 'pending'
         AND EXISTS (SELECT 1 ${sameRoute} AND a.method = 'ANY' AND a.origin_source = 'javascript' AND a.scope_class <> 'pending');
+    `)
+  ).run(projectId);
+  // A situação do teste passa também, mas "Testado" chega como "Em teste": a rota sem método
+  // virou várias operações, e cada uma precisa ser conferida antes de contar como testada.
+  await (
+    await db.prepare(`
+      UPDATE endpoints SET test_status = (
+        SELECT CASE a.test_status WHEN 'tested' THEN 'testing' ELSE a.test_status END ${sameRoute} AND a.method = 'ANY' AND a.origin_source = 'javascript' AND a.test_status <> 'not_tested' LIMIT 1
+      )
+      WHERE caido_project_id = ? AND method <> 'ANY' AND test_status = 'not_tested'
+        AND EXISTS (SELECT 1 ${sameRoute} AND a.method = 'ANY' AND a.origin_source = 'javascript' AND a.test_status <> 'not_tested');
     `)
   ).run(projectId);
   await (

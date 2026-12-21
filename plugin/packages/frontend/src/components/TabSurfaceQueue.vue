@@ -10,9 +10,19 @@ import type {
   ScopeClass,
   SyncStatus,
 } from "@eht/shared";
-import { extractOpenApiOperations, parseHostInput, resolveHostInput, type OpenApiExtraction, qtd } from "@eht/shared";
+import {
+  ENDPOINT_TEST_LABELS,
+  endpointCoverage,
+  extractOpenApiOperations,
+  parseHostInput,
+  resolveHostInput,
+  type EndpointTestStatus,
+  type OpenApiExtraction,
+  qtd,
+} from "@eht/shared";
 import { parse as parseYaml } from "yaml";
 import { openEvidencePreview } from "../plugins/evidenceDialog.ts";
+import { markEvidenceInHistory, setMarkEvidenceInHistory } from "../plugins/caidoSync.ts";
 import { openInReplay } from "../plugins/replay.ts";
 import HttpPairView from "./HttpPairView.vue";
 import JsAnalysisPanel from "./JsAnalysisPanel.vue";
@@ -42,6 +52,7 @@ const hostFilter = ref("");
 const scopeFilter = ref<"" | ScopeClass>("");
 const hideStatic = ref(true);
 const originFilter = ref<"" | EndpointRecord["originSource"]>("");
+const testFilter = ref<"" | EndpointTestStatus>("");
 
 const ORIGIN_LABELS: Record<EndpointRecord["originSource"], string> = {
   history: "Histórico",
@@ -138,6 +149,7 @@ const filteredEndpoints = computed(() => {
     if (hostFilter.value && ep.host !== hostFilter.value) return false;
     if (scopeFilter.value && ep.scopeClass !== scopeFilter.value) return false;
     if (originFilter.value && ep.originSource !== originFilter.value) return false;
+    if (testFilter.value && ep.testStatus !== testFilter.value) return false;
     if (!q) return true;
     return (
       ep.normalizedPath.toLowerCase().includes(q) ||
@@ -200,6 +212,14 @@ async function addEndpoint(): Promise<void> {
   } else {
     sdk.window.showToast(res.error, { variant: "error" });
   }
+}
+
+const coverage = computed(() => endpointCoverage(props.endpoints));
+
+async function changeTestStatus(ep: EndpointRecord, next: EndpointTestStatus): Promise<void> {
+  const res = await sdk.backend.updateEndpointTestStatus(ep.id, next);
+  if (res.kind === "Ok") emit("refresh");
+  else sdk.window.showToast(res.error, { variant: "error" });
 }
 
 async function changeScope(ep: EndpointRecord, nextScope: ScopeClass): Promise<void> {
@@ -276,7 +296,8 @@ function requestLabel(item: RequestQueueItem): string {
 }
 
 function evidencesOfRequest(requestId: string): EvidenceRecord[] {
-  return props.evidences.filter((e) => e.caidoRequestId === requestId);
+  // Evidência em cadeia aparece em cada requisição que faz parte dela.
+  return props.evidences.filter((e) => e.caidoRequestId === requestId || (e.caidoRequestIds ?? []).includes(requestId));
 }
 
 async function saveQueueForm(item: RequestQueueItem): Promise<void> {
@@ -388,6 +409,23 @@ function saveManualEvidence(): void {
   );
 }
 
+const markHistory = ref(markEvidenceInHistory(sdk));
+async function toggleMarkHistory(on: boolean): Promise<void> {
+  markHistory.value = on;
+  await setMarkEvidenceInHistory(sdk, on);
+}
+
+// Copia só o texto sanitizado, com título e legenda, para colar num chamado ou e-mail.
+async function copyEvidence(ev: EvidenceRecord): Promise<void> {
+  const head = [ev.title, ev.caption].filter((x) => x.trim()).join("\n");
+  try {
+    await navigator.clipboard.writeText(`${head}\n\n${ev.sanitizedText}`);
+    sdk.window.showToast("Evidência sanitizada copiada.", { variant: "success" });
+  } catch (e) {
+    sdk.window.showToast(`Não foi possível copiar: ${String(e)}`, { variant: "error" });
+  }
+}
+
 async function removeEvidence(id: string): Promise<void> {
   const res = await sdk.backend.deleteEvidence(id);
   if (res.kind === "Ok") emit("refresh");
@@ -419,7 +457,15 @@ async function removeEvidence(id: string): Promise<void> {
     <div v-if="subTab === 'endpoints'">
       <div class="eht-section">
         <div class="eht-section-head">
-          <h3 class="eht-section-title">Inventário de hosts e endpoints</h3>
+          <div>
+            <h3 class="eht-section-title">Inventário de hosts e endpoints</h3>
+            <p v-if="coverage.total > 0" class="eht-note" style="margin: 2px 0 0 0; font-variant-numeric: tabular-nums;">
+              {{ coverage.tested }} de {{ qtd(coverage.total, "endpoint autorizado testado", "endpoints autorizados testados") }}<template
+                v-if="coverage.testing > 0"
+                >, {{ coverage.testing }} em teste</template
+              >.
+            </p>
+          </div>
           <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;">
             <label class="eht-btn eht-btn--sm" style="cursor: pointer;">
               Importar OpenAPI
@@ -504,6 +550,13 @@ async function removeEvidence(id: string): Promise<void> {
               <option value="javascript">JavaScript</option>
             </select>
           </div>
+          <div class="eht-field">
+            <label class="eht-label">Teste</label>
+            <select v-model="testFilter" class="eht-select">
+              <option value="">Todos</option>
+              <option v-for="(label, key) in ENDPOINT_TEST_LABELS" :key="key" :value="key">{{ label }}</option>
+            </select>
+          </div>
           <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; padding-bottom: 6px; cursor: pointer;">
             <input v-model="hideStatic" type="checkbox" />
             Ocultar arquivos estáticos (.png, .css, fontes)
@@ -556,6 +609,7 @@ async function removeEvidence(id: string): Promise<void> {
             <col style="width: 150px;" />
             <col style="width: 64px;" />
             <col style="width: 150px;" />
+            <col style="width: 140px;" />
             <col style="width: 52px;" />
           </colgroup>
           <thead>
@@ -566,6 +620,7 @@ async function removeEvidence(id: string): Promise<void> {
               <th>Origem</th>
               <th style="text-align: right;">Hits</th>
               <th>Escopo</th>
+              <th>Teste</th>
               <th></th>
             </tr>
           </thead>
@@ -594,6 +649,17 @@ async function removeEvidence(id: string): Promise<void> {
                   <option value="dependency">Dependência</option>
                   <option value="excluded">Fora de escopo</option>
                   <option value="pending">Pendente</option>
+                </select>
+              </td>
+              <td>
+                <select
+                  class="eht-select"
+                  style="padding: 3px 26px 3px 6px; font-size: 12px; background-position: right 8px center;"
+                  :value="ep.testStatus"
+                  aria-label="Situação do teste"
+                  @change="changeTestStatus(ep, ($event.target as HTMLSelectElement).value as EndpointTestStatus)"
+                >
+                  <option v-for="(label, key) in ENDPOINT_TEST_LABELS" :key="key" :value="key">{{ label }}</option>
                 </select>
               </td>
               <td>
@@ -741,9 +807,15 @@ async function removeEvidence(id: string): Promise<void> {
     <div v-else class="eht-section">
       <div class="eht-section-head">
         <h3 class="eht-section-title">Evidências materializadas (variante sanitizada)</h3>
-        <button class="eht-btn eht-btn--sm" @click="showManualEv = !showManualEv">
-          {{ showManualEv ? "Cancelar" : "Adicionar evidência manual" }}
-        </button>
+        <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 12px;">
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer;" title="A linha da requisição fica azul no HTTP History do Caido">
+            <input :checked="markHistory" type="checkbox" @change="toggleMarkHistory(($event.target as HTMLInputElement).checked)" />
+            Marcar no HTTP History as requisições usadas como evidência
+          </label>
+          <button class="eht-btn eht-btn--sm" @click="showManualEv = !showManualEv">
+            {{ showManualEv ? "Cancelar" : "Adicionar evidência manual" }}
+          </button>
+        </div>
       </div>
 
       <div v-if="showManualEv" class="eht-section" style="margin-bottom: 14px;">
@@ -769,7 +841,7 @@ async function removeEvidence(id: string): Promise<void> {
       </div>
 
       <div v-if="props.evidences.length === 0" class="eht-note">
-        Nenhuma evidência capturada ainda. Use o menu de contexto no HTTP History (<strong>EHT: Capturar evidência sanitizada</strong>) ou adicione manualmente acima.
+        Nenhuma evidência capturada ainda. Use o menu de contexto no HTTP History (<strong>EHT: Capturar evidência sanitizada</strong>) ou adicione manualmente acima. Com várias requisições selecionadas, a evidência sai em passos, na ordem em que aconteceram.
       </div>
 
       <div v-for="ev in props.evidences" :key="ev.id" class="eht-section" style="margin-bottom: 10px;">
@@ -778,6 +850,7 @@ async function removeEvidence(id: string): Promise<void> {
             <strong>{{ ev.title }}</strong>
             <span class="eht-note" style="margin: 0 0 0 8px;">
               <template v-if="ev.profileName">{{ ev.profileName }}. </template>
+              <template v-if="(ev.caidoRequestIds ?? []).length > 1">{{ ev.caidoRequestIds.length }} passos. </template>
               {{ ev.redactionsCount === 1 ? "1 trecho ocultado" : `${ev.redactionsCount} trechos ocultados` }}.
             </span>
           </div>
@@ -816,7 +889,10 @@ async function removeEvidence(id: string): Promise<void> {
             </option>
           </select>
           <button class="eht-btn eht-btn--sm" @click="createFindingFromEvidence(ev)">Criar vulnerabilidade com esta evidência</button>
-          <button v-if="ev.caidoRequestId" class="eht-btn eht-btn--sm" @click="openInReplay(sdk, ev.caidoRequestId)">Abrir no Replay</button>
+          <button class="eht-btn eht-btn--sm" title="Copia título, legenda e texto sanitizado" @click="copyEvidence(ev)">Copiar texto sanitizado</button>
+          <button v-if="ev.caidoRequestId" class="eht-btn eht-btn--sm" @click="openInReplay(sdk, ev.caidoRequestId)">
+            {{ (ev.caidoRequestIds ?? []).length > 1 ? "Abrir o passo 1 no Replay" : "Abrir no Replay" }}
+          </button>
         </div>
         <HttpPairView :text="ev.sanitizedText" max-height="260px" />
       </div>

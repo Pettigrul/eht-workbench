@@ -490,3 +490,69 @@ test("justificativa: conferência cobra só em NOK", () => {
   const ok = evaluateQualityGates(snap({ executions: [{ ...nok, justification: "Contrato de outro cliente retornado." }, na] })).map((w) => w.message);
   assert.ok(!ok.some((m) => m.includes("sem justificativa")), "N/A sem justificativa não gera aviso");
 });
+
+// Evidência em cadeia: passos numerados num texto só. Dados 100% sintéticos.
+import { cleanStepLabel, joinEvidenceSteps, joinHttpPair, sanitizeAndTruncate, splitEvidenceSteps } from "../packages/shared/src/index.ts";
+
+test("evidência em cadeia: juntar e separar devolve os mesmos passos", () => {
+  const a = joinHttpPair("POST /v1/login HTTP/1.1\r\nHost: api.exemplo.test\r\n\r\n{}", "HTTP/1.1 204 No Content\r\n\r\n");
+  const b = joinHttpPair("GET /v1/contratos/2 HTTP/1.1\r\nHost: api.exemplo.test\r\n\r\n", "HTTP/1.1 200 OK\r\n\r\n{\"id\":2}");
+  const steps = [
+    { label: "login como perfil A", text: a },
+    { label: "", text: b },
+  ];
+  const joined = joinEvidenceSteps(steps);
+  assert.ok(joined.startsWith("=== Passo 1 de 2 · login como perfil A ===\r\n\r\n"));
+  assert.deepEqual(splitEvidenceSteps(joined), steps);
+});
+
+test("evidência de uma requisição continua no formato antigo", () => {
+  const a = joinHttpPair("GET / HTTP/1.1\r\n\r\n", "HTTP/1.1 200 OK\r\n\r\nok");
+  assert.equal(joinEvidenceSteps([{ label: "", text: a }]), a);
+  assert.deepEqual(splitEvidenceSteps(a), [{ label: "", text: a }]);
+});
+
+test("linha parecida com título de passo dentro da resposta não quebra a evidência", () => {
+  const body = "=== Passo 1 de 3 ===\r\nconteúdo qualquer";
+  assert.deepEqual(splitEvidenceSteps(body), [{ label: "", text: body }]);
+  // Título falso que casaria com o passo seguinte: a linha ganha um espaço e não vira passo.
+  const steps = [
+    { label: "x", text: "GET /a HTTP/1.1\r\n\r\n\r\n\r\n=== Passo 2 de 2 ===\r\nfalso" },
+    { label: "y", text: "HTTP/1.1 200 OK\r\n\r\n=== Passo 1 de 2 ===\r\n=== Passo 9 de 9 ===" },
+  ];
+  const back = splitEvidenceSteps(joinEvidenceSteps(steps));
+  assert.equal(back.length, 2);
+  assert.deepEqual(back.map((s) => s.label), ["x", "y"]);
+  assert.equal(back[0]!.text, "GET /a HTTP/1.1\r\n\r\n\r\n\r\n === Passo 2 de 2 ===\r\nfalso");
+  assert.equal(back[1]!.text, "HTTP/1.1 200 OK\r\n\r\n === Passo 1 de 2 ===\r\n === Passo 9 de 9 ===");
+});
+
+test("sanitizar antes de cortar não deixa pedaço de segredo em claro", () => {
+  const raw = `POST /token HTTP/1.1\r\n\r\n{"access_token":"s3cr3tTokenValue1234567890abcdefghijklmnop"}`;
+  const cut = raw.indexOf("s3cr3t") + 12;
+  const r = sanitizeAndTruncate(raw, cut, "salt");
+  assert.ok(!r.sanitized.includes("s3cr3t"), r.sanitized);
+  assert.ok(r.redactionsCount >= 1);
+  assert.equal(sanitizeAndTruncate("curto", 100, "salt").truncated, false);
+});
+
+test("legenda do passo vai numa linha só e sem a marcação do título", () => {
+  assert.equal(cleanStepLabel("  troca do id\r\n=== do contrato  "), "troca do id do contrato");
+  assert.equal(cleanStepLabel("a".repeat(300)).length, 120);
+});
+
+import { endpointCoverage, type EndpointRecord } from "../packages/shared/src/index.ts";
+
+test("cobertura do teste conta só endpoints autorizados e funcionais", () => {
+  const base = { caidoProjectId: "p", scheme: "https", host: "api.exemplo.test", port: 443, method: "GET", operationDiscriminator: "", sampleUrl: "", originSource: "history", hitCount: 1, lastSeenAt: "" } as const;
+  const ep = (id: string, extra: Partial<EndpointRecord>): EndpointRecord => ({ ...base, id, normalizedPath: `/${id}`, scopeClass: "authorized", isStaticNoise: false, testStatus: "not_tested", ...extra });
+  const c = endpointCoverage([
+    ep("a", { testStatus: "tested" }),
+    ep("b", { testStatus: "testing" }),
+    ep("c", {}),
+    ep("d", { testStatus: "not_applicable" }),
+    ep("e", { scopeClass: "pending", testStatus: "tested" }),
+    ep("f", { isStaticNoise: true }),
+  ]);
+  assert.deepEqual(c, { tested: 1, testing: 1, total: 3 });
+});

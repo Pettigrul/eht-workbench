@@ -2,7 +2,7 @@
 
 Plugin do Caido para executar e documentar Ethical Hacking Tests (EHT) da Auditoria Interna. O auditor cadastra o alvo, testa, registra evidências, preenche a checklist OWASP, consolida as vulnerabilidades e gera os entregáveis. Tudo isso acontece dentro do Caido, sem sair da ferramenta de teste.
 
-**Versão atual:** 0.4.2 · **Caido homologado:** 0.60.0 no Windows · **Pacote:** [`plugin/dist/plugin_package.zip`](plugin/dist/plugin_package.zip)
+**Versão atual:** 0.4.3 · **Caido homologado:** 0.60.0 no Windows · **Pacote:** [`plugin/dist/plugin_package.zip`](plugin/dist/plugin_package.zip)
 
 ## Objetivo
 
@@ -13,11 +13,11 @@ Substituir o fluxo antigo, em que a planilha de quatro abas era preenchida no fi
 | Área | O que faz |
 |---|---|
 | Alvo e escopo | Identificação do trabalho, hosts, superfícies e perfis de acesso. Sincroniza o escopo declarado com o Caido |
-| Endpoints e fila | Lê o histórico do Caido e monta o inventário. Endpoints dos hosts declarados entram como Autorizado e os demais como Pendente. Importa OpenAPI/Swagger e mantém a fila de requisições para análise |
-| Evidências | Captura requisição e resposta com segredos ocultados (tokens, cookies, senhas, documentos pessoais) |
+| Endpoints e fila | Lê o histórico do Caido e monta o inventário. Endpoints dos hosts declarados entram como Autorizado e os demais como Pendente. Importa OpenAPI/Swagger, marca a situação do teste em cada endpoint ("X de Y testados") e mantém a fila de requisições para análise |
+| Evidências | Captura requisição e resposta com segredos ocultados (tokens, cookies, senhas, documentos pessoais). Várias requisições selecionadas viram uma evidência em cadeia, em passos. A requisição usada fica azul no HTTP History |
 | JavaScript e histórico | Aponta sinks de DOM, `postMessage`, armazenamento local, rotas, parâmetros que merecem teste e mecanismos de sessão. Não guarda valores |
 | Checklist OWASP | 97 itens do WSTG v4.2 em português e 10 itens complementares de API. Situação OK, NOK, N/A ou OOS, com sinais do tráfego por item |
-| Vulnerabilidades | Classificação OWASP Top 10:2025 e API Top 10:2023, CWE, criticidade, CVSS 3.1 calculado pelo vetor e evidências vinculadas |
+| Vulnerabilidades | Classificação OWASP Top 10:2025 e API Top 10:2023, CWE, criticidade, CVSS 3.1 calculado pelo vetor e evidências vinculadas. O Finding marcado no Caido acompanha cada salvamento |
 | Exportação | Planilha Excel de quatro abas, relatório Word editável, relatório HTML e pacote ZIP com checksums. Tudo gerado dentro do Caido |
 | Replay | Abre requisições no Replay e, na barra da sessão, salva na fila ou captura evidência |
 | Transporte | Exporta e importa o trabalho inteiro em um arquivo `.json`, para outro Caido ou como backup |

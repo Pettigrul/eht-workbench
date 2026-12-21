@@ -1,6 +1,6 @@
 # EHT Workbench: manual de uso
 
-Versão do plugin: 0.4.1. Caido homologado: 0.60.0 no Windows.
+Versão do plugin: 0.4.3. Caido homologado: 0.60.0 no Windows.
 
 Este manual descreve o plugin como ele é hoje. Os nomes de abas, botões e campos aparecem aqui com o mesmo texto da tela. Os exemplos usam dados fictícios (`app.exemplo.test`, `api.exemplo.test`).
 
@@ -14,11 +14,10 @@ Este manual descreve o plugin como ele é hoje. Os nomes de abas, botões e camp
 6. [Aba Checklist OWASP](#6-aba-checklist-owasp)
 7. [Aba Vulnerabilidades](#7-aba-vulnerabilidades)
 8. [Aba Exportar](#8-aba-exportar)
-9. [Aba Inteligência](#9-aba-inteligência)
-10. [Aba SYNAPSE](#10-aba-synapse)
-11. [Comandos do menu de contexto e do Replay](#11-comandos-do-menu-de-contexto-e-do-replay)
-12. [Evidências e sanitização](#12-evidências-e-sanitização)
-13. [Perguntas frequentes e problemas comuns](#13-perguntas-frequentes-e-problemas-comuns)
+9. [Aba SYNAPSE](#9-aba-synapse)
+10. [Comandos do menu de contexto e do Replay](#10-comandos-do-menu-de-contexto-e-do-replay)
+11. [Evidências e sanitização](#11-evidências-e-sanitização)
+12. [Perguntas frequentes e problemas comuns](#12-perguntas-frequentes-e-problemas-comuns)
 
 ---
 
@@ -95,7 +94,7 @@ O topo do plugin mostra:
 | **endpoints** | Endpoints do inventário, sem arquivos estáticos e sem os classificados como Fora de escopo |
 | **vulnerabilidades** | Vulnerabilidades, sem as marcadas como Falso positivo ou Rejeitada |
 
-As abas ficam nesta ordem: **Alvo e escopo**, **Endpoints e fila**, **Checklist OWASP**, **Vulnerabilidades**, **Exportar**, **Inteligência** e **SYNAPSE**. Quando há registros do SYNAPSE sem revisão, a última aba mostra a contagem, por exemplo **SYNAPSE (3 não revisados)**.
+As abas ficam nesta ordem: **Alvo e escopo**, **Endpoints e fila**, **Checklist OWASP**, **Vulnerabilidades**, **Exportar** e **SYNAPSE**. Quando há registros do SYNAPSE sem revisão, a última aba mostra a contagem, por exemplo **SYNAPSE (3 não revisados)**.
 
 Trocar de aba não apaga o que você está digitando. O rascunho de cada aba fica guardado até você salvar ou trocar de projeto.
 
@@ -225,6 +224,7 @@ Os endpoints importados entram com zero ocorrências, como documentados e ainda 
 | **Host** | Um host do inventário, ou **Todos os hosts** |
 | **Classificação de escopo** | Autorizado, Dependência, Fora de escopo ou Pendente |
 | **Origem** | Histórico, Manual, OpenAPI ou JavaScript |
+| **Teste** | Não testado, Em teste, Testado ou Não se aplica |
 | **Ocultar arquivos estáticos (.png, .css, fontes)** | Marcado por padrão |
 
 A tabela mostra até 300 endpoints. Use a busca ou o filtro de host para achar o restante.
@@ -251,6 +251,7 @@ Com **Pelo escopo declarado**, o plugin usa a regra do cadastro do alvo. Um endp
 | **Origem** | Histórico, Manual, OpenAPI ou JavaScript. Com zero ocorrências, aparece ", sem tráfego" |
 | **Hits** | Quantas vezes o endpoint apareceu no histórico |
 | **Escopo** | Seletor para mudar a classificação |
+| **Teste** | Seletor da situação do teste no endpoint |
 | **×** | Remove o endpoint do inventário, sem pedir confirmação |
 
 Classificações de escopo:
@@ -264,11 +265,24 @@ Classificações de escopo:
 
 Uma classificação feita à mão nunca é rebaixada pela sincronização.
 
+#### Situação do teste
+
+A coluna **Teste** registra onde você está em cada endpoint. Todo endpoint começa como **Não testado**. O plugin não muda a situação sozinho.
+
+| Situação | Quando usar |
+|---|---|
+| **Não testado** | Ainda não passou pelos testes |
+| **Em teste** | Você está trabalhando nele |
+| **Testado** | Os testes previstos foram feitos |
+| **Não se aplica** | O endpoint não entra na conta da cobertura, por exemplo uma rota de saúde |
+
+Abaixo do título da seção aparece a cobertura, por exemplo **12 de 30 endpoints autorizados testados, 3 em teste.** A conta usa só endpoints **Autorizado**, sem arquivos estáticos e sem os marcados como **Não se aplica**. A mesma linha sai na aba **Hosts e Endpoints** da planilha, que também ganhou a coluna **Teste**.
+
 ### 5.2 Sub-aba Fila de análise
 
 Título da seção: **Fila de requisições para análise**.
 
-A fila guarda requisições que você quer analisar com calma. Para incluir, use o comando **EHT: Salvar na fila de análise** no HTTP History ou no Replay (seção 11). Uma requisição que já está na fila não é incluída de novo.
+A fila guarda requisições que você quer analisar com calma. Para incluir, use o comando **EHT: Salvar na fila de análise** no HTTP History ou no Replay (seção 10). Uma requisição que já está na fila não é incluída de novo.
 
 A lista mostra método, host, caminho, status HTTP, perfil, quantidade de evidências e a situação:
 
@@ -300,7 +314,7 @@ O painel também lista as evidências já capturadas daquela requisição e diz 
 
 Título da seção: **Evidências materializadas (variante sanitizada)**.
 
-Cada evidência mostra título, perfil, quantidade de trechos ocultados, o início do SHA-256 do texto sanitizado, a legenda e a requisição e a resposta lado a lado.
+Cada evidência mostra título, perfil, quantidade de passos (quando há mais de um), quantidade de trechos ocultados, o início do SHA-256 do texto sanitizado, a legenda e a requisição e a resposta lado a lado. Evidência em cadeia mostra um par por passo, na ordem (seção 11.5).
 
 | Elemento | Uso |
 |---|---|
@@ -308,8 +322,13 @@ Cada evidência mostra título, perfil, quantidade de trechos ocultados, o iníc
 | **Sem vínculo; não sai no relatório** | Aviso de evidência sem vulnerabilidade. Ela não entra no Word nem no HTML |
 | **Vincular a uma vulnerabilidade…** | Seletor para criar o vínculo |
 | **Criar vulnerabilidade com esta evidência** | Abre uma vulnerabilidade nova já vinculada |
-| **Abrir no Replay** | Aparece em evidência capturada do histórico |
+| **Copiar texto sanitizado** | Copia título, legenda e texto sanitizado, para colar num chamado ou e-mail. O original nunca é copiado |
+| **Abrir no Replay** | Aparece em evidência capturada do histórico. Em evidência em cadeia, abre o passo 1 |
 | **Remover** | Apaga a evidência. Fica bloqueado enquanto houver vínculo com item da checklist ou vulnerabilidade |
+
+#### Marcar no HTTP History
+
+A caixa **Marcar no HTTP History as requisições usadas como evidência**, no alto da sub-aba, vem marcada. Com ela marcada, cada requisição que vira evidência fica com a linha azul no HTTP History do Caido. Assim você vê, no lugar onde trabalha, o que já foi documentado. Requisição que já tem cor fica como está, para não trocar uma cor que você pôs à mão. Pelo mesmo motivo, apagar a evidência não tira a cor. A preferência vale para esta instalação do Caido.
 
 #### Evidência manual
 
@@ -318,7 +337,7 @@ Para registrar um trecho que não está no histórico do Caido:
 1. Clique em **Adicionar evidência manual**.
 2. Preencha **Título da evidência**, **Perfil utilizado** e **Legenda / Contexto**.
 3. Cole o texto em **Conteúdo HTTP ou trecho técnico**.
-4. Clique em **Salvar evidência sanitizada**. A prévia abre antes de gravar (seção 12.4).
+4. Clique em **Salvar evidência sanitizada**. A prévia abre antes de gravar (seção 11.4).
 
 ### 5.4 Sub-aba JavaScript
 
@@ -566,6 +585,8 @@ Faixas usadas: abaixo de 4,0 Baixa; de 4,0 a 6,9 Média; de 7,0 a 8,9 Alta; 9,0 
 
 O finding nativo é criado uma vez só. Ele leva a classificação OWASP, o CWE e a descrição técnica.
 
+Depois de marcada, a vulnerabilidade segue em dia no Caido. Cada vez que você salva, o Finding recebe o título e a descrição atuais. Uma vulnerabilidade com situação **Falso positivo** ou **Rejeitada** fica oculta na página Findings do Caido. Ao excluir a vulnerabilidade no plugin, o Finding fica oculto, e não apagado. Se o Finding tiver sido apagado no Caido, o plugin avisa uma vez e segue sem ele. Alterações feitas pelo SYNAPSE não atualizam o Finding. Elas chegam ao Caido na próxima vez que você salvar a vulnerabilidade.
+
 ### 7.6 Edição pendente, edição concorrente e SYNAPSE
 
 - A marca **Alterações não salvas** aparece no título enquanto houver edição pendente.
@@ -710,18 +731,7 @@ Para continuar em outra máquina: exporte aqui, abra ou crie um projeto no outro
 
 ---
 
-## 9. Aba Inteligência
-
-A aba está reservada para dados de fora do Caido. As duas seções aparecem como **Em estudo** e ainda não têm função.
-
-| Seção | Plano |
-|---|---|
-| **ASM (gestão da superfície de ataque)** | Ativos já conhecidos do sistema, para comparar com o que o Caido viu e com o escopo declarado |
-| **CMDB (cadastro da aplicação)** | Dados do sistema, para preencher o cadastro do alvo |
-
----
-
-## 10. Aba SYNAPSE
+## 9. Aba SYNAPSE
 
 Na operação direta, o SYNAPSE grava no projeto durante a investigação. Ele pode:
 
@@ -742,7 +752,7 @@ Regras que o plugin aplica:
 | Tudo fica marcado | O que o SYNAPSE grava fica com a marca SYNAPSE e não revisado até você salvar ou marcar como revisado |
 | Tudo fica registrado | Cada pedido, atendido ou recusado, vira uma linha no histórico |
 
-### 10.1 Chave por projeto
+### 9.1 Chave por projeto
 
 **Permitir que o SYNAPSE altere este projeto** vem desligada.
 
@@ -750,7 +760,7 @@ Regras que o plugin aplica:
 - A chave vale só para o projeto atual. Ela evita gravação no projeto errado.
 - A chave não é controle de acesso. Ela não impede quem tem o token do Caido de chamar o plugin.
 
-### 10.2 Histórico
+### 9.2 Histórico
 
 A seção **O que o SYNAPSE fez neste projeto** lista cada pedido. O histórico só cresce. Desfazer grava uma linha nova.
 
@@ -765,7 +775,7 @@ A seção **O que o SYNAPSE fez neste projeto** lista cada pedido. O histórico 
 
 Filtros: **Todas as execuções** ou uma execução específica, e **Mostrar tudo**, **Só o que foi gravado** ou **Só recusas**.
 
-### 10.3 Revisão
+### 9.3 Revisão
 
 Há três formas de revisar o que o SYNAPSE gravou:
 
@@ -777,7 +787,7 @@ A marca de revisado diz que você conferiu o conteúdo. Ela vale só para a vers
 
 Use o filtro **Quem preencheu** da checklist para achar os itens pendentes de revisão.
 
-### 10.4 Desfazer
+### 9.4 Desfazer
 
 **Desfazer** volta o valor anterior. Só funciona se o registro ainda está como o SYNAPSE deixou.
 
@@ -794,37 +804,37 @@ Use o filtro **Quem preencheu** da checklist para achar os itens pendentes de re
 
 ---
 
-## 11. Comandos do menu de contexto e do Replay
+## 10. Comandos do menu de contexto e do Replay
 
-### 11.1 Menu de contexto
+### 10.1 Menu de contexto
 
 Os dois comandos aparecem no grupo **EHT Workbench**, ao clicar com o botão direito numa linha do HTTP History, no painel da requisição ou no painel da resposta.
 
 | Comando | O que faz |
 |---|---|
 | **EHT: Salvar na fila de análise** | Inclui as requisições selecionadas na fila. Aceita várias de uma vez, até 100 por comando. Requisição já presente não é repetida |
-| **EHT: Capturar evidência sanitizada** | Abre a prévia da evidência sanitizada com requisição e resposta. Com várias selecionadas, usa a primeira |
+| **EHT: Capturar evidência sanitizada** | Abre a prévia da evidência sanitizada com requisição e resposta. Com várias selecionadas, monta uma evidência em cadeia (seção 11.5) |
 
-### 11.2 Barra do Replay
+### 10.2 Barra do Replay
 
 Na barra da sessão do Replay há dois botões com os mesmos comandos: lista (salvar na fila) e câmera (capturar evidência).
 
 - Eles valem para a requisição já enviada que está na tela, com a resposta.
 - Rascunho ainda não enviado não está no histórico. Envie a requisição antes.
 
-### 11.3 Visualização EHT da resposta
+### 10.3 Visualização EHT da resposta
 
 No HTTP History e no Replay, o painel da resposta ganha a visualização **EHT**. Ela mostra a **Prévia sanitizada de evidência (EHT)**: os primeiros 6.000 caracteres da resposta, já sanitizados, com o status HTTP e a contagem de dados ocultados. Use para conferir o que sairia numa evidência antes de capturar.
 
-### 11.4 Abrir no Replay
+### 10.4 Abrir no Replay
 
 O botão **Abrir no Replay** aparece na fila, nas evidências capturadas do histórico e nas vulnerabilidades com evidência vinculada. Ele cria uma sessão nova no Replay com a requisição e leva você até ela.
 
 ---
 
-## 12. Evidências e sanitização
+## 11. Evidências e sanitização
 
-### 12.1 Como a evidência é guardada
+### 11.1 Como a evidência é guardada
 
 | Versão | Onde fica |
 |---|---|
@@ -834,7 +844,7 @@ O botão **Abrir no Replay** aparece na fila, nas evidências capturadas do hist
 
 A captura junta requisição e resposta. Texto acima de 64.000 caracteres é cortado, e o corte fica marcado no fim com `[TRUNCADO: ...]`.
 
-### 12.2 O que é ocultado automaticamente
+### 11.2 O que é ocultado automaticamente
 
 Cada trecho ocultado vira um marcador no formato `[OCULTADO:TIPO:xxxxxx]`. O código final é sempre o mesmo para o mesmo valor dentro do projeto. Assim dá para ver que dois trechos tinham o mesmo valor sem expor o valor.
 
@@ -852,7 +862,7 @@ Cada trecho ocultado vira um marcador no formato `[OCULTADO:TIPO:xxxxxx]`. O có
 | CPF e CNPJ | Só números com dígito verificador válido |
 | Cartão | Números com bandeira conhecida e dígito verificador válido |
 
-### 12.3 O que não é ocultado
+### 11.3 O que não é ocultado
 
 A sanitização não reconhece tudo. Revise o texto antes de salvar. Ficam visíveis, entre outros:
 
@@ -862,7 +872,7 @@ A sanitização não reconhece tudo. Revise o texto antes de salvar. Ficam visí
 - hosts e IPs internos;
 - dados em campos com nome comum, como `nome` ou `descricao`.
 
-### 12.4 A prévia antes de salvar
+### 11.4 A prévia antes de salvar
 
 Toda captura abre a janela **Prévia da evidência sanitizada**. Nada é gravado antes de você confirmar.
 
@@ -875,13 +885,39 @@ Toda captura abre a janela **Prévia da evidência sanitizada**. Nada é gravado
 | **Cancelar** | Fecha sem gravar |
 | **Salvar evidência** | Grava a evidência |
 
+O título e a legenda também passam pelo sanitizador ao salvar. Um caminho com e-mail ou CPF não fica em claro só porque está no título. Quando a captura passa do limite de tamanho, o plugin sanitiza o texto inteiro antes de cortar, para o corte não partir um segredo no meio.
+
 Na captura do histórico, você pode editar o texto para ocultar mais. Ao salvar, o texto editado passa de novo pelo sanitizador. Texto vazio é recusado.
 
 Na evidência manual, o texto da prévia é só de leitura. Para mudar, feche a prévia e edite o texto original.
 
+### 11.5 Evidência em cadeia
+
+Algumas provas só fazem sentido em sequência. Por exemplo: login como perfil A, leitura do id de um contrato e a mesma leitura feita com o perfil B. Para guardar a sequência como uma evidência só:
+
+1. No HTTP History, selecione as requisições da sequência, até 10. Envios feitos no Replay também aparecem no HTTP History.
+2. Use **EHT: Capturar evidência sanitizada** no menu de contexto.
+3. A prévia mostra um bloco por passo, na ordem em que as requisições aconteceram, e não na ordem em que você clicou.
+4. Em cada passo, escreva uma legenda curta, como "login como perfil A". Pode editar o texto para ocultar mais e usar **Remover passo** para tirar uma requisição que entrou por engano.
+5. Clique em **Salvar evidência**.
+
+A evidência fica com o título sugerido **Sequência de N requisições em host**, que você pode trocar. Se você remover passos sem mexer no título, a contagem do título acompanha. Cada passo passa pelo sanitizador em separado, e a legenda também. O mesmo token ou cookie recebe o mesmo marcador em todos os passos, então dá para ver que a sessão é a mesma sem expor o valor.
+
+Nos entregáveis:
+
+| Onde | Como aparece |
+|---|---|
+| **Sub-aba Evidências sanitizadas** | Um par de requisição e resposta por passo, com **Passo 1 de 3** e a legenda |
+| **Fila de análise** | A evidência aparece em cada requisição da sequência que estiver na fila |
+| **Word** | Um bloco por passo. Passo muito longo sai cortado, com a indicação de que o texto inteiro está no pacote |
+| **HTML** | Um bloco por passo, com o texto inteiro |
+| **Pacote de revisão** | O arquivo da evidência lista as requisições do Caido na ordem dos passos |
+
+Com uma requisição só selecionada, a captura funciona como sempre.
+
 ---
 
-## 13. Perguntas frequentes e problemas comuns
+## 12. Perguntas frequentes e problemas comuns
 
 ### A tela mostra "Selecione um projeto no Caido"
 

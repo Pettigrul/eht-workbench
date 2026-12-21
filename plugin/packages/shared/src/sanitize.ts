@@ -264,6 +264,27 @@ export function truncateWithMarker(text: string, maxChars: number): { text: stri
   };
 }
 
+// Sanitiza antes de cortar. Cortar primeiro pode partir um valor sensível no meio, e o pedaço
+// que sobra já não casa com a regra que o ocultaria. O texto bruto é limitado a quatro vezes o
+// tamanho final só para não passar megabytes pelo sanitizador.
+export function sanitizeAndTruncate(
+  raw: string,
+  maxChars: number,
+  salt: string,
+): SanitizeResult & { truncated: boolean } {
+  const preLimit = maxChars * 4;
+  const pre = raw.length > preLimit ? raw.slice(0, preLimit) : raw;
+  const r = sanitizeHttpText(pre, salt);
+  if (r.sanitized.length <= maxChars && pre.length === raw.length) return { ...r, truncated: false };
+  const keep = Math.min(maxChars, r.sanitized.length);
+  const omitted = r.sanitized.length - keep + (raw.length - pre.length);
+  return {
+    ...r,
+    sanitized: `${r.sanitized.slice(0, keep)}\r\n[TRUNCADO: ${omitted} ${omitted === 1 ? "caractere omitido" : "caracteres omitidos"} da captura]`,
+    truncated: true,
+  };
+}
+
 // Proteção contra formula injection em planilhas Excel/CSV.
 export function sanitizeSpreadsheetCell(value: string): string {
   if (value.length === 0) return value;

@@ -21,6 +21,7 @@ import {
   joinHttpPair,
   normalizeExecution,
   parseCvss31,
+  sanitizeAndTruncate,
   sanitizeHttpText,
   truncateWithMarker,
   type ChecklistExecution,
@@ -667,7 +668,7 @@ export function agentAddEvidence(deps: AgentDeps, input: AgentEvidenceInput, rem
       const eng = await engagementInfo(db, projectId);
       if (!eng || !eng.roles.includes(profileName)) return refusal(`Perfil desconhecido no cadastro do alvo: ${profileName}.`, "evidence", "", e.title ?? "");
     }
-    let raw: string;
+    let full: string;
     let title: string;
     let originType: EvidenceRecord["originType"];
     let caidoRequestId: string | null = null;
@@ -675,26 +676,30 @@ export function agentAddEvidence(deps: AgentDeps, input: AgentEvidenceInput, rem
     if (e.source === "caido_request") {
       const req = await deps.readRequest(e.caidoRequestId);
       if (!req) return refusal(`Requisição não encontrada no histórico do Caido deste projeto: ${e.caidoRequestId}.`, "evidence", "", e.title ?? "");
-      raw = truncateWithMarker(req.raw, EVIDENCE_MAX_CHARS).text;
+      full = req.raw;
       title = (e.title ?? "").trim() || `${req.method} ${req.host}${req.path}`;
       originType = "caido_http";
       caidoRequestId = e.caidoRequestId;
     } else {
-      raw = truncateWithMarker(e.text, EVIDENCE_MAX_CHARS).text;
+      full = e.text;
       title = e.title.trim();
       originType = "manual";
       textOrigin = e.textOrigin;
     }
     if (!title) return refusal("O título da evidência ficou vazio depois da limpeza do texto.", "evidence");
-    if (!raw.trim()) return refusal("O texto da evidência ficou vazio.", "evidence", "", title);
-    const { sanitized, redactionsCount } = sanitizeHttpText(raw, projectId);
+    if (!full.trim()) return refusal("O texto da evidência ficou vazio.", "evidence", "", title);
+    // Sanitiza antes de cortar, para o corte não partir um segredo no meio.
+    const raw = truncateWithMarker(full, EVIDENCE_MAX_CHARS).text;
+    const { sanitized, redactionsCount } = sanitizeAndTruncate(full, EVIDENCE_MAX_CHARS, projectId);
+    title = sanitizeHttpText(title, projectId).sanitized;
     const record: EvidenceRecord = {
       id: deps.newId("ev"),
       caidoProjectId: projectId,
       title,
-      caption: (e.caption ?? "").trim(),
+      caption: sanitizeHttpText((e.caption ?? "").trim(), projectId).sanitized,
       originType,
       caidoRequestId,
+      caidoRequestIds: caidoRequestId ? [caidoRequestId] : [],
       profileName,
       sanitizedText: sanitized,
       sanitizedSha256: crypto.createHash("sha256").update(sanitized).digest("hex"),
@@ -706,9 +711,9 @@ export function agentAddEvidence(deps: AgentDeps, input: AgentEvidenceInput, rem
     await (
       await db.prepare(`
         INSERT INTO evidences (
-          id, caido_project_id, title, caption, origin_type, caido_request_id, profile_name, raw_text,
+          id, caido_project_id, title, caption, origin_type, caido_request_id, caido_request_ids_json, profile_name, raw_text,
           sanitized_text, sanitized_sha256, redactions_count, captured_by, captured_at, agent_origin
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synapse');
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synapse');
       `)
     ).run(
       record.id,
@@ -717,6 +722,7 @@ export function agentAddEvidence(deps: AgentDeps, input: AgentEvidenceInput, rem
       record.caption,
       record.originType,
       record.caidoRequestId,
+      JSON.stringify(record.caidoRequestIds),
       record.profileName,
       raw,
       record.sanitizedText,

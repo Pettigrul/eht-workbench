@@ -14,12 +14,11 @@ import TabChecklist from "../components/TabChecklist.vue";
 import TabEngagement from "../components/TabEngagement.vue";
 import TabExport from "../components/TabExport.vue";
 import TabFindings from "../components/TabFindings.vue";
-import TabIntelligence from "../components/TabIntelligence.vue";
 import TabSurfaceQueue from "../components/TabSurfaceQueue.vue";
 import TabSynapse from "../components/TabSynapse.vue";
 import { useSDK } from "../plugins/sdk.ts";
 
-type ActiveTab = "engagement" | "intelligence" | "surface" | "checklist" | "findings" | "export" | "synapse";
+type ActiveTab = "engagement" | "surface" | "checklist" | "findings" | "export" | "synapse";
 
 const sdk = useSDK();
 const activeTab = ref<ActiveTab>("engagement");
@@ -177,9 +176,6 @@ onUnmounted(() => {
         <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'export' }" @click="activeTab = 'export'">
           Exportar
         </button>
-        <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'intelligence' }" @click="activeTab = 'intelligence'">
-          Inteligência
-        </button>
         <button class="eht-tab" :class="{ 'eht-tab--active': activeTab === 'synapse' }" @click="activeTab = 'synapse'">
           SYNAPSE<template v-if="pendingReviewCount > 0"> ({{ pendingReviewCount }} {{ pendingReviewCount === 1 ? "não revisado" : "não revisados" }})</template>
         </button>
@@ -208,7 +204,6 @@ onUnmounted(() => {
             @dirty="(v: boolean) => (engagementDirty = v)"
           />
 
-          <TabIntelligence v-else-if="activeTab === 'intelligence'" />
 
           <TabSurfaceQueue
             v-else-if="activeTab === 'surface'"

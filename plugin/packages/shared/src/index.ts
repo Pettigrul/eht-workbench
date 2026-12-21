@@ -16,9 +16,10 @@ export * from "./jsextract.ts";
 export * from "./assist.ts";
 export * from "./passive.ts";
 export * from "./cvss.ts";
+export * from "./evidenceSteps.ts";
 
 // Versão do plugin; acompanha caido.config.ts.
-export const PLUGIN_VERSION = "0.4.2";
+export const PLUGIN_VERSION = "0.4.3";
 
 export type Result<T> = { kind: "Ok"; value: T } | { kind: "Error"; error: string };
 export const ok = <T>(value: T): Result<T> => ({ kind: "Ok", value });
@@ -205,6 +206,10 @@ export type Engagement = z.infer<typeof EngagementSchema>;
 export const ScopeClassSchema = z.enum(["authorized", "dependency", "excluded", "pending"]);
 export type ScopeClass = z.infer<typeof ScopeClassSchema>;
 
+// Situação do teste em cada endpoint. É o que o auditor marca; o plugin não deduz.
+export const EndpointTestStatusSchema = z.enum(["not_tested", "testing", "tested", "not_applicable"]);
+export type EndpointTestStatus = z.infer<typeof EndpointTestStatusSchema>;
+
 export const EndpointRecordSchema = z.object({
   id: z.string(),
   caidoProjectId: z.string(),
@@ -221,8 +226,26 @@ export const EndpointRecordSchema = z.object({
   isStaticNoise: z.boolean(),
   hitCount: z.number(),
   lastSeenAt: z.string(),
+  testStatus: EndpointTestStatusSchema.default("not_tested"),
 });
 export type EndpointRecord = z.infer<typeof EndpointRecordSchema>;
+
+export const ENDPOINT_TEST_LABELS: Record<EndpointTestStatus, string> = {
+  not_tested: "Não testado",
+  testing: "Em teste",
+  tested: "Testado",
+  not_applicable: "Não se aplica",
+};
+
+// Cobertura do teste: conta só endpoints autorizados e funcionais. "Não se aplica" sai da conta.
+export function endpointCoverage(endpoints: EndpointRecord[]): { tested: number; testing: number; total: number } {
+  const counted = endpoints.filter((e) => e.scopeClass === "authorized" && !e.isStaticNoise && e.testStatus !== "not_applicable");
+  return {
+    tested: counted.filter((e) => e.testStatus === "tested").length,
+    testing: counted.filter((e) => e.testStatus === "testing").length,
+    total: counted.length,
+  };
+}
 
 export const QueueStatusSchema = z.enum(["queued", "in_analysis", "analyzed", "archived"]);
 export type QueueStatus = z.infer<typeof QueueStatusSchema>;
@@ -249,6 +272,8 @@ export const EvidenceRecordSchema = z.object({
   caption: z.string(),
   originType: z.enum(["caido_http", "manual"]),
   caidoRequestId: z.string().nullable(),
+  // Todas as requisições da evidência, na ordem dos passos. A primeira é a de caidoRequestId.
+  caidoRequestIds: z.array(z.string()).default([]),
   profileName: z.string(),
   sanitizedText: z.string(),
   sanitizedSha256: z.string(),
@@ -312,6 +337,23 @@ export type Criticality = z.infer<typeof CriticalitySchema>;
 export const FindingStatusSchema = z.enum(["Rascunho", "Confirmada", "Falso positivo", "Rejeitada"]);
 export type FindingStatus = z.infer<typeof FindingStatusSchema>;
 
+// Texto do Finding nativo do Caido. Usado ao criar e a cada vez que a vulnerabilidade é salva,
+// para os dois lados dizerem a mesma coisa. Falso positivo e rejeitada ficam ocultos no Caido.
+export function caidoFindingText(f: {
+  criticality: string;
+  title: string;
+  owaspClassification: string;
+  cwe: string;
+  description: string;
+  status?: string;
+}): { title: string; description: string; hidden: boolean } {
+  return {
+    title: `[${f.criticality}] ${f.title}`,
+    description: `${f.owaspClassification} · ${f.cwe}\n\n${f.description}`,
+    hidden: f.status === "Falso positivo" || f.status === "Rejeitada",
+  };
+}
+
 export const FindingRecordSchema = z.object({
   id: z.string(),
   caidoProjectId: z.string(),
@@ -347,7 +389,7 @@ export const SyncStatusSchema = z.object({
 });
 export type SyncStatus = z.infer<typeof SyncStatusSchema>;
 
-export const SNAPSHOT_SCHEMA_VERSION = "1.3";
+export const SNAPSHOT_SCHEMA_VERSION = "1.4";
 
 export const WorkspaceSnapshotSchema = z.object({
   schemaVersion: z.string(),
@@ -382,6 +424,15 @@ export type SyncSurfaceResult = {
 export type EvidencePreview = {
   suggestedTitle: string;
   sanitizedText: string;
+  redactionsCount: number;
+  byKind: Record<string, number>;
+  truncated: boolean;
+};
+
+// Prévia de uma evidência em cadeia: um passo por requisição, na ordem em que aconteceram.
+export type EvidenceChainPreview = {
+  suggestedTitle: string;
+  steps: Array<{ requestId: string; label: string; sanitizedText: string; truncated: boolean }>;
   redactionsCount: number;
   byKind: Record<string, number>;
   truncated: boolean;
@@ -735,6 +786,7 @@ export type API = {
   syncSurfaceFromHistory: (options?: { maxPages?: number; restart?: boolean }) => Promise<Result<SyncSurfaceResult>>;
   addManualEndpoint: (input: { method: string; host: string; path: string; scheme?: string; scopeClass?: ScopeClass }) => Promise<Result<EndpointRecord>>;
   updateEndpointScope: (endpointId: string, scopeClass: ScopeClass) => Promise<Result<boolean>>;
+  updateEndpointTestStatus: (endpointId: string, testStatus: EndpointTestStatus) => Promise<Result<boolean>>;
   deleteEndpoint: (endpointId: string) => Promise<Result<boolean>>;
   addRequestsToQueue: (requestIds: string[]) => Promise<Result<{ added: number }>>;
   updateQueueItem: (input: { id: string; queueStatus: QueueStatus; profileName: string; notes: string }) => Promise<Result<boolean>>;
@@ -748,6 +800,14 @@ export type API = {
     caption?: string;
     profileName?: string;
     reviewedText?: string;
+  }) => Promise<Result<EvidenceRecord>>;
+  previewEvidenceChain: (requestIds: string[]) => Promise<Result<EvidenceChainPreview>>;
+  captureEvidenceChain: (input: {
+    requestIds: string[];
+    title?: string;
+    caption?: string;
+    profileName?: string;
+    steps?: Array<{ label: string; reviewedText: string }>;
   }) => Promise<Result<EvidenceRecord>>;
   addManualEvidence: (input: { title: string; caption: string; profileName: string; rawText: string }) => Promise<Result<EvidenceRecord>>;
   deleteEvidence: (id: string) => Promise<Result<boolean>>;

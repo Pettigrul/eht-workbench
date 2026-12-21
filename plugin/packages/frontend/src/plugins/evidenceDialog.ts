@@ -6,6 +6,7 @@ import EvidencePreviewDialog from "../views/EvidencePreviewDialog.vue";
 
 export type EvidenceDialogInput =
   | { mode: "request"; requestId: string; title?: string; caption?: string; profileName?: string }
+  | { mode: "chain"; requestIds: string[]; title?: string; caption?: string; profileName?: string }
   | { mode: "manual"; rawText: string; title: string; caption?: string; profileName?: string };
 
 // Abre a prévia sanitizada. Nada é salvo antes de o auditor confirmar na janela.

@@ -14,6 +14,7 @@ import {
 import AgentReviewNote from "./AgentReviewNote.vue";
 import { useDirty } from "../composables/useDirty.ts";
 import { openInReplay } from "../plugins/replay.ts";
+import { syncCaidoFinding } from "../plugins/caidoSync.ts";
 import { useSDK } from "../plugins/sdk.ts";
 
 const props = defineProps<{
@@ -214,6 +215,7 @@ async function save(): Promise<boolean> {
     const payload: FindingRecord = JSON.parse(JSON.stringify(form));
     const res = await sdk.backend.saveFinding(payload);
     if (res.kind === "Ok") {
+      void syncCaidoFinding(sdk, res.value);
       selectedId.value = res.value.id;
       Object.assign(form, res.value);
       markClean();
@@ -230,8 +232,11 @@ async function save(): Promise<boolean> {
 
 async function removeCurrent(): Promise<void> {
   if (!form.id) return;
+  const before: FindingRecord = JSON.parse(JSON.stringify(form));
   const res = await sdk.backend.deleteFinding(form.id);
   if (res.kind === "Ok") {
+    // O Finding do Caido não é apagado, só ocultado: fica o registro de que existiu.
+    void syncCaidoFinding(sdk, before, true);
     startNewFinding();
     sdk.window.showToast("Vulnerabilidade removida.", { variant: "info" });
     emit("refresh");
@@ -280,6 +285,10 @@ async function pushToNativeFindings(): Promise<void> {
     const res = await sdk.backend.createNativeCaidoFinding(form.id, firstLinkedRequestId.value);
     if (res.kind === "Ok") {
       form.caidoFindingId = res.value.caidoFindingId;
+      // Criado já como falso positivo ou rejeitada, o Finding nasce oculto.
+      if (form.status === "Falso positivo" || form.status === "Rejeitada") {
+        void syncCaidoFinding(sdk, JSON.parse(JSON.stringify(form)) as FindingRecord);
+      }
       sdk.window.showToast("Referência registrada nos Findings nativos do Caido.", { variant: "success" });
       emit("refresh");
     } else {

@@ -1,7 +1,7 @@
 # R15 — Plugins do Caido, extensões do Burp e plataformas de pentest: o que vale trazer para o EHT Workbench
 
 **Data:** 21/12/2026
-**Versão de referência do plugin:** 0.4.2
+**Versão de referência do plugin:** 0.4.2 (decisão da seção 8 aplicada na 0.4.3)
 **Escopo:** pesquisa de funcionalidades. Nenhum código foi alterado. Esta é a síntese. Os levantamentos completos, com link para cada afirmação, estão nos anexos:
 
 - [A — Plugins do Caido](R15-anexos/A-plugins-caido.md): os 91 plugins da loja, com autor, licença e função, e análise dos relevantes;
@@ -157,3 +157,34 @@ Conteúdo OWASP é CC BY-SA 4.0: o catálogo derivado precisa manter atribuiçã
 - A popularidade da BApp Store não tem método publicado e só serve para comparar extensões entre si.
 - O processo interno da auditoria (SLA, revisores, modelo de relatório) não foi levantado e muda a ordem de algumas ideias.
 - A ordem da seção 4 é julgamento desta pesquisa e precisa da sua validação.
+
+## 8. Decisão de 21/12/2026: o que entrou
+
+O responsável não quer o plugin cheio de funções que o Caido ou outros plugins já têm. Ficou este critério. Uma ideia só entra se:
+
+1. o auditor a usa em todo EHT, e não só de vez em quando;
+2. ela serve à evidência ou ao entregável;
+3. não cria aba nem tela nova, só uma coluna, um botão ou um comportamento numa tela que existe.
+
+Entraram na 0.4.3:
+
+| Ideia | Onde ficou |
+|---|---|
+| Evidência de fluxo (ideia 16, parte "desde aqui") | Várias requisições selecionadas viram uma evidência em cadeia, com passos numerados e legenda por passo |
+| Situação por endpoint e cobertura (3.2) | Coluna **Teste** na tabela de endpoints e contagem "X de Y testados" |
+| Findings nos dois sentidos (3.1), só a ida | O Finding marcado acompanha cada salvamento e fica oculto em falso positivo, rejeitada ou exclusão |
+| Cor no HTTP History (3.1) | Requisição usada como evidência fica azul. Pode desligar |
+| Copiar evidência sanitizada (3.1) | Botão em cada evidência |
+
+A aba Inteligência saiu pelo mesmo critério. Ela volta quando houver formato para importar ASM e CMDB.
+
+Ficaram fora:
+
+| Ideias | Motivo |
+|---|---|
+| Caixa de entrada de Findings, filtros `eht-`, paleta de comandos e atalhos | O Caido já tem essas telas |
+| Parâmetros refletidos, CSP fraca, bibliotecas JS vulneráveis, busca no histórico | Plugins como CSP Auditor e RetireJS, e a busca do próprio Caido, já fazem isso |
+| Reteste, trilha de ações, versões do relatório, ASVS 5.0 e CVSS 4.0 | Só entram se o processo da auditoria pedir |
+| Importação de Postman, HAR e WSDL, canário | Uso eventual |
+
+Em aberto: a biblioteca de modelos de vulnerabilidade, que seria um seletor "a partir de modelo" no formulário que já existe. Depende de onde guardar os modelos (seção 3.4).

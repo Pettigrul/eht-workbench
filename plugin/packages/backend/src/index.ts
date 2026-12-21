@@ -13,6 +13,9 @@ import {
   WorkspaceSnapshotSchema,
   buildEndpointKey,
   hostInDeclaredScope,
+  EVIDENCE_MAX_STEPS,
+  caidoFindingText,
+  joinEvidenceSteps,
   joinHttpPair,
   parseHostInput,
   splitHttpPair,
@@ -20,9 +23,13 @@ import {
   err,
   normalizeExecution,
   ok,
+  sanitizeAndTruncate,
   sanitizeHttpText,
   truncateWithMarker,
   type ChecklistExecution,
+  type EvidenceChainPreview,
+  type EndpointTestStatus,
+  EndpointTestStatusSchema,
   type EvidencePreview,
   type ImportInspection,
   type EndpointRecord,
@@ -83,16 +90,19 @@ function makeId(prefix: string): string {
 const EVIDENCE_MAX_CHARS = 64_000;
 const IMPORT_MAX_CHARS = 50_000_000;
 
-// Monta o texto bruto da evidência (requisição e resposta), já com o marcador de corte.
-function buildEvidenceRaw(pair: { request: { getRaw: () => { toText: () => string } }; response?: { getRaw: () => { toText: () => string } } | null }): {
-  raw: string;
-  truncated: boolean;
-} {
+// Monta o texto bruto da evidência (requisição e resposta), inteiro. Quem chama sanitiza antes
+// de cortar (sanitizeAndTruncate); o original guardado no banco local é cortado à parte.
+function buildEvidenceRaw(pair: { request: { getRaw: () => { toText: () => string } }; response?: { getRaw: () => { toText: () => string } } | null }): string {
   const reqRaw = pair.request.getRaw().toText();
   const respRaw = pair.response ? pair.response.getRaw().toText() : "(Sem resposta registrada)";
-  const combined = joinHttpPair(reqRaw, respRaw);
-  const t = truncateWithMarker(combined, EVIDENCE_MAX_CHARS);
-  return { raw: t.text, truncated: t.truncated };
+  return joinHttpPair(reqRaw, respRaw);
+}
+
+// Título, legenda e rótulo de passo saem do plugin junto com a evidência. Um caminho com e-mail
+// ou CPF não pode passar em claro só porque está no título.
+function cleanLine(text: string, projectId: string): { text: string; redactions: number } {
+  const r = sanitizeHttpText(text, projectId);
+  return { text: r.sanitized, redactions: r.redactionsCount };
 }
 
 // Lista os itens que apontam para uma evidência. Usado para impedir exclusão com vínculo.
@@ -109,6 +119,46 @@ async function evidenceReferences(sdk: BackendSDK, projectId: string, evidenceId
   ).all<{ title: string }>(projectId, needle);
   for (const r of fRows) refs.push(`vulnerabilidade "${String(r.title)}"`);
   return refs;
+}
+
+// Grava a evidência. O texto original fica só no banco local; o sanitizado é o que sai do plugin.
+async function insertEvidence(sdk: BackendSDK, record: EvidenceRecord, raw: string): Promise<void> {
+  const db = await getDb(sdk);
+  await withSerializedWrite(async () => {
+    const stmt = await db.prepare(`
+      INSERT INTO evidences (
+        id, caido_project_id, title, caption, origin_type, caido_request_id, caido_request_ids_json,
+        profile_name, raw_text, sanitized_text, sanitized_sha256, redactions_count,
+        captured_by, captured_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    `);
+    await stmt.run(
+      record.id,
+      record.caidoProjectId,
+      record.title,
+      record.caption,
+      record.originType,
+      record.caidoRequestId,
+      JSON.stringify(record.caidoRequestIds),
+      record.profileName,
+      raw,
+      record.sanitizedText,
+      record.sanitizedSha256,
+      record.redactionsCount,
+      record.capturedBy,
+      record.capturedAt,
+    );
+  });
+}
+
+// Cada passo da cadeia cabe numa fatia do limite total. Um ou dois passos ficam com o limite inteiro.
+function chainStepLimit(steps: number): number {
+  return Math.min(EVIDENCE_MAX_CHARS, Math.floor((EVIDENCE_MAX_CHARS * 2) / Math.max(1, steps)));
+}
+
+// Junta as contagens por tipo de dado ocultado de vários passos.
+function addKinds(into: Record<string, number>, from: Record<string, number>): void {
+  for (const [k, n] of Object.entries(from)) into[k] = (into[k] ?? 0) + n;
 }
 
 export async function init(sdk: BackendSDK): Promise<void> {
@@ -442,6 +492,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
       isStaticNoise: key.isStaticNoise,
       hitCount: 1,
       lastSeenAt: nowIso,
+      testStatus: "not_tested",
     };
     const db = await getDb(sdk);
     await withSerializedWrite(async () => {
@@ -622,6 +673,18 @@ export async function init(sdk: BackendSDK): Promise<void> {
     return ok(true);
   });
 
+  sdk.api.register("updateEndpointTestStatus", async (_sdk, endpointId: string, testStatus: EndpointTestStatus): Promise<Result<boolean>> => {
+    if (!activeProjectId) return err("Nenhum projeto ativo.");
+    const parsed = EndpointTestStatusSchema.safeParse(testStatus);
+    if (!parsed.success) return err("Situação de teste inválida.");
+    const db = await getDb(sdk);
+    await withSerializedWrite(async () => {
+      const stmt = await db.prepare("UPDATE endpoints SET test_status = ? WHERE id = ? AND caido_project_id = ?;");
+      await stmt.run(parsed.data, endpointId, activeProjectId!);
+    });
+    return ok(true);
+  });
+
   sdk.api.register("deleteEndpoint", async (_sdk, endpointId: string): Promise<Result<boolean>> => {
     if (!activeProjectId) return err("Nenhum projeto ativo.");
     const db = await getDb(sdk);
@@ -705,24 +768,22 @@ export async function init(sdk: BackendSDK): Promise<void> {
 
   sdk.api.register("previewSanitization", async (_sdk, rawText: string): Promise<Result<EvidencePreview>> => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
-    const t = truncateWithMarker(String(rawText ?? ""), EVIDENCE_MAX_CHARS);
-    const r = sanitizeHttpText(t.text, activeProjectId);
-    return ok({ suggestedTitle: "", sanitizedText: r.sanitized, redactionsCount: r.redactionsCount, byKind: r.byKind, truncated: t.truncated });
+    const r = sanitizeAndTruncate(String(rawText ?? ""), EVIDENCE_MAX_CHARS, activeProjectId);
+    return ok({ suggestedTitle: "", sanitizedText: r.sanitized, redactionsCount: r.redactionsCount, byKind: r.byKind, truncated: r.truncated });
   });
 
   sdk.api.register("previewEvidenceFromRequest", async (_sdk, requestId: string): Promise<Result<EvidencePreview>> => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
     const pair = await sdk.requests.get(requestId);
     if (!pair) return err("Requisição não encontrada no histórico atual do Caido.");
-    const { raw, truncated } = buildEvidenceRaw(pair);
-    const r = sanitizeHttpText(raw, activeProjectId);
+    const r = sanitizeAndTruncate(buildEvidenceRaw(pair), EVIDENCE_MAX_CHARS, activeProjectId);
     const req = pair.request;
     return ok({
-      suggestedTitle: `${req.getMethod()} ${req.getHost()}${req.getPath()}`,
+      suggestedTitle: cleanLine(`${req.getMethod()} ${req.getHost()}${req.getPath()}`, activeProjectId).text,
       sanitizedText: r.sanitized,
       redactionsCount: r.redactionsCount,
       byKind: r.byKind,
-      truncated,
+      truncated: r.truncated,
     });
   });
 
@@ -733,8 +794,9 @@ export async function init(sdk: BackendSDK): Promise<void> {
     if (!pair) return err("Requisição não encontrada no histórico atual do Caido.");
 
     const req = pair.request;
-    const { raw } = buildEvidenceRaw(pair);
-    const base = sanitizeHttpText(raw, projectId);
+    const full = buildEvidenceRaw(pair);
+    const raw = truncateWithMarker(full, EVIDENCE_MAX_CHARS).text;
+    const base = sanitizeAndTruncate(full, EVIDENCE_MAX_CHARS, projectId);
     let sanitized = base.sanitized;
     let redactionsCount = base.redactionsCount;
     if (typeof input.reviewedText === "string") {
@@ -757,10 +819,11 @@ export async function init(sdk: BackendSDK): Promise<void> {
     const record: EvidenceRecord = {
       id: makeId("ev"),
       caidoProjectId: projectId,
-      title: input.title?.trim() || `${req.getMethod()} ${req.getHost()}${req.getPath()}`,
-      caption: input.caption?.trim() || "",
+      title: cleanLine(input.title?.trim() || `${req.getMethod()} ${req.getHost()}${req.getPath()}`, projectId).text,
+      caption: cleanLine(input.caption?.trim() || "", projectId).text,
       originType: "caido_http",
       caidoRequestId: input.requestId,
+      caidoRequestIds: [input.requestId],
       profileName: input.profileName?.trim() || "",
       sanitizedText: sanitized,
       sanitizedSha256,
@@ -770,31 +833,118 @@ export async function init(sdk: BackendSDK): Promise<void> {
       agentOrigin: "",
     };
 
-    const db = await getDb(sdk);
-    await withSerializedWrite(async () => {
-      const stmt = await db.prepare(`
-        INSERT INTO evidences (
-          id, caido_project_id, title, caption, origin_type, caido_request_id,
-          profile_name, raw_text, sanitized_text, sanitized_sha256, redactions_count,
-          captured_by, captured_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-      `);
-      await stmt.run(
-        record.id,
-        record.caidoProjectId,
-        record.title,
-        record.caption,
-        record.originType,
-        record.caidoRequestId,
-        record.profileName,
-        raw,
-        record.sanitizedText,
-        record.sanitizedSha256,
-        record.redactionsCount,
-        record.capturedBy,
-        record.capturedAt,
-      );
+    await insertEvidence(sdk, record, raw);
+    sdk.api.send("eht:workspace-updated", "evidence");
+    return ok(record);
+  });
+
+  sdk.api.register("previewEvidenceChain", async (_sdk, requestIds: string[]): Promise<Result<EvidenceChainPreview>> => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const ids = Array.from(new Set((Array.isArray(requestIds) ? requestIds : []).map(String)));
+    if (ids.length === 0) return err("Selecione ao menos uma requisição.");
+    if (ids.length > EVIDENCE_MAX_STEPS) return err(`Uma evidência em cadeia aceita até ${EVIDENCE_MAX_STEPS} requisições. Foram selecionadas ${ids.length}.`);
+    const pairs: Array<{ id: string; at: number; pair: NonNullable<Awaited<ReturnType<typeof sdk.requests.get>>> }> = [];
+    for (const id of ids) {
+      const pair = await sdk.requests.get(id);
+      if (!pair) return err(`Requisição ${id} não encontrada no histórico atual do Caido.`);
+      pairs.push({ id, at: pair.request.getCreatedAt().getTime(), pair });
+    }
+    // Ordem em que aconteceram, não a ordem do clique.
+    pairs.sort((x, y) => x.at - y.at || Number(x.id) - Number(y.id));
+    const limit = chainStepLimit(pairs.length);
+    const byKind: Record<string, number> = {};
+    let redactionsCount = 0;
+    let truncatedAny = false;
+    const steps = pairs.map(({ id, pair }) => {
+      const reqRaw = pair.request.getRaw().toText();
+      const respRaw = pair.response ? pair.response.getRaw().toText() : "(Sem resposta registrada)";
+      const r = sanitizeAndTruncate(joinHttpPair(reqRaw, respRaw), limit, activeProjectId!);
+      redactionsCount += r.redactionsCount;
+      addKinds(byKind, r.byKind);
+      truncatedAny ||= r.truncated;
+      const req = pair.request;
+      const label = cleanLine(`${req.getMethod()} ${req.getPath()}`, activeProjectId!).text;
+      return { requestId: id, label, sanitizedText: r.sanitized, truncated: r.truncated };
     });
+    const first = pairs[0]!.pair.request;
+    const suggestedTitle = cleanLine(
+      pairs.length === 1 ? `${first.getMethod()} ${first.getHost()}${first.getPath()}` : `Sequência de ${pairs.length} requisições em ${first.getHost()}`,
+      activeProjectId,
+    ).text;
+    return ok({ suggestedTitle, steps, redactionsCount, byKind, truncated: truncatedAny });
+  });
+
+  sdk.api.register("captureEvidenceChain", async (_sdk, input): Promise<Result<EvidenceRecord>> => {
+    if (!activeProjectId) return err("Selecione um projeto no Caido.");
+    const projectId = activeProjectId;
+    const ids = (Array.isArray(input?.requestIds) ? input.requestIds : []).map(String);
+    if (ids.length === 0) return err("A evidência ficou sem passos. Cancele a captura ou selecione as requisições de novo.");
+    if (ids.length > EVIDENCE_MAX_STEPS) return err(`Uma evidência em cadeia aceita até ${EVIDENCE_MAX_STEPS} requisições.`);
+    if (new Set(ids).size !== ids.length) return err("A mesma requisição aparece duas vezes na cadeia.");
+    const reviewed = Array.isArray(input.steps) ? input.steps : null;
+    if (reviewed && reviewed.length !== ids.length) return err("Os passos revisados não batem com as requisições da cadeia. Abra a captura de novo.");
+    const limit = chainStepLimit(ids.length);
+    const rawSteps: Array<{ label: string; text: string }> = [];
+    const savedSteps: Array<{ label: string; text: string }> = [];
+    let redactionsCount = 0;
+    let firstReq: { method: string; host: string; path: string } | null = null;
+    for (let i = 0; i < ids.length; i++) {
+      const pair = await sdk.requests.get(ids[i]!);
+      if (!pair) return err(`Requisição ${ids[i]} não encontrada no histórico atual do Caido.`);
+      const req = pair.request;
+      if (!firstReq) firstReq = { method: req.getMethod(), host: req.getHost(), path: req.getPath() };
+      const respRaw = pair.response ? pair.response.getRaw().toText() : "(Sem resposta registrada)";
+      const full = joinHttpPair(req.getRaw().toText(), respRaw);
+      const raw = truncateWithMarker(full, limit).text;
+      const label = String(reviewed?.[i]?.label ?? `${req.getMethod()} ${req.getPath()}`);
+      rawSteps.push({ label, text: raw });
+      const base = sanitizeAndTruncate(full, limit, projectId);
+      let text = base.sanitized;
+      redactionsCount += base.redactionsCount;
+      const edited = reviewed?.[i]?.reviewedText;
+      if (typeof edited === "string") {
+        const parts = splitHttpPair(edited);
+        if (!parts.request.trim() && !parts.response.trim()) {
+          return err(`O texto do passo ${i + 1} ficou vazio. Restaure o conteúdo ou remova o passo.`);
+        }
+        // Mesmo cuidado da captura simples: o texto revisado passa de novo pelo sanitizador.
+        const cut = truncateWithMarker(edited, Math.max(limit, base.sanitized.length) + 2_000).text;
+        const again = sanitizeHttpText(cut, projectId);
+        text = again.sanitized;
+        redactionsCount += again.redactionsCount;
+      }
+      // A legenda também sai do plugin; passa pelo sanitizador como o resto.
+      const cleanLabel = sanitizeHttpText(label, projectId);
+      redactionsCount += cleanLabel.redactionsCount;
+      savedSteps.push({ label: cleanLabel.sanitized, text });
+    }
+    // Com um passo só, a evidência fica no formato simples; a legenda do passo não entra.
+    if (savedSteps.length === 1) {
+      savedSteps[0]!.label = "";
+      rawSteps[0]!.label = "";
+    }
+    const sanitized = joinEvidenceSteps(savedSteps);
+    const f = firstReq!;
+    const record: EvidenceRecord = {
+      id: makeId("ev"),
+      caidoProjectId: projectId,
+      title: cleanLine(
+        input.title?.trim() || (ids.length === 1 ? `${f.method} ${f.host}${f.path}` : `Sequência de ${ids.length} requisições em ${f.host}`),
+        projectId,
+      ).text,
+      caption: cleanLine(input.caption?.trim() || "", projectId).text,
+      originType: "caido_http",
+      caidoRequestId: ids[0]!,
+      caidoRequestIds: ids,
+      profileName: input.profileName?.trim() || "",
+      sanitizedText: sanitized,
+      sanitizedSha256: crypto.createHash("sha256").update(sanitized).digest("hex"),
+      redactionsCount,
+      capturedBy: await auditorName(),
+      capturedAt: new Date().toISOString(),
+      agentOrigin: "",
+    };
+    await insertEvidence(sdk, record, joinEvidenceSteps(rawSteps));
     sdk.api.send("eht:workspace-updated", "evidence");
     return ok(record);
   });
@@ -803,15 +953,16 @@ export async function init(sdk: BackendSDK): Promise<void> {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
     if (!input.title.trim() || !input.rawText.trim()) return err("Informe o título e o conteúdo da evidência.");
     const { text: raw } = truncateWithMarker(input.rawText, EVIDENCE_MAX_CHARS);
-    const { sanitized, redactionsCount } = sanitizeHttpText(raw, activeProjectId);
+    const { sanitized, redactionsCount } = sanitizeAndTruncate(input.rawText, EVIDENCE_MAX_CHARS, activeProjectId);
     const sanitizedSha256 = crypto.createHash("sha256").update(sanitized).digest("hex");
     const record: EvidenceRecord = {
       id: makeId("ev"),
       caidoProjectId: activeProjectId,
-      title: input.title.trim(),
-      caption: input.caption.trim(),
+      title: cleanLine(input.title.trim(), activeProjectId).text,
+      caption: cleanLine(input.caption.trim(), activeProjectId).text,
       originType: "manual",
       caidoRequestId: null,
+      caidoRequestIds: [],
       profileName: input.profileName.trim(),
       sanitizedText: sanitized,
       sanitizedSha256,
@@ -820,30 +971,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
       capturedAt: new Date().toISOString(),
       agentOrigin: "",
     };
-    const db = await getDb(sdk);
-    await withSerializedWrite(async () => {
-      const stmt = await db.prepare(`
-        INSERT INTO evidences (
-          id, caido_project_id, title, caption, origin_type, caido_request_id,
-          profile_name, raw_text, sanitized_text, sanitized_sha256, redactions_count,
-          captured_by, captured_at
-        ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?);
-      `);
-      await stmt.run(
-        record.id,
-        record.caidoProjectId,
-        record.title,
-        record.caption,
-        record.originType,
-        record.profileName,
-        raw,
-        record.sanitizedText,
-        record.sanitizedSha256,
-        record.redactionsCount,
-        record.capturedBy,
-        record.capturedAt,
-      );
-    });
+    await insertEvidence(sdk, record, raw);
     return ok(record);
   });
 
@@ -1084,9 +1212,16 @@ export async function init(sdk: BackendSDK): Promise<void> {
     const pair = await sdk.requests.get(requestId);
     if (!pair) return err("Requisição de referência não encontrada no histórico do Caido.");
 
+    const text = caidoFindingText({
+      criticality: String(fRow.criticality),
+      title: String(fRow.title),
+      owaspClassification: String(fRow.owasp_classification),
+      cwe: String(fRow.cwe),
+      description: String(fRow.description),
+    });
     const created = await sdk.findings.create({
-      title: `[${String(fRow.criticality)}] ${String(fRow.title)}`,
-      description: `${String(fRow.owasp_classification)} · ${String(fRow.cwe)}\n\n${String(fRow.description)}`,
+      title: text.title,
+      description: text.description,
       reporter: "EHT Workbench",
       dedupeKey: `eht:${activeProjectId}:${findingId}`,
       request: pair.request,

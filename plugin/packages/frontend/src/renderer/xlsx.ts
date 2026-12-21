@@ -3,6 +3,8 @@ import {
   catalogItemsFor,
   checklistLabel,
   deriveSpreadsheetStatus,
+  ENDPOINT_TEST_LABELS,
+  endpointCoverage,
   qtd,
   sanitizeSpreadsheetCell,
   type ChecklistExecution,
@@ -553,10 +555,17 @@ function buildSheet2ChecklistWeb(snapshot: WorkspaceSnapshot): string {
   });
 }
 
+// Linha de cobertura do teste, só quando há endpoint autorizado para contar.
+function testedLine(snapshot: WorkspaceSnapshot): string {
+  const c = endpointCoverage(snapshot.endpoints);
+  if (c.total === 0) return "";
+  return ` Teste: ${c.tested} de ${qtd(c.total, "endpoint autorizado testado", "endpoints autorizados testados")}.`;
+}
+
 function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
-  const colWidths = [8, 38, 76, 18];
+  const colWidths = [8, 38, 70, 16, 16];
   const rows: RowSpec[] = [];
-  const merges: string[] = ["A1:D1", "A2:D2", "A3:D3"];
+  const merges: string[] = ["A1:E1", "A2:E2", "A3:E3"];
 
   const visibleEndpoints = snapshot.endpoints.filter((ep) => !ep.isStaticNoise && ep.scopeClass !== "excluded");
 
@@ -568,6 +577,7 @@ function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
       { v: "", s: S_TITLE_BAR },
+      { v: "", s: S_TITLE_BAR },
     ],
   });
   rows.push({
@@ -575,7 +585,7 @@ function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
     ht: 20,
     cells: [
       {
-        v: `Total listado: ${qtd(visibleEndpoints.length, "endpoint funcional", "endpoints funcionais")} (arquivos estáticos e itens excluídos omitidos desta visão).`,
+        v: `Total listado: ${qtd(visibleEndpoints.length, "endpoint funcional", "endpoints funcionais")} (arquivos estáticos e itens excluídos omitidos desta visão).${testedLine(snapshot)}`,
         s: S_SUBTITLE,
         rawNoSanitize: true,
       },
@@ -594,6 +604,7 @@ function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
       { v: "IP / Domínio", s: S_TABLE_HEADER, rawNoSanitize: true },
       { v: "Endpoint / URL", s: S_TABLE_HEADER, rawNoSanitize: true },
       { v: "Escopo", s: S_TABLE_HEADER, rawNoSanitize: true },
+      { v: "Teste", s: S_TABLE_HEADER, rawNoSanitize: true },
     ],
   });
 
@@ -616,6 +627,7 @@ function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
         { v: hostOrigin, s: cs },
         { v: `[${ep.method}] ${ep.normalizedPath}${opSuffix}`, s: cs },
         { v: scopeLabels[ep.scopeClass] ?? ep.scopeClass, s: ep.scopeClass === "authorized" ? S_STATUS_OK : S_STATUS_NEUTRAL },
+        { v: ENDPOINT_TEST_LABELS[ep.testStatus ?? "not_tested"], s: ep.testStatus === "tested" ? S_STATUS_OK : S_STATUS_NEUTRAL },
       ],
     });
   });
@@ -624,7 +636,7 @@ function buildSheet3HostsEndpoints(snapshot: WorkspaceSnapshot): string {
     colWidths,
     rows,
     merges,
-    autoFilterRef: `A4:D${Math.max(4, 4 + visibleEndpoints.length)}`,
+    autoFilterRef: `A4:E${Math.max(4, 4 + visibleEndpoints.length)}`,
     freezeRows: 4,
   });
 }

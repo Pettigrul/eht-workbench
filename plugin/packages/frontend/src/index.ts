@@ -2,6 +2,7 @@ import { Classic } from "@caido/primevue";
 import PrimeVue from "primevue/config";
 import { createApp, markRaw, type Plugin } from "vue";
 import type { CommandContext, ResponseViewModeOptions, ResponseViewModeProps } from "@caido/sdk-frontend";
+import { EVIDENCE_MAX_STEPS } from "@eht/shared";
 import { openEvidencePreview } from "./plugins/evidenceDialog.ts";
 import { SDKPlugin } from "./plugins/sdk.ts";
 import "./styles/index.css";
@@ -82,7 +83,17 @@ export const init = (sdk: FrontendSDK) => {
           return;
         }
         // Abre a prévia; a evidência só é gravada depois da confirmação do auditor.
-        openEvidencePreview(sdk, { mode: "request", requestId: firstId });
+        // Várias requisições selecionadas viram uma evidência em cadeia, um passo por requisição.
+        const unique = Array.from(new Set(ids));
+        if (unique.length > EVIDENCE_MAX_STEPS) {
+          sdk.window.showToast(
+            `Uma evidência em cadeia aceita até ${EVIDENCE_MAX_STEPS} requisições. Foram selecionadas ${unique.length}.`,
+            { variant: "warning" },
+          );
+          return;
+        }
+        if (unique.length > 1) openEvidencePreview(sdk, { mode: "chain", requestIds: unique });
+        else openEvidencePreview(sdk, { mode: "request", requestId: firstId });
       });
     },
   });

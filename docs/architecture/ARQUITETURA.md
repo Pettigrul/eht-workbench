@@ -1,6 +1,6 @@
 # Arquitetura do EHT Workbench, como construído
 
-**Versão do plugin:** 0.4.2
+**Versão do plugin:** 0.4.3
 **Data:** 21/12/2026
 **Base:** código em `plugin/` (o que está aqui foi conferido no código, não em documento anterior)
 
@@ -83,7 +83,6 @@ A interface é uma página do Caido em `/eht-workbench`, com item na barra later
 | Checklist OWASP | `TabChecklist.vue` | Situação por item, justificativa, limitações, evidências e sugestões da checklist assistida |
 | Vulnerabilidades | `TabFindings.vue` | Registro, CVSS, vínculo com evidências e testes, envio aos Findings do Caido |
 | Exportar | `TabExport.vue`, `SynapseExportPanel.vue` | Conferência pré-entrega, relatórios, pacote, backup, base de conhecimento e bundle do SYNAPSE |
-| Inteligência | `TabIntelligence.vue` | Lugar reservado para ASM e CMDB. Sem função ainda |
 | SYNAPSE | `TabSynapse.vue` | Chave por projeto, histórico de alterações, desfazer e revisão em lote |
 
 Pontos de integração com o Caido, em `plugin/packages/frontend/src/index.ts`:
@@ -146,9 +145,9 @@ Não há chave estrangeira declarada. Os vínculos entre item, vulnerabilidade e
 | Tabela | Chave | Para que serve |
 |---|---|---|
 | `engagements` | `caido_project_id` | Cadastro do alvo: trabalho, sistema, datas, equipe, modalidade, classificação, hosts, superfícies, perfis, situação do relatório e checklists |
-| `endpoints` | `id`, único por (`caido_project_id`, `composite_key`) | Inventário: chave normalizada, origem (`history`, `manual`, `openapi`, `javascript`), escopo (`authorized`, `dependency`, `excluded`, `pending`), ruído estático e ocorrências |
+| `endpoints` | `id`, único por (`caido_project_id`, `composite_key`) | Inventário: chave normalizada, origem (`history`, `manual`, `openapi`, `javascript`), escopo (`authorized`, `dependency`, `excluded`, `pending`), ruído estático, ocorrências e situação do teste (`not_tested`, `testing`, `tested`, `not_applicable`) |
 | `request_queue` | `id`, único por (`caido_project_id`, `caido_request_id`) | Fila de análise de requisições do histórico |
-| `evidences` | `id` | Evidência com texto original (`raw_text`), texto sanitizado, SHA-256 do sanitizado, contagem de ocultações e autoria |
+| `evidences` | `id` | Evidência com texto original (`raw_text`), texto sanitizado, SHA-256 do sanitizado, contagem de ocultações, autoria e a lista de requisições do Caido na ordem dos passos (`caido_request_ids_json`) |
 | `checklist_executions` | (`caido_project_id`, `catalog_item_id`) | Resultado de cada item da checklist |
 | `findings` | `id` | Vulnerabilidades, com número sequencial por projeto |
 | `sync_checkpoints` | `caido_project_id` | Cursor e cobertura da leitura do histórico |
@@ -171,6 +170,7 @@ As migrações ficam em `plugin/packages/backend/src/schema.ts`. Cada uma roda n
 | 5 | `checklists_json` no cadastro (trabalhos antigos ficam com Web e API) e `analyst_note` nas vulnerabilidades |
 | 6 | Modalidade renomeada para `Blackbox`, `Graybox` e `Whitebox`. `extras_json` em `js_assets`. Tabela `passive_reports` |
 | 7 | `agent_origin` e `review_state` na checklist e nas vulnerabilidades, `agent_origin` nas evidências, tabela `agent_changes` com índice único da chave de idempotência |
+| 8 | `caido_request_ids_json` nas evidências (evidência em cadeia) e `test_status` nos endpoints. Evidência antiga vale como cadeia de um passo |
 
 ### 3.5 Configurações
 
@@ -205,6 +205,7 @@ São 45 funções e dois eventos.
 | `addManualEndpoint` | Inclui endpoint à mão. Sem classificação escolhida, vale o escopo declarado |
 | `importEndpointsBatch` | Inclui até 5.000 endpoints de OpenAPI ou JavaScript. Endpoint conhecido não muda |
 | `updateEndpointScope` | Muda a classificação de escopo de um endpoint |
+| `updateEndpointTestStatus` | Muda a situação do teste de um endpoint. O valor passa pelo esquema zod |
 | `deleteEndpoint` | Remove um endpoint do inventário |
 | `addRequestsToQueue` | Inclui até 100 requisições do histórico na fila |
 | `updateQueueItem` | Muda situação, perfil e notas de um item da fila |
@@ -216,7 +217,9 @@ São 45 funções e dois eventos.
 |---|---|
 | `previewSanitization` | Sanitiza um texto colado e devolve a prévia, sem gravar |
 | `previewEvidenceFromRequest` | Lê requisição e resposta do histórico e devolve a prévia sanitizada |
-| `captureEvidenceFromRequest` | Grava a evidência a partir do histórico. O texto revisado na prévia passa de novo pelo sanitizador |
+| `captureEvidenceFromRequest` | Grava a evidência a partir do histórico. O texto é sanitizado inteiro e só depois cortado (`sanitizeAndTruncate`). Título, legenda e o texto revisado na prévia passam de novo pelo sanitizador |
+| `previewEvidenceChain` | Prévia de até 10 requisições como passos, na ordem de `getCreatedAt()`. Cada passo é sanitizado em separado. O limite de texto é dividido entre os passos |
+| `captureEvidenceChain` | Grava a evidência em cadeia. Texto e legenda de cada passo passam de novo pelo sanitizador. O formato dos passos está em `shared/src/evidenceSteps.ts` |
 | `addManualEvidence` | Grava evidência a partir de texto colado |
 | `deleteEvidence` | Remove evidência sem vínculo. Com vínculo, recusa e lista onde ela aparece |
 
@@ -233,7 +236,7 @@ São 45 funções e dois eventos.
 | `saveFinding` | Grava a vulnerabilidade. Com vetor, a nota sai do CVSS 3.1. Na passagem para `Confirmada`, exige os campos de confirmação |
 | `linkEvidenceToFinding` | Liga ou desliga uma evidência de uma vulnerabilidade, dentro da fila de escrita |
 | `deleteFinding` | Remove uma vulnerabilidade |
-| `createNativeCaidoFinding` | Cria o registro nos Findings do Caido a partir de uma requisição de referência e guarda o ID |
+| `createNativeCaidoFinding` | Cria o registro nos Findings do Caido a partir de uma requisição de referência e guarda o ID. O texto vem de `caidoFindingText()`, em `shared` |
 
 **JavaScript**
 
@@ -410,7 +413,7 @@ Os arquivos são montados no frontend e baixados pelo navegador do Caido, com `B
 | Relatório `.docx` | `renderer/docx.ts` | Biblioteca `docx`. Cabeçalho, rodapé com classificação, numeração de página e trecho das evidências (até 2.200 caracteres cada) |
 | Relatório `.html` | `renderer/html.ts` | Arquivo único, sem script, com CSP no próprio documento e estilo para impressão |
 | Pacote de revisão `.zip` | `renderer/package.ts` | Ver 7.2 |
-| Trabalho `.json` (backup) | `TabExport.vue` | O snapshot do projeto, versão `1.3` |
+| Trabalho `.json` (backup) | `TabExport.vue` | O snapshot do projeto, versão `1.4` |
 | Base de conhecimento `.json` | `shared/src/knowledge.ts` | Esquema `eht-base-conhecimento` `1.0`. O texto das evidências fica fora por padrão |
 
 Enquanto o cadastro estiver em "Rascunho", os relatórios levam a marca de versão não submetida. A conferência pré-entrega (`evaluateQualityGates`) aparece na aba Exportar e começa pelo aviso de itens do SYNAPSE não revisados.
@@ -436,7 +439,7 @@ Os relatórios citam as fontes pelo nome. Word e Excel usam a fonte instalada na
 
 ### 7.4 Backup e importação
 
-- O backup é o `WorkspaceSnapshot` com `schemaVersion` `1.3`. Leva as marcas `agentOrigin` e `reviewState`. O registro `agent_changes` fica só no banco.
+- O backup é o `WorkspaceSnapshot` com `schemaVersion` `1.4`. Leva as marcas `agentOrigin` e `reviewState`, a lista `caidoRequestIds` das evidências e o `testStatus` dos endpoints. Backup antigo sem esses campos entra com os valores padrão. O registro `agent_changes` fica só no banco.
 - `inspectImportJson` mostra origem e contagens antes da gravação.
 - `importWorkspaceJson` grava numa transação. Em erro, nada fica gravado.
 - Backup de outro projeto pede confirmação. ID de evidência ou vulnerabilidade que já pertence a outro projeto recebe ID novo, e os vínculos são refeitos.
@@ -506,11 +509,11 @@ O validador do arquivo de propostas está pronto em `synapseProposals.ts`, com e
 
 ### 9.1 Testes automatizados
 
-`npm test`, a partir de `plugin/`, roda os testes com `node --experimental-strip-types --test`. Os testes de banco usam o `node:sqlite` do Node 22 com o mesmo SQL do plugin. Todos os dados são sintéticos. Em 15/12/2026 são 116 testes, todos passando.
+`npm test`, a partir de `plugin/`, roda os testes com `node --experimental-strip-types --test`. Os testes de banco usam o `node:sqlite` do Node 22 com o mesmo SQL do plugin. Todos os dados são sintéticos. Em 21/12/2026 são 122 testes, todos passando.
 
 | Arquivo | Testes | O que cobre |
 |---|---|---|
-| `tests/shared.test.ts` | 28 | Sanitização, escopo, OpenAPI, leitura de JavaScript, situação da checklist, coerência e conferência pré-entrega |
+| `tests/shared.test.ts` | 34 | Sanitização, escopo, OpenAPI, leitura de JavaScript, situação da checklist, coerência, conferência pré-entrega, passos da evidência em cadeia e cobertura do teste |
 | `tests/agent.test.ts` | 22 | Operação direta: envelope, idempotência, chave por projeto, autorização, marcas e desfazer |
 | `tests/synapse.test.ts` | 21 | Montagem do bundle (escopo, curingas, hosts internos, limites e determinismo do hash) e exportação para a base de conhecimento |
 | `tests/synapseProposals.test.ts` | 11 | Esquemas do bundle, exemplos publicados e validador de propostas |
@@ -547,6 +550,8 @@ A validação final continua manual: instalar o pacote no Caido `0.60.0` do Wind
 | Leitura pesada fora do gancho de resposta | Risco de travar o proxy (`caido#2211`) |
 | Operação direta no lugar da fila de propostas | Decisão de 14/12/2026. O SYNAPSE grava marcado como não revisado e o auditor revisa na própria tela |
 | Referência de autorização fora da tela e dos relatórios (0.4.1) | O campo `authorizationRef` saiu do cadastro e dos relatórios Word, Excel e HTML. A chave continua no banco, no backup, no pacote (`snapshot.json`), no `engagement.json` do bundle e na base de conhecimento. Em trabalho novo fica vazia |
+| Caido em dia pelo GraphQL do frontend (0.4.3) | O SDK do backend só cria Finding e não muda a cor de requisição. `plugins/caidoSync.ts` usa `sdk.graphql.updateFinding` a cada salvamento da vulnerabilidade (oculta em Falso positivo, Rejeitada e na exclusão) e `sdk.graphql.updateRequestMetadata` para pintar de Francia as requisições que viram evidência. A preferência da cor fica em `sdk.storage`. Falha aqui só gera aviso |
+| Funções novas só dentro das telas que existem (0.4.3) | Decisão de 21/12/2026. O que o Caido ou um plugin bom já faz fica de fora. Detalhes na R15 |
 | CSS sem Tailwind (0.4.2) | O Caido põe o CSS dos plugins na camada `c-plugin`. A camada `c-vendor-fixes` dele vence e fixa `strong` em 600; o plugin usa `!important` só nessa regra. O resto do estilo é escrito à mão e escopado |
 | Sem aba de guia no plugin | O Caido `0.60.0` não mostra README nem changelog de pacote instalado por arquivo: a tela de Plugins busca os dois na loja, pela internet. O `README.md` que vai no zip é descartado na instalação |
 
@@ -563,6 +568,9 @@ Em relação à proposta de [`TARGET_ARCHITECTURE.md`](TARGET_ARCHITECTURE.md): 
 - **Versão do backup não conferida.** A importação aceita qualquer `schemaVersion` que passe no esquema atual.
 - **Alternativa `sdk.meta.db()` sem transação.** Uma falha no meio de uma importação pode deixar gravação parcial. O console avisa quando isso acontece.
 - **Aba da planilha.** A aba se chama "Checklist Web" mesmo quando o trabalho inclui a checklist de API ou só ela.
-- **Aba Inteligência** é só um lugar reservado para ASM e CMDB.
+- **Aba Inteligência retirada (0.4.3).** Era só um lugar reservado para ASM e CMDB. Volta quando houver formato de importação.
+- **Finding e cor dependem do GraphQL do Caido.** `updateFinding` e `updateRequestMetadata` estão nos tipos do SDK 0.60.0, mas ainda não foram testados no Caido homologado do Windows.
+- **Bundle do SYNAPSE leva só a primeira requisição da evidência em cadeia.** O texto traz todos os passos, mas o índice de evidências tem só `caidoRequestId`. Incluir a lista `caidoRequestIds` depende de combinar com o SYNAPSE.
+- **Alteração do SYNAPSE não atualiza o Finding do Caido.** Ele recebe o texto novo no próximo salvamento feito pelo auditor.
 - **Arquivo de propostas** validado, mas sem importação (seção 8.3).
 - **Chave do SYNAPSE não é controle de acesso** (seção 8.2).

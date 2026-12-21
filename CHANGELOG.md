@@ -2,6 +2,21 @@
 
 As versões seguem o campo `version` de `plugin/caido.config.ts`. Datas em DD/MM/AAAA. Até a 0.3.0, várias entregas saíram sem trocar o número da versão. Cada uma aparece na primeira versão numerada publicada depois dela.
 
+## 0.4.3 · 21/12/2026
+
+Funções novas só dentro das telas que já existem. Nenhuma aba nova; uma a menos.
+
+- Evidência em cadeia. Com várias requisições selecionadas no HTTP History, até 10, a captura monta uma evidência só, em passos numerados, na ordem em que as requisições aconteceram. Cada passo tem legenda e pode ser removido na prévia. Antes, o plugin usava só a primeira requisição e descartava as outras sem avisar.
+- Evidência em cadeia no Word, no HTML, no pacote de revisão e na tela, com um bloco por passo. Na fila de análise, ela aparece em cada requisição da sequência.
+- Situação do teste em cada endpoint: Não testado, Em teste, Testado ou Não se aplica. Coluna e filtro na tabela, contagem "X de Y endpoints autorizados testados" no topo e na aba Hosts e Endpoints da planilha.
+- Finding do Caido em dia. Depois de marcada nos Findings, a vulnerabilidade atualiza título e descrição a cada salvamento. Falso positivo, Rejeitada e vulnerabilidade excluída ficam ocultos no Caido.
+- Requisição usada como evidência fica azul no HTTP History, menos a que já tiver cor posta à mão. Pode desligar na sub-aba Evidências sanitizadas.
+- Botão Copiar texto sanitizado em cada evidência.
+- Saiu a aba Inteligência, que só dizia "Em estudo". Volta quando houver formato para importar ASM e CMDB.
+- Evidência sanitizada antes do corte de tamanho. Antes, um corte no meio de um token podia deixar o pedaço em claro. O problema vinha de versões anteriores e valia também para as evidências gravadas pelo SYNAPSE.
+- Título e legenda da evidência passam pelo sanitizador. Um caminho com e-mail ou CPF não sai mais em claro no título.
+- Banco na versão 8 e backup na versão 1.4 do esquema. Arquivos antigos continuam aceitos.
+
 ## 0.4.2 · 21/12/2026
 
 Acabamento visual, revisado no Caido com o plugin aberto.

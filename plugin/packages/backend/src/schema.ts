@@ -153,6 +153,15 @@ export const MIGRATIONS: Array<{ version: number; sql: string }> = [
       CREATE INDEX IF NOT EXISTS idx_agent_changes_project ON agent_changes (caido_project_id, created_at);
     `,
   },
+  {
+    version: 8,
+    sql: `
+      -- Evidência em cadeia: todas as requisições da evidência, na ordem dos passos.
+      ALTER TABLE evidences ADD COLUMN caido_request_ids_json TEXT NOT NULL DEFAULT '[]';
+      -- Situação do teste em cada endpoint, marcada pelo auditor.
+      ALTER TABLE endpoints ADD COLUMN test_status TEXT NOT NULL DEFAULT 'not_tested';
+    `,
+  },
 ];
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
 

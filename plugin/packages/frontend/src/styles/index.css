@@ -571,6 +571,23 @@
   gap: 10px;
 }
 
+#plugin--eht-workbench .eht-http-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#plugin--eht-workbench .eht-http-step {
+  border-left: 3px solid var(--eht-francia);
+  padding-left: 10px;
+}
+
+#plugin--eht-workbench .eht-http-step-title {
+  font-size: 12px;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
 #plugin--eht-workbench .eht-http-pane {
   min-width: 0;
 }

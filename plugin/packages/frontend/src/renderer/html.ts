@@ -3,10 +3,23 @@ import {
   checklistLabel,
   deriveSpreadsheetStatus,
   escapeHtml,
+  splitEvidenceSteps,
   type ChecklistExecution,
   type Criticality,
   type WorkspaceSnapshot,
 } from "@eht/shared";
+
+// Evidência em cadeia sai em passos numerados; a de uma requisição só sai como sempre saiu.
+function evidenceBody(text: string): string {
+  const steps = splitEvidenceSteps(text);
+  if (steps.length === 1 && !steps[0]!.label) return `<pre>${escapeHtml(text)}</pre>`;
+  return steps
+    .map(
+      (s, i) =>
+        `<p class="ev-step">Passo ${i + 1} de ${steps.length}${s.label ? ` · ${escapeHtml(s.label)}` : ""}</p>\n<pre>${escapeHtml(s.text)}</pre>`,
+    )
+    .join("\n");
+}
 
 // Relatório técnico HTML offline seguindo os tokens do Design System BV 3.0.0.
 // Sem scripts externos, sem CDNs, com CSP estrita e @media print limpo.
@@ -78,7 +91,7 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
               .map(
                 (ev) => `<details class="evidence-box" open>
                   <summary>${escapeHtml(ev.title)}${ev.caption ? ` — ${escapeHtml(ev.caption)}` : ""}</summary>
-                  <pre>${escapeHtml(ev.sanitizedText)}</pre>
+                  ${evidenceBody(ev.sanitizedText)}
                 </details>`,
               )
               .join("\n");
@@ -237,6 +250,7 @@ export function renderAuditHtmlReport(snapshot: WorkspaceSnapshot): string {
       padding: 8px 10px;
       background: var(--bv-n50);
     }
+    .ev-step { margin: 10px 0 0 0; font-weight: 700; font-size: 12px; color: var(--bv-n800); font-variant-numeric: tabular-nums; }
     .evidence-box summary { cursor: pointer; font-weight: 700; color: var(--bv-atlantic); font-size: 13px; }
     pre {
       margin: 8px 0 0 0;

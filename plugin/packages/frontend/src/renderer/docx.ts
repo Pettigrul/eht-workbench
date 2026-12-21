@@ -19,6 +19,7 @@ import {
   catalogItemsFor,
   checklistLabel,
   deriveSpreadsheetStatus,
+  splitEvidenceSteps,
   type ChecklistExecution,
   type Criticality,
   type WorkspaceSnapshot,
@@ -489,18 +490,36 @@ export async function generateAuditReportDocx(snapshot: WorkspaceSnapshot): Prom
               ],
             }),
           );
-          const snippet = ev.sanitizedText.slice(0, 2200);
-          children.push(
-            new Paragraph({
-              spacing: { after: 120 },
-              shading: { type: ShadingType.CLEAR, fill: BV_NEUTRO_50 },
-              border: { left: { style: BorderStyle.SINGLE, size: 18, color: BV_ATLANTIC, space: 8 } },
-              children: snippet.split(/\r?\n/).flatMap((line, i) => [
-                ...(i > 0 ? [new TextRun({ break: 1 })] : []),
-                new TextRun({ text: line, font: FONT_MONO, size: 16, color: BV_TEXTO_FORTE }),
-              ]),
-            }),
-          );
+          // Evidência em cadeia sai em passos; cada passo tem seu trecho, para nenhum sumir do documento.
+          const steps = splitEvidenceSteps(ev.sanitizedText);
+          const chain = steps.length > 1 || steps[0]!.label !== "";
+          const perStep = chain ? 1500 : 2200;
+          steps.forEach((step, si) => {
+            if (chain) {
+              children.push(
+                new Paragraph({
+                  spacing: { before: 60, after: 30 },
+                  children: [
+                    new TextRun({ text: `Passo ${si + 1} de ${steps.length}`, font: FONT_BODY, bold: true, size: 16, color: BV_TEXTO_FORTE }),
+                    new TextRun({ text: step.label ? ` · ${step.label}` : "", font: FONT_BODY, size: 16, color: BV_TEXTO_MUTED }),
+                  ],
+                }),
+              );
+            }
+            const cut = step.text.length > perStep;
+            const snippet = cut ? `${step.text.slice(0, perStep)}\n[…] Texto cortado neste documento. A íntegra está no pacote de evidências.` : step.text;
+            children.push(
+              new Paragraph({
+                spacing: { after: 120 },
+                shading: { type: ShadingType.CLEAR, fill: BV_NEUTRO_50 },
+                border: { left: { style: BorderStyle.SINGLE, size: 18, color: BV_ATLANTIC, space: 8 } },
+                children: snippet.split(/\r?\n/).flatMap((line, i) => [
+                  ...(i > 0 ? [new TextRun({ break: 1 })] : []),
+                  new TextRun({ text: line, font: FONT_MONO, size: 16, color: BV_TEXTO_FORTE }),
+                ]),
+              }),
+            );
+          });
         }
       }
     });

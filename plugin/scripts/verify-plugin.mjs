@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { DEFAULT_CATALOG, sanitizeHttpText } from "../packages/shared/src/index.ts";
+import { DEFAULT_CATALOG, joinEvidenceSteps, joinHttpPair, sanitizeHttpText } from "../packages/shared/src/index.ts";
 import { generateAuditWorkbookXlsx } from "../packages/frontend/src/renderer/xlsx.ts";
 import { generateAuditReportDocx } from "../packages/frontend/src/renderer/docx.ts";
 import { renderAuditHtmlReport } from "../packages/frontend/src/renderer/html.ts";
@@ -81,6 +81,7 @@ const sampleSnapshot = {
       isStaticNoise: false,
       hitCount: 14,
       lastSeenAt: "2026-12-10T12:00:00.000Z",
+      testStatus: "tested",
     },
     {
       id: "ep2",
@@ -119,6 +120,36 @@ const sampleSnapshot = {
       sanitizedSha256: "0000000000000000000000000000000000000000000000000000000000000000",
       capturedBy: "Auditor Responsável",
       capturedAt: "2026-12-10T12:05:00.000Z",
+    },
+    {
+      id: "ev-002",
+      caidoProjectId: "proj-lab-01",
+      title: "Sequência de 2 requisições em api.exemplo.local",
+      caption: "Login do Perfil A seguido da leitura do contrato do Perfil B.",
+      originType: "caido_http",
+      caidoRequestId: "420",
+      caidoRequestIds: ["420", "421"],
+      profileName: "Usuário padrão A",
+      ...(() => {
+        const s1 = sanitizeHttpText(
+          joinHttpPair("POST /api/v1/sessao HTTP/1.1\r\nHost: api.exemplo.local\r\n\r\n{\"usuario\":\"perfil.a\"}", "HTTP/1.1 200 OK\r\nSet-Cookie: sid=sessao-a-999; HttpOnly\r\n\r\n{}"),
+          "proj-lab-01",
+        );
+        const s2 = sanitizeHttpText(
+          joinHttpPair("GET /api/v1/contratos/9002 HTTP/1.1\r\nHost: api.exemplo.local\r\nCookie: sid=sessao-a-999\r\n\r\n", "HTTP/1.1 200 OK\r\n\r\n{\"contrato\":9002,\"titular\":\"perfil.b\"}"),
+          "proj-lab-01",
+        );
+        return {
+          sanitizedText: joinEvidenceSteps([
+            { label: "login como Perfil A", text: s1.sanitized },
+            { label: "leitura do contrato do Perfil B", text: s2.sanitized },
+          ]),
+          redactionsCount: s1.redactionsCount + s2.redactionsCount,
+        };
+      })(),
+      sanitizedSha256: "1111111111111111111111111111111111111111111111111111111111111111",
+      capturedBy: "Auditor Responsável",
+      capturedAt: "2026-12-10T12:10:00.000Z",
     },
   ],
   executions: [
@@ -175,7 +206,7 @@ const sampleSnapshot = {
       recommendation: "Validar no servidor, a cada consulta, se o identificador solicitado pertence ao titular da sessão ou a um perfil com permissão explícita.",
       affectedAssets: "https://api.exemplo.local/api/v1/contratos/{id}",
       linkedTestIds: ["WSTG-v42-ATHZ-04", "INST-API-01"],
-      linkedEvidenceIds: ["ev-001"],
+      linkedEvidenceIds: ["ev-001", "ev-002"],
       caidoFindingId: null,
       updatedAt: "2026-12-10T12:15:00.000Z",
     },

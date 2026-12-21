@@ -114,10 +114,10 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
   // captura, que o backup não carrega. Só as evidências ausentes são recriadas.
   const evStmt = await db.prepare(`
     INSERT OR IGNORE INTO evidences (
-      id, caido_project_id, title, caption, origin_type, caido_request_id,
+      id, caido_project_id, title, caption, origin_type, caido_request_id, caido_request_ids_json,
       profile_name, raw_text, sanitized_text, sanitized_sha256, redactions_count,
       captured_by, captured_at, agent_origin
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
   `);
   let evidences = 0;
   for (const ev of snap.evidences) {
@@ -129,6 +129,7 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       ev.caption,
       ev.originType,
       ev.caidoRequestId,
+      JSON.stringify(ev.caidoRequestIds ?? (ev.caidoRequestId ? [ev.caidoRequestId] : [])),
       ev.profileName,
       ev.sanitizedText,
       ev.sanitizedText,
@@ -237,15 +238,17 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
   }
 
   // Endpoints: a chave é a mesma da sincronização. Endpoint que já existe aqui soma a decisão
-  // de escopo do backup, menos quando o backup ainda o tinha como Pendente.
+  // de escopo do backup, menos quando o backup ainda o tinha como Pendente. A situação do teste
+  // segue a mesma regra: "Não testado" no backup não apaga o que já foi marcado aqui.
   const epStmt = await db.prepare(`
     INSERT INTO endpoints (
       id, caido_project_id, composite_key, scheme, host, port, method,
       normalized_path, operation_discriminator, sample_url, origin_source,
-      scope_class, is_static_noise, hit_count, last_seen_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      scope_class, is_static_noise, hit_count, last_seen_at, test_status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(caido_project_id, composite_key) DO UPDATE SET
       scope_class = CASE WHEN excluded.scope_class <> 'pending' THEN excluded.scope_class ELSE endpoints.scope_class END,
+      test_status = CASE WHEN excluded.test_status <> 'not_tested' THEN excluded.test_status ELSE endpoints.test_status END,
       hit_count = MAX(endpoints.hit_count, excluded.hit_count);
   `);
   let endpoints = 0;
@@ -268,6 +271,7 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
       ep.isStaticNoise ? 1 : 0,
       ep.hitCount,
       ep.lastSeenAt,
+      ep.testStatus ?? "not_tested",
     );
     endpoints += res.changes;
   }
