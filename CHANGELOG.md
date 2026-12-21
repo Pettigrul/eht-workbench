@@ -2,6 +2,22 @@
 
 As versões seguem o campo `version` de `plugin/caido.config.ts`. Datas em DD/MM/AAAA. Até a 0.3.0, várias entregas saíram sem trocar o número da versão. Cada uma aparece na primeira versão numerada publicada depois dela.
 
+## 0.4.2 · 21/12/2026
+
+Acabamento visual, revisado no Caido com o plugin aberto.
+
+- Sem Tailwind no CSS do plugin. As utilidades geravam regras globais (`.flex`, `.table`, `.border`) que valiam para o Caido inteiro. Todo estilo agora fica preso a `#plugin--eht-workbench`.
+- Negrito sempre com peso 700. A camada de CSS do Caido fixava `strong` em 600.
+- Avisos e erros legíveis no tema escuro: texto na cor do tema, com a marca de cor na borda. O aviso de "Há N avisos" em Exportar praticamente sumia.
+- Selects com seta própria, placeholders mais discretos e na fonte do texto. Botões e abas não quebram linha; em janela estreita, as abas rolam na horizontal.
+- Botão de remover linha (×) maior, com rótulo para leitor de tela e dica ao passar o mouse.
+- Situação sem marca de cor (Pendente, A definir, Sem mudança) com quadradinho cheio e apagado. Vazio, ele parecia caixa de seleção.
+- Cabeçalho: ícone visível no tema escuro, sistema avaliado só quando o nome difere do projeto e sem o botão Exportar, que repetia a aba.
+- Endpoints e fila: inclusão manual de endpoint num bloco próprio, com rótulos, separado dos filtros.
+- Vulnerabilidades: o título de Detalhes para confirmar mostra quantos campos faltam. A lista aparece ao abrir o bloco.
+- Exportar: Levar o trabalho para outro Caido foi para o fim da aba, com botões secundários. Entregáveis e SYNAPSE vêm antes.
+- Exportar para o SYNAPSE: o texto agora diz que o resumo das vulnerabilidades vai quando a opção é marcada.
+
 ## 0.4.1 · 15/12/2026
 
 - Alvo e escopo: o campo Referência de autorização saiu da tela e dos relatórios Word, Excel e HTML. A chave `authorizationRef` continua no banco, no arquivo do trabalho, na exportação para a base de conhecimento e no bundle do SYNAPSE, vazia em trabalho novo.

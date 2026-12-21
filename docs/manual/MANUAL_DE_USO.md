@@ -86,9 +86,8 @@ Na aba **Alvo e escopo**, seção **Autoria nesta máquina**, preencha **Seu nom
 O topo do plugin mostra:
 
 - o **Nome do trabalho relacionado**, ou "EHT Workbench" enquanto ele estiver vazio;
-- a linha **Projeto Caido: <nome do projeto>**, seguida do sistema avaliado;
-- três contadores: itens da checklist avaliados, endpoints e vulnerabilidades;
-- o botão **Exportar**, que leva à aba Exportar.
+- a linha **Projeto Caido: <nome do projeto>**, seguida do sistema avaliado quando o nome dele é diferente do projeto;
+- três contadores: itens da checklist avaliados, endpoints e vulnerabilidades.
 
 | Contador | O que conta |
 |---|---|
@@ -146,7 +145,7 @@ O escopo do Caido serve para filtrar o histórico e o proxy. Ele não classifica
 
 ### 4.3 Dados do host alvo
 
-Clique em **Adicionar host** para cada ativo. O botão **×** remove a linha.
+Clique em **Adicionar host** para cada ativo. O botão **×**, no fim da linha, remove o host.
 
 | Coluna | Exemplo |
 |---|---|
@@ -232,12 +231,12 @@ A tabela mostra até 300 endpoints. Use a busca ou o filtro de host para achar o
 
 #### Incluir endpoint à mão
 
-Na linha acima da tabela:
+No bloco **Adicionar endpoint à mão**, logo abaixo dos filtros:
 
-1. Escolha o método (GET, POST, PUT, PATCH ou DELETE).
-2. Preencha **Host (ex.: api.exemplo.test)**. Também aceita a URL inteira.
-3. Preencha **Caminho (ex.: /v1/contratos/{id})**.
-4. Escolha a classificação: **Pelo escopo declarado**, Pendente, Autorizado ou Dependência.
+1. Escolha o **Método** (GET, POST, PUT, PATCH ou DELETE).
+2. Preencha o **Host**. Também aceita a URL inteira.
+3. Preencha o **Caminho**, por exemplo `/v1/contratos/{id}`.
+4. Escolha o **Escopo**: **Pelo escopo declarado**, Pendente, Autorizado ou Dependência.
 5. Clique em **Adicionar**.
 
 Com **Pelo escopo declarado**, o plugin usa a regra do cadastro do alvo. Um endpoint já existente só tem a classificação alterada se estava Pendente.
@@ -515,7 +514,7 @@ Quando a vulnerabilidade veio de um item da checklist, o formulário mostra **It
 
 ### 7.3 Detalhes para confirmar
 
-O bloco **Detalhes para confirmar** guarda os campos do relatório. Enquanto faltar algo, o título do bloco mostra **Falta:** e a lista.
+O bloco **Detalhes para confirmar** guarda os campos do relatório. Enquanto faltar algo, o título do bloco mostra quantos campos faltam, e a lista aparece ao abrir o bloco.
 
 | Campo | Regra |
 |---|---|
@@ -589,32 +588,7 @@ O finding nativo é criado uma vez só. Ele leva a classificação OWASP, o CWE 
 
 A aba tem seis seções, nesta ordem.
 
-### 8.1 Levar o trabalho para outro Caido
-
-O arquivo de trabalho leva tudo: alvo, endpoints, evidências, checklist, vulnerabilidades e fila. Ele serve também de backup.
-
-| Botão | O que faz |
-|---|---|
-| **Exportar trabalho (.json)** | Baixa `<nome>_Trabalho_EHT.json` |
-| **Importar trabalho (.json)** | Lê o arquivo e mostra o resumo antes de gravar |
-
-Antes de gravar, o plugin mostra a origem do arquivo, as contagens e a versão do formato. Confirme ou clique em **Cancelar**.
-
-| Origem do arquivo | Botão de confirmação | O que acontece |
-|---|---|---|
-| Mesmo projeto | **Restaurar trabalho** | Alvo, checklist, vulnerabilidades e anotações da fila voltam ao conteúdo do arquivo. Evidências existentes ficam como estão; as que faltam são recriadas. Endpoints existentes recebem a classificação do arquivo, menos quando ela é Pendente |
-| Outro projeto | **Importar para o projeto atual** | Alvo, checklist, vulnerabilidades e evidências são copiados. Se o projeto de origem estiver no mesmo Caido, os registros recebem identificadores novos. Endpoints entram sem repetir os existentes. A fila fica de fora, porque aponta para o histórico do outro Caido. O projeto de origem não muda |
-
-Cuidados:
-
-- Se o projeto de origem está no mesmo Caido, importar o mesmo arquivo duas vezes cria cópias repetidas. Em outro Caido, os identificadores se mantêm e a segunda importação atualiza os registros em vez de duplicar.
-- Depois da importação, o relatório volta para Rascunho.
-- A importação é feita de uma vez. Se falhar, nada é gravado.
-- O arquivo traz evidências sanitizadas, nomes de perfis e usuários de teste. Guarde-o com a mesma classificação do trabalho.
-
-Para continuar em outra máquina: exporte aqui, abra ou crie um projeto no outro Caido, vá à mesma aba e importe.
-
-### 8.2 Conferência pré-entrega
+### 8.1 Conferência pré-entrega
 
 Lista as pendências do trabalho, com a seção de origem. Sem pendências, aparece **Nenhuma pendência encontrada na conferência básica.**
 
@@ -638,7 +612,7 @@ Lista as pendências do trabalho, com a seção de origem. Sem pendências, apar
 
 Os avisos não impedem exportar rascunhos intermediários.
 
-### 8.3 Situação do relatório
+### 8.2 Situação do relatório
 
 | Situação | Efeito |
 |---|---|
@@ -649,7 +623,7 @@ Botões: **Marcar como versão final** e **Voltar para rascunho**. Se houver avi
 
 A situação do relatório é diferente da situação de cada vulnerabilidade. Vulnerabilidade em Rascunho continua aparecendo como rascunho, mesmo na versão final do relatório.
 
-### 8.4 Gerar entregáveis
+### 8.3 Gerar entregáveis
 
 | Entregável | Botão | Conteúdo |
 |---|---|---|
@@ -679,7 +653,7 @@ O pacote ZIP tem esta estrutura:
 
 **Verificar integridade de um pacote** confere um ZIP recebido contra o próprio manifesto. A linha de situação abaixo dos botões mostra o resultado e o SHA-256 do último pacote gerado.
 
-### 8.5 Exportar para o SYNAPSE
+### 8.4 Exportar para o SYNAPSE
 
 Grava um bundle com alvo, escopo, endpoints, checklist e as evidências escolhidas, já sanitizadas, na pasta `4-Analysis/eht/bundles/` do engagement do SYNAPSE.
 
@@ -701,13 +675,38 @@ Se a pasta do engagement não estiver configurada ou falhar, o bundle vai para a
 
 O resultado mostra o identificador do bundle, o local, as contagens, os hosts autorizados e o hash. Sem exportação nova, a seção mostra a última exportação.
 
-### 8.6 Base de conhecimento
+### 8.5 Base de conhecimento
 
 **Exportar para a base de conhecimento** baixa `<nome>_Base_Conhecimento_EHT.json`. É um arquivo por trabalho, sempre no mesmo formato: alvo, hosts, endpoints autorizados, situação da checklist e vulnerabilidades com CWE, OWASP, descrição e recomendação. Os textos livres passam de novo pela sanitização.
 
 A caixa **Incluir as evidências vinculadas às vulnerabilidades** vem desmarcada. Marque só depois de revisar: as evidências podem ter usuário de teste e dado de cliente.
 
 Guarde os arquivos de todos os trabalhos numa pasta só, para consolidação posterior.
+
+### 8.6 Levar o trabalho para outro Caido
+
+O arquivo de trabalho leva tudo: alvo, endpoints, evidências, checklist, vulnerabilidades e fila. Ele serve também de backup.
+
+| Botão | O que faz |
+|---|---|
+| **Exportar trabalho (.json)** | Baixa `<nome>_Trabalho_EHT.json` |
+| **Importar trabalho (.json)** | Lê o arquivo e mostra o resumo antes de gravar |
+
+Antes de gravar, o plugin mostra a origem do arquivo, as contagens e a versão do formato. Confirme ou clique em **Cancelar**.
+
+| Origem do arquivo | Botão de confirmação | O que acontece |
+|---|---|---|
+| Mesmo projeto | **Restaurar trabalho** | Alvo, checklist, vulnerabilidades e anotações da fila voltam ao conteúdo do arquivo. Evidências existentes ficam como estão; as que faltam são recriadas. Endpoints existentes recebem a classificação do arquivo, menos quando ela é Pendente |
+| Outro projeto | **Importar para o projeto atual** | Alvo, checklist, vulnerabilidades e evidências são copiados. Se o projeto de origem estiver no mesmo Caido, os registros recebem identificadores novos. Endpoints entram sem repetir os existentes. A fila fica de fora, porque aponta para o histórico do outro Caido. O projeto de origem não muda |
+
+Cuidados:
+
+- Se o projeto de origem está no mesmo Caido, importar o mesmo arquivo duas vezes cria cópias repetidas. Em outro Caido, os identificadores se mantêm e a segunda importação atualiza os registros em vez de duplicar.
+- Depois da importação, o relatório volta para Rascunho.
+- A importação é feita de uma vez. Se falhar, nada é gravado.
+- O arquivo traz evidências sanitizadas, nomes de perfis e usuários de teste. Guarde-o com a mesma classificação do trabalho.
+
+Para continuar em outra máquina: exporte aqui, abra ou crie um projeto no outro Caido, vá à mesma aba e importe.
 
 ---
 
@@ -904,7 +903,7 @@ NOK exige justificativa. Explique o que foi testado, com qual perfil e o que aco
 
 ### Não consigo confirmar a vulnerabilidade
 
-Falta algum campo do relatório. A mensagem lista o que falta, e o bloco **Detalhes para confirmar** mostra **Falta:**. Enquanto isso, salve como Rascunho.
+Falta algum campo do relatório. A mensagem lista o que falta, e o bloco **Detalhes para confirmar** mostra quantos campos faltam e, aberto, quais são. Enquanto isso, salve como Rascunho.
 
 ### O vetor CVSS é recusado
 

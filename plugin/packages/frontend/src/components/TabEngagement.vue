@@ -321,7 +321,7 @@ async function syncScopeToCaido(): Promise<void> {
             <td><input v-model="h.environment" class="eht-input" placeholder="PRD" /></td>
             <td><input v-model="h.notes" class="eht-input" placeholder="Backends, gateways ou restrições" /></td>
             <td>
-              <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeHost(idx)">×</button>
+              <button class="eht-btn eht-btn--danger eht-btn--icon" title="Remover host" aria-label="Remover host" @click="removeHost(idx)">×</button>
             </td>
           </tr>
         </tbody>
@@ -355,7 +355,7 @@ async function syncScopeToCaido(): Promise<void> {
             <td><input v-model="s.specificScope" class="eht-input" placeholder="Domínios ou módulos incluídos" /></td>
             <td><input v-model="s.notes" class="eht-input" placeholder="Observações de escopo" /></td>
             <td>
-              <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeSurface(idx)">×</button>
+              <button class="eht-btn eht-btn--danger eht-btn--icon" title="Remover superfície" aria-label="Remover superfície" @click="removeSurface(idx)">×</button>
             </td>
           </tr>
         </tbody>
@@ -384,7 +384,7 @@ async function syncScopeToCaido(): Promise<void> {
             <td><input v-model="p.credentialOrigin" class="eht-input" placeholder="Ex.: Cofre corporativo / Entra ID" /></td>
             <td><input v-model="p.privilegeLevel" class="eht-input" placeholder="Permissões do perfil" /></td>
             <td>
-              <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeProfile(idx)">×</button>
+              <button class="eht-btn eht-btn--danger eht-btn--icon" title="Remover perfil" aria-label="Remover perfil" @click="removeProfile(idx)">×</button>
             </td>
           </tr>
         </tbody>

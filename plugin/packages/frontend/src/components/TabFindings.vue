@@ -331,7 +331,7 @@ async function pushToNativeFindings(): Promise<void> {
             {{ form.id ? "Editar vulnerabilidade" : "Nova vulnerabilidade" }}
             <span v-if="isDirty" class="eht-dirty">Alterações não salvas</span>
           </h3>
-          <div style="display: flex; gap: 8px;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;">
             <button
               v-if="form.id && firstLinkedRequestId && !form.caidoFindingId"
               class="eht-btn eht-btn--sm"
@@ -471,10 +471,13 @@ async function pushToNativeFindings(): Promise<void> {
         <details class="eht-details" :open="detailsOpen" @toggle="detailsOpen = ($event.target as HTMLDetailsElement).open">
           <summary>
             Detalhes para confirmar
-            <span v-if="confirmationMissing.length > 0" class="eht-note" style="margin-left: 6px;">
-              Falta: {{ confirmationMissing.join(", ") }}.
+            <span v-if="confirmationMissing.length > 0" class="eht-summary-hint" :title="confirmationMissing.join(', ')">
+              · {{ confirmationMissing.length === 1 ? "falta 1 campo" : `faltam ${confirmationMissing.length} campos` }}
             </span>
           </summary>
+          <p v-if="confirmationMissing.length > 0" class="eht-note" style="margin: 4px 0 0 0;">
+            Para confirmar, preencha: {{ confirmationMissing.join(", ") }}.
+          </p>
 
           <div class="eht-grid-4" style="margin: 12px 0;">
             <div class="eht-field" style="grid-column: span 2;">

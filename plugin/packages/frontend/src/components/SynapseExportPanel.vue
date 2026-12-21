@@ -131,8 +131,9 @@ watch([internalConfirmed, includeSignals, includeFindings], () => {
     </div>
     <p class="eht-note" style="margin: 0 0 12px 0;">
       Grava uma pasta com alvo, escopo, endpoints, checklist e as evidências escolhidas, já sanitizadas, em
-      <span class="eht-mono">4-Analysis/eht/bundles/</span> do engagement. Nomes de pessoas, credenciais de perfis, notas livres,
-      texto original das evidências e vulnerabilidades não vão no pacote. O formato segue
+      <span class="eht-mono">4-Analysis/eht/bundles/</span> do engagement. Nomes de pessoas, credenciais de perfis, notas livres
+      e texto original das evidências não vão no pacote. Das vulnerabilidades vai só o resumo, e só se você marcar a opção
+      abaixo. O formato segue
       <span class="eht-mono">docs/integration/SYNAPSE_CONTRATO.md</span>.
     </p>
 
@@ -143,8 +144,8 @@ watch([internalConfirmed, includeSignals, includeFindings], () => {
         <button class="eht-btn" :disabled="savingDir" @click="saveDir">Conferir e salvar</button>
       </div>
     </div>
-    <p v-if="state?.dirProblem" class="eht-note" style="margin: 0 0 12px 0; color: var(--eht-err-fg);">{{ state.dirProblem }}</p>
-    <p v-else-if="state?.engagementDir" class="eht-note" style="margin: 0 0 12px 0; color: var(--eht-ok-fg);">
+    <p v-if="state?.dirProblem" class="eht-msg eht-msg--err">{{ state.dirProblem }}</p>
+    <p v-else-if="state?.engagementDir" class="eht-msg eht-msg--ok">
       Pasta conferida: engagement associado a este projeto do Caido.
     </p>
     <p v-else class="eht-note" style="margin: 0 0 12px 0;">
@@ -198,7 +199,7 @@ watch([internalConfirmed, includeSignals, includeFindings], () => {
       <button class="eht-btn eht-btn--primary" :disabled="busy || !preview" @click="runExport">Exportar bundle</button>
     </div>
 
-    <p v-if="previewError" class="eht-note" style="color: var(--eht-err-fg);">{{ previewError }}</p>
+    <p v-if="previewError" class="eht-msg eht-msg--err">{{ previewError }}</p>
 
     <div v-if="preview" class="eht-section" style="margin: 0 0 12px 0;">
       <p class="eht-note" style="margin: 0 0 6px 0; font-variant-numeric: tabular-nums;">
@@ -212,15 +213,17 @@ watch([internalConfirmed, includeSignals, includeFindings], () => {
         Hosts autorizados para o SYNAPSE: <span class="eht-mono">{{ preview.allowHosts.join(", ") }}</span>.
         Destinos internos {{ preview.allowPrivate ? "liberados" : "bloqueados" }}.
       </p>
-      <ul v-if="preview.warnings.length > 0" style="margin: 0; padding-left: 18px; font-size: 13px; color: var(--eht-warn-fg);">
-        <li v-for="w in preview.warnings" :key="w">{{ w }}</li>
-      </ul>
+      <div v-if="preview.warnings.length > 0" class="eht-msg eht-msg--warn" style="margin: 6px 0 0 0;">
+        <ul>
+          <li v-for="w in preview.warnings" :key="w">{{ w }}</li>
+        </ul>
+      </div>
     </div>
 
     <div v-if="result" class="eht-section" style="margin: 0 0 12px 0;">
       <strong style="display: block; margin-bottom: 4px;">Bundle {{ result.bundleId }}</strong>
       <p class="eht-note" style="margin: 0 0 4px 0;">Gravado em <span class="eht-mono" style="word-break: break-all;">{{ result.location }}</span></p>
-      <p v-if="result.fallback" class="eht-note" style="margin: 0 0 4px 0; color: var(--eht-warn-fg);">
+      <p v-if="result.fallback" class="eht-msg eht-msg--warn" style="margin: 4px 0;">
         {{ result.fallbackReason }} Copie a pasta inteira para <span class="eht-mono">4-Analysis/eht/bundles/</span> do engagement.
       </p>
       <p class="eht-note" style="margin: 0 0 4px 0; font-variant-numeric: tabular-nums;">
@@ -228,9 +231,11 @@ watch([internalConfirmed, includeSignals, includeFindings], () => {
         {{ qtd(result.counts.evidences, "evidência", "evidências") }}.
         Hosts autorizados: <span class="eht-mono">{{ result.allowHosts.join(", ") }}</span>.
       </p>
-      <ul v-if="result.warnings.length > 0" style="margin: 0 0 4px 0; padding-left: 18px; font-size: 13px; color: var(--eht-warn-fg);">
-        <li v-for="w in result.warnings" :key="w">{{ w }}</li>
-      </ul>
+      <div v-if="result.warnings.length > 0" class="eht-msg eht-msg--warn" style="margin: 4px 0;">
+        <ul>
+          <li v-for="w in result.warnings" :key="w">{{ w }}</li>
+        </ul>
+      </div>
       <p class="eht-note" style="margin: 0;">Hash do bundle: <span class="eht-mono" style="word-break: break-all;">{{ result.bundleHash }}</span></p>
     </div>
 

@@ -44,6 +44,7 @@
 ## 3. Índice de Todos os Entregáveis Produzidos
 
 - **Pesquisa e Triagem:** [`REFERENCE_MATRIX.md`](./REFERENCE_MATRIX.md), [`R01`](./R01-sdk-runtime.md)–[`R12`](./R12-security-deployment-viability.md)
+- **Pesquisas posteriores:** [`R13`](./R13-features-interatividade.md) (funcionalidades, 11/12), [`R14`](./R14-checklist-assistido.md) (checklist assistido), [`R15`](./R15-plugins-caido-burp.md) (plugins do Caido, extensões do Burp e plataformas de pentest, 21/12, com anexos em `R15-anexos/`)
 - **Arquitetura Enxuta:** [`TARGET_ARCHITECTURE.md`](../architecture/TARGET_ARCHITECTURE.md), [`DATA_MODEL_AND_CONTRACTS.md`](../architecture/DATA_MODEL_AND_CONTRACTS.md), [`RUNTIME_COMPATIBILITY_AND_SECURITY.md`](../architecture/RUNTIME_COMPATIBILITY_AND_SECURITY.md), [`KEY_DECISIONS.md`](../architecture/KEY_DECISIONS.md)
 - **Validação & Roadmap:** [`SPIKES_AND_POC_PLAN.md`](../validation/SPIKES_AND_POC_PLAN.md), [`LEAN_ROADMAP.md`](../roadmap/LEAN_ROADMAP.md)
 - **Síntese Executiva:** [`EXECUTIVE_SUMMARY.md`](../EXECUTIVE_SUMMARY.md)

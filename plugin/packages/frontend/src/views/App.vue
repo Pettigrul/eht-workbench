@@ -136,7 +136,7 @@ onUnmounted(() => {
             stroke-linejoin="round"
             role="img"
             aria-label="EHT Workbench"
-            style="flex: none; color: var(--eht-atlantic);"
+            style="flex: none; color: var(--eht-francia);"
           >
             <polygon points="12 2.4 20.31 7.2 20.31 16.8 12 21.6 3.69 16.8 3.69 7.2" />
             <polygon points="12 2.4 20.31 7.2 12 12 3.69 7.2" fill="currentColor" />
@@ -149,7 +149,7 @@ onUnmounted(() => {
           <p class="eht-subtitle">
             <span v-if="snapshot?.activeProjectName">Projeto Caido: {{ snapshot.activeProjectName }}</span>
             <span v-else>Nenhum projeto selecionado no Caido</span>
-            <span v-if="snapshot?.engagement?.systemName"> · {{ snapshot.engagement.systemName }}</span>
+            <span v-if="snapshot?.engagement?.systemName && snapshot.engagement.systemName !== snapshot.activeProjectName"> · {{ snapshot.engagement.systemName }}</span>
           </p>
           </div>
         </div>
@@ -158,7 +158,6 @@ onUnmounted(() => {
           <span class="eht-metric"><strong>{{ evaluatedChecklistCount }}</strong> de {{ checklistItems.length }} itens avaliados</span>
           <span class="eht-metric"><strong>{{ functionalEndpointsCount }}</strong> endpoints</span>
           <span class="eht-metric"><strong>{{ activeFindingsCount }}</strong> {{ activeFindingsCount === 1 ? "vulnerabilidade" : "vulnerabilidades" }}</span>
-          <button class="eht-btn eht-btn--primary eht-btn--sm" @click="activeTab = 'export'">Exportar</button>
         </div>
       </div>
 

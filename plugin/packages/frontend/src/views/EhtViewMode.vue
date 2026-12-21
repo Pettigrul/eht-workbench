@@ -19,7 +19,7 @@ const preview = computed(() => {
 <template>
   <div style="height: 100%; overflow: auto; padding: 12px; font-family: 'BV Leve Textos', Inter, Arial, sans-serif; font-size: 13px;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-      <strong style="font-family: 'BV Leve Titulos', Inter, Arial, sans-serif;">Prévia sanitizada de evidência (EHT)</strong>
+      <strong style="font-family: 'BV Leve Titulos', Inter, Arial, sans-serif; font-weight: 700;">Prévia sanitizada de evidência (EHT)</strong>
       <span style="opacity: 0.78; font-size: 12px;">
         Status HTTP {{ props.response.statusCode }}. {{ qtd(preview.redactionsCount, "dado sensível ocultado", "dados sensíveis ocultados") }}
       </span>

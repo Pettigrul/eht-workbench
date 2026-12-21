@@ -420,7 +420,7 @@ async function removeEvidence(id: string): Promise<void> {
       <div class="eht-section">
         <div class="eht-section-head">
           <h3 class="eht-section-title">Inventário de hosts e endpoints</h3>
-          <div style="display: flex; gap: 8px;">
+          <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;">
             <label class="eht-btn eht-btn--sm" style="cursor: pointer;">
               Importar OpenAPI
               <input type="file" accept=".json,.yaml,.yml" style="display: none;" @change="onOpenApiFile" />
@@ -510,23 +510,38 @@ async function removeEvidence(id: string): Promise<void> {
           </label>
         </div>
 
-        <div style="display: grid; grid-template-columns: 100px 220px 1fr 130px auto; gap: 8px; margin-bottom: 14px;">
-          <select v-model="manualEp.method" class="eht-select">
-            <option>GET</option>
-            <option>POST</option>
-            <option>PUT</option>
-            <option>PATCH</option>
-            <option>DELETE</option>
-          </select>
-          <input v-model="manualEp.host" class="eht-input" placeholder="Host (ex.: api.exemplo.com)" />
-          <input v-model="manualEp.path" class="eht-input" placeholder="Caminho (ex.: /v1/contratos/{id})" />
-          <select v-model="manualEp.scopeClass" class="eht-select">
-            <option value="auto">Pelo escopo declarado</option>
-            <option value="pending">Pendente</option>
-            <option value="authorized">Autorizado</option>
-            <option value="dependency">Dependência</option>
-          </select>
-          <button class="eht-btn" @click="addEndpoint">Adicionar</button>
+        <div class="eht-subblock">
+          <p class="eht-subblock-title">Adicionar endpoint à mão</p>
+          <div style="display: grid; grid-template-columns: 110px minmax(180px, 240px) 1fr 210px auto; gap: 8px; align-items: end;">
+            <div class="eht-field">
+              <label class="eht-label">Método</label>
+              <select v-model="manualEp.method" class="eht-select">
+                <option>GET</option>
+                <option>POST</option>
+                <option>PUT</option>
+                <option>PATCH</option>
+                <option>DELETE</option>
+              </select>
+            </div>
+            <div class="eht-field">
+              <label class="eht-label">Host</label>
+              <input v-model="manualEp.host" class="eht-input" placeholder="api.exemplo.test" />
+            </div>
+            <div class="eht-field">
+              <label class="eht-label">Caminho</label>
+              <input v-model="manualEp.path" class="eht-input" placeholder="/v1/contratos/{id}" />
+            </div>
+            <div class="eht-field">
+              <label class="eht-label">Escopo</label>
+              <select v-model="manualEp.scopeClass" class="eht-select">
+                <option value="auto">Pelo escopo declarado</option>
+                <option value="pending">Pendente</option>
+                <option value="authorized">Autorizado</option>
+                <option value="dependency">Dependência</option>
+              </select>
+            </div>
+            <button class="eht-btn" @click="addEndpoint">Adicionar</button>
+          </div>
         </div>
 
         <div v-if="filteredEndpoints.length === 0" class="eht-note">
@@ -571,7 +586,7 @@ async function removeEvidence(id: string): Promise<void> {
               <td>
                 <select
                   class="eht-select"
-                  style="padding: 3px 24px 3px 6px; font-size: 12px;"
+                  style="padding: 3px 26px 3px 6px; font-size: 12px; background-position: right 8px center;"
                   :value="ep.scopeClass"
                   @change="changeScope(ep, ($event.target as HTMLSelectElement).value as ScopeClass)"
                 >
@@ -582,7 +597,7 @@ async function removeEvidence(id: string): Promise<void> {
                 </select>
               </td>
               <td>
-                <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeEndpoint(ep.id)">×</button>
+                <button class="eht-btn eht-btn--danger eht-btn--icon" title="Remover endpoint" aria-label="Remover endpoint" @click="removeEndpoint(ep.id)">×</button>
               </td>
             </tr>
           </tbody>
@@ -671,7 +686,7 @@ async function removeEvidence(id: string): Promise<void> {
               </select>
             </div>
             <div class="eht-field">
-              <button class="eht-btn" :disabled="!queueFormDirty" @click="saveQueueForm(selectedQueue)">
+              <button class="eht-btn" style="white-space: normal;" :disabled="!queueFormDirty" @click="saveQueueForm(selectedQueue)">
                 {{ queueFormDirty ? "Salvar anotações" : "Anotações salvas" }}
               </button>
             </div>
@@ -704,7 +719,7 @@ async function removeEvidence(id: string): Promise<void> {
             <span v-if="viewer.truncated"> A captura foi cortada por tamanho.</span>
           </div>
           <div v-if="viewer.loading" class="eht-note">Carregando a requisição do histórico do Caido…</div>
-          <div v-else-if="viewer.error" class="eht-note" style="color: var(--eht-err-fg);">{{ viewer.error }}</div>
+          <div v-else-if="viewer.error" class="eht-msg eht-msg--err">{{ viewer.error }}</div>
           <HttpPairView v-else :text="viewer.text" max-height="520px" />
         </div>
       </div>
@@ -782,6 +797,7 @@ async function removeEvidence(id: string): Promise<void> {
             <button
               type="button"
               title="Remover vínculo"
+              aria-label="Remover vínculo"
               style="margin-left: 4px; border: 0; background: transparent; color: inherit; cursor: pointer; font-weight: 700;"
               @click="setLink(ev.id, f.id, false)"
             >
@@ -791,7 +807,7 @@ async function removeEvidence(id: string): Promise<void> {
           <select
             v-if="props.findings.some((f) => !f.linkedEvidenceIds.includes(ev.id))"
             class="eht-select"
-            style="width: auto; padding: 3px 8px; font-size: 12px;"
+            style="width: auto; padding: 3px 26px 3px 8px; font-size: 12px; background-position: right 8px center;"
             @change="onLinkSelect(ev.id, $event)"
           >
             <option value="">Vincular a uma vulnerabilidade…</option>

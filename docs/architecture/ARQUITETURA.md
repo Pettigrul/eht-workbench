@@ -1,7 +1,7 @@
 # Arquitetura do EHT Workbench, como construído
 
-**Versão do plugin:** 0.4.1
-**Data:** 15/12/2026
+**Versão do plugin:** 0.4.2
+**Data:** 21/12/2026
 **Base:** código em `plugin/` (o que está aqui foi conferido no código, não em documento anterior)
 
 Este documento descreve o plugin como ele está. A proposta escrita antes do código fica em [`TARGET_ARCHITECTURE.md`](TARGET_ARCHITECTURE.md) e nos demais arquivos desta pasta, como registro histórico. O formato de troca com o SYNAPSE está em [`SYNAPSE_CONTRATO.md`](../integration/SYNAPSE_CONTRATO.md) e não é repetido aqui.
@@ -547,18 +547,13 @@ A validação final continua manual: instalar o pacote no Caido `0.60.0` do Wind
 | Leitura pesada fora do gancho de resposta | Risco de travar o proxy (`caido#2211`) |
 | Operação direta no lugar da fila de propostas | Decisão de 14/12/2026. O SYNAPSE grava marcado como não revisado e o auditor revisa na própria tela |
 | Referência de autorização fora da tela e dos relatórios (0.4.1) | O campo `authorizationRef` saiu do cadastro e dos relatórios Word, Excel e HTML. A chave continua no banco, no backup, no pacote (`snapshot.json`), no `engagement.json` do bundle e na base de conhecimento. Em trabalho novo fica vazia |
+| CSS sem Tailwind (0.4.2) | O Caido põe o CSS dos plugins na camada `c-plugin`. A camada `c-vendor-fixes` dele vence e fixa `strong` em 600; o plugin usa `!important` só nessa regra. O resto do estilo é escrito à mão e escopado |
 | Sem aba de guia no plugin | O Caido `0.60.0` não mostra README nem changelog de pacote instalado por arquivo: a tela de Plugins busca os dois na loja, pela internet. O `README.md` que vai no zip é descartado na instalação |
 
 Em relação à proposta de [`TARGET_ARCHITECTURE.md`](TARGET_ARCHITECTURE.md): o banco seguiu a opção recomendada (SQLite próprio com uma conexão). O monorepo usa workspaces do npm, não pnpm. Não há exportação em Markdown nem em PDF. A operação direta do SYNAPSE, a análise passiva e a leitura de JavaScript não estavam na proposta.
 
 ### 10.2 Limites conhecidos
 
-- **Utilitários Tailwind globais.** O `frontend/index.css` do pacote atual traz regras fora de `#plugin--eht-workbench`:
-  - `.container`, com `max-width` por largura de tela;
-  - `.flex`, `.flex-wrap`, `.inline`, `.table`, `.border`, `.border-collapse` e `.resize`;
-  - uma regra `*, :before, :after, ::backdrop` que define `--tw-border-style`.
-
-  Elas vêm do `@import "tailwindcss/utilities.css"` em `styles/index.css`, que varre também o código do `@caido/primevue`. Isso foge da regra de CSS escopado e pode alterar elementos do próprio Caido que usem essas classes.
 - **Texto original no banco.** `evidences.raw_text` guarda a captura sem sanitização. Não sai do banco, mas fica no disco da estação enquanto a evidência existir.
 - **Fila de JavaScript em memória.** Itens pendentes se perdem ao fechar o Caido. O botão **Procurar no histórico**, na sub-aba JavaScript, recupera.
 - **Análise passiva limitada** às 10 mil requisições mais recentes por execução.

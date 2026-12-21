@@ -2,7 +2,7 @@
 
 Os documentos estão em dois grupos: o que descreve o plugin como ele é hoje e o que ficou da fase de pesquisa, antes do código. Em caso de conflito, vale o primeiro grupo.
 
-## Como o plugin é hoje (0.4.1)
+## Como o plugin é hoje (0.4.2)
 
 | Documento | Para quem | Conteúdo |
 |---|---|---|
@@ -25,7 +25,7 @@ Esses documentos registram a pesquisa e as propostas de 10 e 11/12/2026, anterio
 | Documento | Conteúdo |
 |---|---|
 | [`EXECUTIVE_SUMMARY.md`](EXECUTIVE_SUMMARY.md) | Resumo da fase de pesquisa e arquitetura |
-| [`research/`](research/RESEARCH_INDEX.md) | Frentes de pesquisa R01 a R14 e matriz de referências |
+| [`research/`](research/RESEARCH_INDEX.md) | Frentes de pesquisa R01 a R15 e matriz de referências. A R15 (21/12) compara plugins do Caido, extensões do Burp e plataformas de pentest |
 | [`architecture/TARGET_ARCHITECTURE.md`](architecture/TARGET_ARCHITECTURE.md), [`DATA_MODEL_AND_CONTRACTS.md`](architecture/DATA_MODEL_AND_CONTRACTS.md), [`KEY_DECISIONS.md`](architecture/KEY_DECISIONS.md), [`RUNTIME_COMPATIBILITY_AND_SECURITY.md`](architecture/RUNTIME_COMPATIBILITY_AND_SECURITY.md) | Arquitetura proposta antes do código |
 | [`validation/`](validation/SPIKE_F0_RESULTS.md) | Plano e resultado dos testes técnicos da fase F0 no Windows |
 | [`review/INDEPENDENT_REVIEW.md`](review/INDEPENDENT_REVIEW.md) | Revisão independente de 11/12 que originou a estabilização P0/P1 |

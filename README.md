@@ -2,7 +2,7 @@
 
 Plugin do Caido para executar e documentar Ethical Hacking Tests (EHT) da Auditoria Interna. O auditor cadastra o alvo, testa, registra evidências, preenche a checklist OWASP, consolida as vulnerabilidades e gera os entregáveis. Tudo isso acontece dentro do Caido, sem sair da ferramenta de teste.
 
-**Versão atual:** 0.4.1 · **Caido homologado:** 0.60.0 no Windows · **Pacote:** [`plugin/dist/plugin_package.zip`](plugin/dist/plugin_package.zip)
+**Versão atual:** 0.4.2 · **Caido homologado:** 0.60.0 no Windows · **Pacote:** [`plugin/dist/plugin_package.zip`](plugin/dist/plugin_package.zip)
 
 ## Objetivo
 

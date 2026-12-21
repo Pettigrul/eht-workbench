@@ -2,7 +2,7 @@
 
 **Última atualização:** 15/12/2026
 **Repositório privado:** `Pettigrul/eht-workbench`. Trabalho no ramo `fix/estabilizacao-p0-p1`, levado à `main` a cada versão.
-**Versão do plugin:** 0.4.1 (`plugin/dist/plugin_package.zip`)
+**Versão do plugin:** 0.4.2 (`plugin/dist/plugin_package.zip`)
 **Ambiente alvo:** Caido 0.60.0 no Windows corporativo, instalação local do zip, sem executáveis auxiliares.
 
 Visão geral do produto no [`README.md`](README.md). Mudanças por versão no [`CHANGELOG.md`](CHANGELOG.md). Registro detalhado de cada entrega no [`docs/WORKLOG.md`](docs/WORKLOG.md).
@@ -11,13 +11,14 @@ Visão geral do produto no [`README.md`](README.md). Mudanças por versão no [`
 
 | Etapa | Situação | Evidência |
 |---|---|---|
-| Pesquisa e arquitetura (R01 a R14) | Concluída | `docs/research/`, `docs/architecture/` (propostas históricas) |
+| Pesquisa e arquitetura (R01 a R15) | Concluída. R15 de 21/12 aguarda a escolha das ideias | `docs/research/`, `docs/architecture/` (propostas históricas) |
 | F0, testes técnicos no Caido 0.60.0 | Validada no Windows em 10/12 | `docs/validation/SPIKE_F0_RESULTS.md` |
 | 0.1.0 e 0.2.0 | Conferidas no Windows em 11/12 | `docs/roadmap/LEAN_ROADMAP.md` |
 | Fases 1 a 6 do roteiro (0.3.0) | Entregues em 11 e 12/12. Aguardam uma conferência única no Windows | `docs/WORKLOG.md`, seção "Fases 3 a 6" |
 | CVSS calculado e pacote de entrega ao SYNAPSE (0.3.1) | Entregues em 14/12 | `docs/WORKLOG.md` |
 | Operação direta pelo SYNAPSE (0.4.0, contrato 2.0) | Entregue em 14/12. Aguarda o teste S08 do lado do SYNAPSE | `docs/integration/SYNAPSE_CONTRATO.md`, seção 11 |
 | Ajustes do cadastro do alvo (0.4.1) | Entregues em 15/12 | `CHANGELOG.md` |
+| Acabamento visual (0.4.2) | Feito em 21/12, revisado no Caido pelo navegador de teste | `CHANGELOG.md` |
 | Documentação do produto como construído | Entregue em 15/12 | `README.md`, `docs/README.md` |
 
 Testes locais: 116 passam (`npm test`). `typecheck`, `build` e `verify` sem erro.

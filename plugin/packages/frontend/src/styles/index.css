@@ -1,10 +1,5 @@
-@reference "tailwindcss/theme.css";
-@reference "@caido/tokens/tokens.css";
-
-@import "tailwindcss/utilities.css" source(none);
-
-@source "../";
-@source "../../../node_modules/@caido/primevue/dist/primevue.mjs";
+/* Sem Tailwind: as utilidades geravam regras globais (.flex, .table, .border) que valiam
+   para o Caido inteiro. Todo estilo do plugin fica abaixo, preso a #plugin--eht-workbench. */
 
 @font-face {
   font-family: "BV Leve Titulos";
@@ -77,6 +72,19 @@
   overflow: hidden;
 }
 
+/* O Caido põe o CSS dos plugins na camada c-plugin, e a camada c-vendor-fixes, que vence,
+   fixa strong em 600, peso que o DS não usa. Entre camadas, !important inverte a ordem. */
+#plugin--eht-workbench strong,
+#plugin--eht-workbench b {
+  font-weight: 700 !important;
+}
+
+#plugin--eht-workbench ::placeholder {
+  color: inherit;
+  opacity: 0.5;
+  font-family: var(--eht-font-body);
+}
+
 #plugin--eht-workbench .eht-topbar {
   border-top: 3px solid var(--eht-atlantic);
   border-bottom: 1px solid rgba(140, 174, 226, 0.25);
@@ -128,6 +136,8 @@
 #plugin--eht-workbench .eht-tabs {
   display: flex;
   gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 #plugin--eht-workbench .eht-tab {
@@ -141,6 +151,8 @@
   color: inherit;
   opacity: 0.75;
   cursor: pointer;
+  white-space: nowrap;
+  flex: none;
 }
 
 #plugin--eht-workbench .eht-tab:hover {
@@ -225,6 +237,18 @@
   font-size: 13px;
 }
 
+/* Seta própria no lugar da nativa do navegador. Mist lê bem nos temas claro e escuro. */
+#plugin--eht-workbench .eht-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238CAEE2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
 /* A lista aberta de um select usa o fundo do sistema (branco), mas herdava a cor clara do
    tema escuro do Caido e ficava ilegível. Fixa texto escuro sobre fundo claro nas opções. */
 #plugin--eht-workbench .eht-select option,
@@ -259,6 +283,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+}
+
+/* Botões que levam um caminho de endpoint podem ser longos: esses quebram linha. */
+#plugin--eht-workbench .eht-btn.eht-mono {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 #plugin--eht-workbench .eht-btn:hover:not(:disabled) {
@@ -290,6 +322,54 @@
 #plugin--eht-workbench .eht-btn--sm {
   padding: 4px 10px;
   font-size: 12px;
+}
+
+/* Remover linha: alvo de 30px, glifo legível e cor só no contorno até passar o mouse. */
+#plugin--eht-workbench .eht-btn--icon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  justify-content: center;
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0.7;
+}
+#plugin--eht-workbench .eht-btn--icon:hover:not(:disabled) {
+  opacity: 1;
+  border-color: var(--eht-err-strong);
+}
+
+/* Mensagem com marca de cor na borda. O texto herda a cor do tema; os tons funcionais do DS
+   (#7B4700, #A30015) foram feitos para fundo claro e somem no tema escuro do Caido. */
+#plugin--eht-workbench .eht-msg {
+  border-left: 3px solid var(--eht-msg-mark, var(--eht-mist));
+  background: rgba(140, 174, 226, 0.06);
+  padding: 8px 12px;
+  border-radius: 0 6px 6px 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin: 0 0 12px 0;
+}
+#plugin--eht-workbench .eht-msg ul {
+  margin: 0;
+  padding-left: 18px;
+}
+#plugin--eht-workbench .eht-msg--warn { --eht-msg-mark: var(--eht-warn-strong); background: rgba(244, 168, 0, 0.08); }
+#plugin--eht-workbench .eht-msg--err { --eht-msg-mark: var(--eht-err-strong); background: rgba(194, 39, 41, 0.08); }
+#plugin--eht-workbench .eht-msg--ok { --eht-msg-mark: #00672d; background: rgba(0, 103, 45, 0.1); }
+
+/* Bloco interno de formulário, separado dos filtros por uma linha. */
+#plugin--eht-workbench .eht-subblock {
+  border-top: 1px solid rgba(140, 174, 226, 0.18);
+  padding-top: 12px;
+  margin-top: 4px;
+  margin-bottom: 14px;
+}
+#plugin--eht-workbench .eht-subblock-title {
+  font-family: var(--eht-font-title);
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0 0 8px 0;
 }
 
 #plugin--eht-workbench .eht-table {
@@ -367,7 +447,9 @@
 #plugin--eht-workbench .eht-status--low { --eht-mark: #7b4700; }
 #plugin--eht-workbench .eht-status--info { --eht-mark: #8caee2; }
 #plugin--eht-workbench .eht-status--neutral { --eht-mark: #5c5c5c; }
-#plugin--eht-workbench .eht-status--none { --eht-mark: transparent; }
+/* Sem situação: quadradinho cheio e apagado. Vazio com contorno parecia caixa de seleção. */
+#plugin--eht-workbench .eht-status--none { --eht-mark: rgba(140, 174, 226, 0.3); }
+#plugin--eht-workbench .eht-status--none::before { outline-color: transparent; }
 #plugin--eht-workbench .eht-status--agent { --eht-mark: #2280ec; }
 
 /* Marca da operação direta do SYNAPSE, na lista e no formulário. */
@@ -516,4 +598,12 @@
   font-size: 12px;
   opacity: 0.78;
   margin-top: 8px;
+}
+
+#plugin--eht-workbench .eht-summary-hint {
+  font-family: var(--eht-font-body);
+  font-weight: 400;
+  font-size: 12px;
+  opacity: 0.75;
+  margin-left: 4px;
 }
