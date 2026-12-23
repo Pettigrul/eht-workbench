@@ -771,6 +771,7 @@ A chave por projeto e a marca de origem não são controle de acesso. Quem tem o
 3. Leia o corpo, não o status HTTP (seção 7.7, S2):
    - `{"kind":"error",...}`: falha do Caido, como função inexistente;
    - `{"kind":"success","returns":"<texto>"}`: decodifique `returns`. Ele traz `{"kind":"Ok","value":...}` ou `{"kind":"Error","error":"<mensagem>"}`.
+   - Esse envelope é do Caido, não do plugin. O formato acima foi verificado no Caido 0.60.0 (S07 e S08). O tipo oficial do cliente do Caido é `returns?: string | null`: o campo pode faltar ou vir nulo. No Caido 0.58.3 homologado no banco, a Bridge recusou o envelope de sucesso em 23/12/2026, e o formato real ainda não foi lido. Desde então, a Bridge aceita as variações mais prováveis e, para qualquer outra, informa só a forma do corpo.
 4. `Error` significa pedido mal formado, projeto errado ou falha de gravação. Nada foi gravado. Não repita sem corrigir.
 
 ### 11.2 Envelope comum das funções de escrita
