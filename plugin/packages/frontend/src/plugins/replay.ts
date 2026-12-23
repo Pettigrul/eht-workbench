@@ -3,8 +3,11 @@ import type { FrontendSDK } from "../types.ts";
 
 export async function openInReplay(sdk: FrontendSDK, requestId: string): Promise<void> {
   try {
-    const session = await sdk.replay.createSession({ type: "ID", id: requestId });
-    sdk.replay.openTab(session.id, { select: true });
+    // No Caido 0.58, createSession não devolve a sessão. A sessão nova é a que não existia antes.
+    const before = new Set(sdk.replay.getSessions().map((s) => s.id));
+    const created = (await sdk.replay.createSession({ type: "ID", id: requestId })) as { id?: string } | undefined;
+    const sessionId = created?.id ?? sdk.replay.getSessions().find((s) => !before.has(s.id))?.id;
+    if (sessionId) sdk.replay.openTab(sessionId, { select: true });
     sdk.navigation.goTo({ id: "Replay" } as Parameters<FrontendSDK["navigation"]["goTo"]>[0]);
   } catch (e) {
     sdk.window.showToast(

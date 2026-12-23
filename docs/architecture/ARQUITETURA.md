@@ -1,6 +1,6 @@
 # Arquitetura do EHT Workbench, como construído
 
-**Versão do plugin:** 0.4.3
+**Versão do plugin:** 0.4.4
 **Data:** 21/12/2026
 **Base:** código em `plugin/` (o que está aqui foi conferido no código, não em documento anterior)
 
@@ -14,7 +14,7 @@ Os caminhos citados partem da raiz do repositório.
 
 O EHT Workbench é um plugin do Caido usado pela Auditoria Interna para conduzir e documentar Ethical Hacking Tests. Ele organiza alvo e escopo, inventário de endpoints, fila de requisições, evidências sanitizadas, checklist OWASP, vulnerabilidades e a entrega (planilha, Word, HTML, pacote de revisão e bundle para o SYNAPSE).
 
-Tudo roda dentro do Caido `0.60.0` instalado no Windows corporativo. O pacote é um único arquivo, `plugin/dist/plugin_package.zip`, com `manifest.json`, `backend/index.js`, `frontend/index.js`, `frontend/index.css` e `README.md`, que o Caido descarta na instalação (seção 10.1). O identificador do pacote é `eht-workbench` (`plugin/caido.config.ts`).
+Tudo roda dentro do Caido instalado no Windows corporativo. A versão homologada no banco é a `0.58.3`; o plugin também funciona na `0.60.0`. O pacote é um único arquivo, `plugin/dist/plugin_package.zip`, com `manifest.json`, `backend/index.js`, `frontend/index.js`, `frontend/index.css` e `README.md`, que o Caido descarta na instalação (seção 10.1). O identificador do pacote é `eht-workbench` (`plugin/caido.config.ts`).
 
 | Restrição | Como o código cumpre |
 |---|---|
@@ -125,7 +125,7 @@ Os arquivos de entrega são gerados no frontend e baixados pelo navegador do Cai
 | Item | Valor |
 |---|---|
 | Arquivo | `<sdk.meta.path()>/eht-workbench.sqlite`, na pasta de dados do plugin |
-| Abertura | `open({ maxConnections: 1, foreignKeys: true, wal: true, busyTimeout: 5000 })` |
+| Abertura | Cria a pasta de dados e chama `open({ maxConnections: 1, foreignKeys: true, wal: true, busyTimeout: 5000 })`. Se falhar, tenta de novo só com `filename` e `maxConnections` |
 | Alternativa | Se a abertura falhar, usa `sdk.meta.db()` com `PRAGMA foreign_keys = ON` e sem transações explícitas. O console registra o aviso |
 | Escrita | Uma por vez, pela fila `withSerializedWrite` (`db.ts`) |
 | Transação | `withTransaction` abre `BEGIN IMMEDIATE` e faz `COMMIT` ou `ROLLBACK`. Desligada na alternativa, porque o tamanho do pool de `sdk.meta.db()` é desconhecido |
@@ -160,6 +160,11 @@ Não há chave estrangeira declarada. Os vínculos entre item, vulnerabilidade e
 ### 3.4 Migrações
 
 As migrações ficam em `plugin/packages/backend/src/schema.ts`. Cada uma roda numa transação e grava `user_version`.
+
+Desde a 0.4.4, `ensureSchema` cuida do início do banco:
+- cada comando de uma migração vai ao banco numa chamada `exec` própria (`splitSqlStatements`). No Caido 0.58.3 do Windows, o banco ficou com a versão em dia e sem tabelas. A causa mais provável é o banco padrão do plugin não executar um bloco com vários comandos;
+- depois das migrações, `missingSchema` confere as tabelas criadas e as colunas acrescentadas, lidas do próprio SQL das migrações;
+- se faltar algo, todas as migrações rodam de novo, ignorando coluna já existente, e `user_version` vai para a última versão. Se ainda faltar, o início falha com a lista do que falta, em vez do "no such table" mais adiante.
 
 | Versão | O que entrou |
 |---|---|
@@ -509,7 +514,7 @@ O validador do arquivo de propostas está pronto em `synapseProposals.ts`, com e
 
 ### 9.1 Testes automatizados
 
-`npm test`, a partir de `plugin/`, roda os testes com `node --experimental-strip-types --test`. Os testes de banco usam o `node:sqlite` do Node 22 com o mesmo SQL do plugin. Todos os dados são sintéticos. Em 21/12/2026 são 122 testes, todos passando.
+`npm test`, a partir de `plugin/`, roda os testes com `node --experimental-strip-types --test`. Os testes de banco usam o `node:sqlite` do Node 22 com o mesmo SQL do plugin. Todos os dados são sintéticos. Em 23/12/2026 são 127 testes, todos passando.
 
 | Arquivo | Testes | O que cobre |
 |---|---|---|
@@ -517,7 +522,7 @@ O validador do arquivo de propostas está pronto em `synapseProposals.ts`, com e
 | `tests/agent.test.ts` | 22 | Operação direta: envelope, idempotência, chave por projeto, autorização, marcas e desfazer |
 | `tests/synapse.test.ts` | 21 | Montagem do bundle (escopo, curingas, hosts internos, limites e determinismo do hash) e exportação para a base de conhecimento |
 | `tests/synapseProposals.test.ts` | 11 | Esquemas do bundle, exemplos publicados e validador de propostas |
-| `tests/importer.test.ts` | 10 | Importação entre projetos, migrações e transação |
+| `tests/importer.test.ts` | 15 | Importação entre projetos, migrações, transação e reparo do esquema |
 | `tests/jsclient.test.ts` | 7 | Leitura do lado do cliente no JavaScript |
 | `tests/passive.test.ts` | 6 | Análise passiva |
 | `tests/cvss.test.ts` | 4 | Notas conhecidas do CVSS 3.1 |
@@ -569,7 +574,7 @@ Em relação à proposta de [`TARGET_ARCHITECTURE.md`](TARGET_ARCHITECTURE.md): 
 - **Alternativa `sdk.meta.db()` sem transação.** Uma falha no meio de uma importação pode deixar gravação parcial. O console avisa quando isso acontece.
 - **Aba da planilha.** A aba se chama "Checklist Web" mesmo quando o trabalho inclui a checklist de API ou só ela.
 - **Aba Inteligência retirada (0.4.3).** Era só um lugar reservado para ASM e CMDB. Volta quando houver formato de importação.
-- **Finding e cor dependem do GraphQL do Caido.** `updateFinding` e `updateRequestMetadata` estão nos tipos do SDK 0.60.0, mas ainda não foram testados no Caido homologado do Windows.
+- **Finding e cor dependem do GraphQL do Caido.** `updateFinding` e `updateRequestMetadata` estão nos tipos do SDK 0.58.3 e do 0.60.0, mas ainda não foram testados no Caido homologado do Windows.
 - **Bundle do SYNAPSE leva só a primeira requisição da evidência em cadeia.** O texto traz todos os passos, mas o índice de evidências tem só `caidoRequestId`. Incluir a lista `caidoRequestIds` depende de combinar com o SYNAPSE.
 - **Alteração do SYNAPSE não atualiza o Finding do Caido.** Ele recebe o texto novo no próximo salvamento feito pelo auditor.
 - **Arquivo de propostas** validado, mas sem importação (seção 8.3).

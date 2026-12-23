@@ -1,4 +1,5 @@
 import path from "path";
+import { mkdir } from "fs/promises";
 import { open, type Database } from "sqlite";
 import crypto from "crypto";
 import {
@@ -17,7 +18,7 @@ import {
   type WorkspaceSnapshot,
 } from "@eht/shared";
 import type { BackendSDK } from "./types.ts";
-import { LATEST_SCHEMA_VERSION, runMigrations, setTransactionsEnabled } from "./schema.ts";
+import { ensureSchema, LATEST_SCHEMA_VERSION, setTransactionsEnabled } from "./schema.ts";
 
 export { withTransaction } from "./schema.ts";
 
@@ -35,29 +36,57 @@ export function withSerializedWrite<T>(fn: () => Promise<T>): Promise<T> {
 
 export let dbLocationLabel = "";
 
+// Abre o arquivo próprio do plugin. Cria a pasta de dados antes, porque em algumas instalações
+// ela ainda não existe na primeira execução. Se as opções completas forem recusadas, tenta de
+// novo só com o nome do arquivo, que todas as versões do Caido aceitam.
+async function openOwnFile(dbPath: string): Promise<Database> {
+  try {
+    await mkdir(path.dirname(dbPath), { recursive: true });
+  } catch {
+    // A pasta pode já existir ou não aceitar criação; a abertura logo abaixo mostra o erro real.
+  }
+  try {
+    return await open({ filename: dbPath, maxConnections: 1, foreignKeys: true, wal: true, busyTimeout: 5000 });
+  } catch (first) {
+    try {
+      const db = await open({ filename: dbPath, maxConnections: 1 });
+      await db.exec("PRAGMA foreign_keys = ON");
+      return db;
+    } catch {
+      throw first;
+    }
+  }
+}
+
 export async function getDb(sdk: BackendSDK): Promise<Database> {
   if (dbInstance !== undefined) return dbInstance;
   const dbPath = path.join(sdk.meta.path(), "eht-workbench.sqlite");
   let opened: Database;
   try {
-    opened = await open({
-      filename: dbPath,
-      maxConnections: 1,
-      foreignKeys: true,
-      wal: true,
-      busyTimeout: 5000,
-    });
+    opened = await openOwnFile(dbPath);
+    setTransactionsEnabled(true);
     dbLocationLabel = dbPath;
   } catch (e) {
     opened = await sdk.meta.db();
-    await opened.exec("PRAGMA foreign_keys = ON;");
+    await opened.exec("PRAGMA foreign_keys = ON");
     dbLocationLabel = "banco padrão do plugin (sdk.meta.db)";
     setTransactionsEnabled(false);
     sdk.console.warn(
       `EHT Workbench: não foi possível abrir ${dbPath} (${String(e)}). Usando o banco padrão do plugin, sem transações explícitas; uma falha no meio de uma importação pode deixar gravação parcial.`,
     );
   }
-  await runMigrations(opened);
+  let result: Awaited<ReturnType<typeof ensureSchema>>;
+  try {
+    result = await ensureSchema(opened);
+  } catch (e) {
+    sdk.console.error(`EHT Workbench: falha ao preparar as tabelas em ${dbLocationLabel}: ${String(e)}`);
+    throw new Error(`EHT Workbench: falha ao preparar as tabelas em ${dbLocationLabel}: ${String(e)}`);
+  }
+  if (result.repaired.length > 0) {
+    sdk.console.warn(
+      `EHT Workbench: o banco em ${dbLocationLabel} marcava a versão ${result.versionBefore} do esquema, mas faltavam ${result.repaired.length} itens (${result.repaired.slice(0, 8).join(", ")}). As tabelas foram recriadas sem apagar dados.`,
+    );
+  }
   sdk.console.log(`EHT Workbench: banco em ${dbLocationLabel}, esquema versão ${LATEST_SCHEMA_VERSION}.`);
   dbInstance = opened;
   return dbInstance;

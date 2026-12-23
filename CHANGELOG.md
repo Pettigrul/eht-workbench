@@ -2,6 +2,17 @@
 
 As versões seguem o campo `version` de `plugin/caido.config.ts`. Datas em DD/MM/AAAA. Até a 0.3.0, várias entregas saíram sem trocar o número da versão. Cada uma aparece na primeira versão numerada publicada depois dela.
 
+## 0.4.4 · 23/12/2026
+
+Correção do banco no Windows e compatibilidade com o Caido 0.58.3, a versão homologada no banco.
+
+- O SYNAPSE recebia "no such table: engagements". O banco marcava a versão do esquema como em dia sem ter as tabelas, e todo início seguinte pulava a criação. A causa mais provável: quando o plugin não abre o próprio arquivo e passa para o banco padrão do Caido, esse banco não executa todos os comandos de um bloco. A correção cobre esse caso e qualquer outro que deixe a versão adiantada.
+- Cada comando da migração vai agora ao banco numa chamada própria.
+- Depois das migrações, o plugin confere se todas as tabelas e colunas existem. Se faltar alguma, ele recria o que falta sem apagar dados, mesmo que o banco já marque a versão atual. O registro do Caido mostra o que foi reparado.
+- Antes de usar o banco padrão do Caido, o plugin cria a pasta de dados e tenta abrir o próprio arquivo uma segunda vez, só com o nome do arquivo.
+- Salvar na fila ou como evidência a partir do Replay e abrir no Replay funcionam também no Caido 0.58.3. Duas funções do Replay só existem a partir do 0.60.
+- O plugin foi conferido contra os tipos do SDK 0.58.3 e do 0.60.0, sem erro nos dois.
+
 ## 0.4.3 · 21/12/2026
 
 Funções novas só dentro das telas que já existem. Nenhuma aba nova; uma a menos.

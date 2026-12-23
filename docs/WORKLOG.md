@@ -8,6 +8,19 @@ Registro curto para retomar o trabalho em outra sessão ou ferramenta. O estado 
 
 Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, agora na versão 0.4.3. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. O S07 passou em 14/12: o SYNAPSE chamou uma função do plugin de fora do Caido. A 0.4.0 trouxe a operação direta (contrato 2.0, seção 11). A 0.4.1 ajustou o cadastro do alvo, e a documentação do produto foi reescrita em 15/12 (`README.md`, `docs/README.md`). A 0.4.2 (21/12) fez o acabamento visual, revisado com o plugin aberto no Caido. A 0.4.3 (21/12) trouxe a evidência em cadeia, a situação do teste por endpoint e o Caido em dia com Finding e cor, sem tela nova; a aba Inteligência saiu. O próximo passo é o SYNAPSE implementar o pedido PS-12 e rodar o teste S08 (seção "Operação direta").
 
+## Banco no Windows e Caido 0.58.3 (23/12), versão 0.4.4
+
+| Mudança | Onde |
+|---|---|
+| Migração com um comando por chamada e conferência do esquema a cada início, com reparo do que faltar | `backend/src/schema.ts` (`ensureSchema`, `missingSchema`, `splitSqlStatements`) |
+| Abertura do arquivo próprio: cria a pasta e tenta de novo com opções mínimas antes do banco padrão | `backend/src/db.ts` |
+| Replay compatível com o 0.58.3: id da requisição pela entrada atual e sessão nova achada pela lista | `frontend/src/index.ts`, `frontend/src/plugins/replay.ts` |
+| Cinco testes novos, entre eles um banco que ignora comandos múltiplos e um marcado com a versão 8 sem tabelas. Os três de banco falham com o código anterior | `tests/importer.test.ts` |
+
+Conferido: 127 testes, checagem de tipos contra os SDKs 0.58.3 e 0.60.0 sem erro, `npm run verify`. Falta o teste no Windows com o SYNAPSE.
+
+O diagnóstico enviado pelo SYNAPSE dizia que o banco padrão não rodava as migrações. Elas rodavam: o código já chamava `runMigrations` nesse caminho. A causa mais provável é o banco padrão não executar um bloco com vários comandos, ainda não confirmada no Windows. A correção não depende dela: a conferência do esquema repara qualquer banco com a versão adiantada e sem tabelas.
+
 ## Concluído
 
 | Data | Entrega | Onde |

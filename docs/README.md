@@ -2,7 +2,7 @@
 
 Os documentos estão em dois grupos: o que descreve o plugin como ele é hoje e o que ficou da fase de pesquisa, antes do código. Em caso de conflito, vale o primeiro grupo.
 
-## Como o plugin é hoje (0.4.3)
+## Como o plugin é hoje (0.4.4)
 
 | Documento | Para quem | Conteúdo |
 |---|---|---|

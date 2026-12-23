@@ -1,6 +1,6 @@
 # EHT Workbench: manual de uso
 
-Versão do plugin: 0.4.3. Caido homologado: 0.60.0 no Windows.
+Versão do plugin: 0.4.4. Caido homologado: 0.58.3 no Windows. O plugin também funciona no 0.60.0.
 
 Este manual descreve o plugin como ele é hoje. Os nomes de abas, botões e campos aparecem aqui com o mesmo texto da tela. Os exemplos usam dados fictícios (`app.exemplo.test`, `api.exemplo.test`).
 

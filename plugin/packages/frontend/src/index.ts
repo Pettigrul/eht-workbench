@@ -37,8 +37,18 @@ function extractRequestIds(sdk: FrontendSDK, ctx: CommandContext): string[] {
   // No Replay, vale a requisição enviada que está na tela. Rascunho ainda não enviado não tem
   // registro no histórico; nesse caso o auditor envia antes de salvar.
   if (page && page.kind === "Replay") {
-    const exchange = sdk.replay.getSelectedExchange();
-    if (exchange && exchange.kind === "HTTP") return [exchange.request.id];
+    // getSelectedExchange só existe a partir do Caido 0.60. No 0.58, a entrada atual traz o id.
+    const replay = sdk.replay as unknown as {
+      getSelectedExchange?: () => { kind: string; request: { id: string } } | undefined;
+      getCurrentEntry?: () => { requestId?: string } | undefined;
+    };
+    if (typeof replay.getSelectedExchange === "function") {
+      const exchange = replay.getSelectedExchange();
+      if (exchange && exchange.kind === "HTTP") return [exchange.request.id];
+    } else if (typeof replay.getCurrentEntry === "function") {
+      const entry = replay.getCurrentEntry();
+      if (entry?.requestId) return [entry.requestId];
+    }
   }
   return [];
 }

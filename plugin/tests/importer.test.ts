@@ -5,7 +5,16 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import type { WorkspaceSnapshot } from "../packages/shared/src/index.ts";
 import { writeImportedSnapshot, type MiniDb } from "../packages/backend/src/importer.ts";
-import { LATEST_SCHEMA_VERSION, MIGRATIONS, runMigrations, withTransaction } from "../packages/backend/src/schema.ts";
+import {
+  ensureSchema,
+  expectedSchema,
+  LATEST_SCHEMA_VERSION,
+  MIGRATIONS,
+  missingSchema,
+  runMigrations,
+  splitSqlStatements,
+  withTransaction,
+} from "../packages/backend/src/schema.ts";
 
 function adapt(db: DatabaseSync): MiniDb {
   return {
@@ -335,4 +344,83 @@ test("migração 6: modalidade passa a Blackbox, Graybox ou Whitebox", async () 
   await runMigrations(db);
   assert.equal((raw.prepare("SELECT modality AS m FROM engagements;").get() as { m: string }).m, "Blackbox");
   assert.equal((raw.prepare("SELECT COUNT(*) AS c FROM passive_reports;").get() as { c: number }).c, 0);
+});
+
+// Banco que só executa um comando por chamada, como o banco padrão do plugin em algumas
+// versões do Caido no Windows: um bloco com vários comandos passa sem erro e sem efeito.
+function adaptSingleStatement(db: DatabaseSync): MiniDb {
+  const base = adapt(db);
+  return {
+    prepare: base.prepare,
+    async exec(sql: string) {
+      if (splitSqlStatements(sql).length > 1) return;
+      db.exec(sql);
+    },
+  };
+}
+
+function tableCount(raw: DatabaseSync): number {
+  return Number((raw.prepare("SELECT COUNT(*) AS c FROM sqlite_master WHERE type = 'table';").get() as { c: number }).c);
+}
+
+test("separação de comandos respeita aspas e comentários com ponto e vírgula", () => {
+  const parts = splitSqlStatements(`
+    -- comentário; com ponto e vírgula
+    CREATE TABLE a (x TEXT DEFAULT 'um;dois');
+    UPDATE a SET x = 'it''s; ok';
+    ;
+  `);
+  assert.equal(parts.length, 2);
+  assert.match(parts[0]!, /^CREATE TABLE a/);
+  assert.match(parts[0]!, /'um;dois'/);
+  assert.equal(parts[1], "UPDATE a SET x = 'it''s; ok'");
+});
+
+test("migração cria todas as tabelas num banco que executa um comando por vez", async () => {
+  const raw = new DatabaseSync(":memory:");
+  const db = adaptSingleStatement(raw);
+  const r = await ensureSchema(db);
+  assert.deepEqual(r.repaired, []);
+  assert.deepEqual(await missingSchema(db), []);
+  assert.ok(raw.prepare("SELECT 1 FROM sqlite_master WHERE name = 'engagements';").get());
+  const v = raw.prepare("PRAGMA user_version;").get() as { user_version: number };
+  assert.equal(v.user_version, LATEST_SCHEMA_VERSION);
+});
+
+test("banco marcado com a versão atual mas sem tabelas é reparado", async () => {
+  const raw = new DatabaseSync(":memory:");
+  raw.exec(`PRAGMA user_version = ${LATEST_SCHEMA_VERSION};`);
+  const db = adapt(raw);
+  assert.equal(tableCount(raw), 0);
+  const r = await ensureSchema(db);
+  assert.ok(r.repaired.includes("engagements"));
+  assert.equal(r.versionBefore, LATEST_SCHEMA_VERSION);
+  assert.deepEqual(await missingSchema(db), []);
+  // O caminho do SYNAPSE lê engagements logo na primeira chamada.
+  assert.deepEqual(raw.prepare("SELECT * FROM engagements;").all(), []);
+});
+
+test("banco com tabelas antigas e versão adiantada recebe as colunas que faltam sem perder dados", async () => {
+  const raw = new DatabaseSync(":memory:");
+  raw.exec(MIGRATIONS[0]!.sql);
+  raw.exec(`PRAGMA user_version = ${LATEST_SCHEMA_VERSION};`);
+  insertFinding(raw, "fnd-antigo", "A", "Registro antigo");
+  const db = adapt(raw);
+  const r = await ensureSchema(db);
+  assert.ok(r.repaired.includes("endpoints.test_status"));
+  assert.deepEqual(await missingSchema(db), []);
+  const row = raw.prepare("SELECT title, review_state FROM findings WHERE id = 'fnd-antigo';").get() as {
+    title: string;
+    review_state: string;
+  };
+  assert.equal(row.title, "Registro antigo");
+  assert.equal(row.review_state, "reviewed");
+  // Segunda passada não tem o que reparar.
+  assert.deepEqual((await ensureSchema(db)).repaired, []);
+});
+
+test("conferência do esquema cobre as tabelas e as colunas das migrações", () => {
+  const e = expectedSchema();
+  for (const t of ["engagements", "endpoints", "evidences", "findings", "agent_changes", "settings"]) assert.ok(e.tables.includes(t), t);
+  assert.ok(e.columns.some((c) => c.table === "evidences" && c.column === "caido_request_ids_json"));
 });

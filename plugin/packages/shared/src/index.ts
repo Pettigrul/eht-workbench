@@ -19,7 +19,7 @@ export * from "./cvss.ts";
 export * from "./evidenceSteps.ts";
 
 // Versão do plugin; acompanha caido.config.ts.
-export const PLUGIN_VERSION = "0.4.3";
+export const PLUGIN_VERSION = "0.4.4";
 
 export type Result<T> = { kind: "Ok"; value: T } | { kind: "Error"; error: string };
 export const ok = <T>(value: T): Result<T> => ({ kind: "Ok", value });
