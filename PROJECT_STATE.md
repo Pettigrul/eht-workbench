@@ -2,7 +2,7 @@
 
 **Última atualização:** 23/12/2026
 **Repositório privado:** `Pettigrul/eht-workbench`. Trabalho no ramo `fix/estabilizacao-p0-p1`, levado à `main` a cada versão.
-**Versão do plugin:** 0.4.4 (`plugin/dist/plugin_package.zip`)
+**Versão do plugin:** 0.4.5 (`plugin/dist/plugin_package.zip`)
 **Ambiente alvo:** Caido 0.58.3 no Windows corporativo, versão homologada no banco (o plugin também funciona no 0.60.0), instalação local do zip, sem executáveis auxiliares.
 
 Visão geral do produto no [`README.md`](README.md). Mudanças por versão no [`CHANGELOG.md`](CHANGELOG.md). Registro detalhado de cada entrega no [`docs/WORKLOG.md`](docs/WORKLOG.md).
@@ -21,6 +21,7 @@ Visão geral do produto no [`README.md`](README.md). Mudanças por versão no [`
 | Acabamento visual (0.4.2) | Feito em 21/12, revisado no Caido pelo navegador de teste | `CHANGELOG.md` |
 | Evidência em cadeia, situação do teste por endpoint, Finding e cor no Caido, copiar evidência; aba Inteligência retirada (0.4.3) | Feito em 21/12. Finding, cor e cópia aguardam teste no Windows | `CHANGELOG.md` |
 | Banco reparado no Windows e compatibilidade com o Caido 0.58.3 (0.4.4) | Feito em 23/12. Aguarda teste com o SYNAPSE no Windows | `CHANGELOG.md` |
+| Limites conhecidos corrigidos: confirmação ao remover, nova sanitização e versão do backup, trava da sincronização, conferência de valores, aba da planilha, ambiente em branco (0.4.5) | Feito em 23/12 | `CHANGELOG.md` |
 | Documentação do produto como construído | Entregue em 15/12 | `README.md`, `docs/README.md` |
 
 Testes locais: 122 passam (`npm test`). `typecheck`, `build` e `verify` sem erro.
@@ -42,7 +43,7 @@ Testes locais: 122 passam (`npm test`). `typecheck`, `build` e `verify` sem erro
 | Item | Com quem |
 |---|---|
 | Conferência no Windows das fases 1 a 6 e da 0.4.x | Responsável |
-| Teste no Windows da 0.4.4 com o SYNAPSE: `agent_getState` sem erro de tabela; no registro do Caido, a linha "banco em ..." diz se o plugin usou o próprio arquivo ou o banco padrão | Responsável, com o SYNAPSE |
+| Teste no Windows da 0.4.5 com o SYNAPSE: `agent_getState` sem erro de tabela; no registro do Caido, a linha "banco em ..." diz se o plugin usou o próprio arquivo ou o banco padrão | Responsável, com o SYNAPSE |
 | Teste no Windows da 0.4.3: Finding atualizado e oculto, cor no HTTP History, botão de copiar, evidência em cadeia | Responsável |
 | PS-12 e teste S08 da operação direta (relatório `RELATORIO-S08.md`) | SYNAPSE, com o responsável |
 | Importação de dados do ASM e do CMDB (a aba Inteligência volta com ela) | Formato em estudo pelo responsável |

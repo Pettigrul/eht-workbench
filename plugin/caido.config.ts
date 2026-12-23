@@ -7,7 +7,7 @@ export default defineConfig({
   id: "eht-workbench",
   name: "EHT Workbench",
   description: "Ambiente de trabalho para execução, documentação, checklist OWASP WSTG, evidências e entrega de Ethical Hacking Tests no Caido.",
-  version: "0.4.4",
+  version: "0.4.5",
   author: {
     name: "Auditoria Interna — Segurança da Informação",
   },

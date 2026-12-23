@@ -193,7 +193,7 @@ export function buildDefaultEngagement(projectId: string, projectName: string): 
     authorizationRef: "",
     classification: "CONFIDENCIAL",
     methodologyVersion: "owasp-wstg-4.2+inst-api",
-    hosts: [{ id: "host-1", asset: "", domainOrIp: "", environment: "HML", notes: "" }],
+    hosts: [{ id: "host-1", asset: "", domainOrIp: "", environment: "", notes: "" }],
     surfaces: [
       { id: "surf-web", surface: "Web", applicable: "Sim", specificScope: "", notes: "" },
       { id: "surf-api", surface: "API", applicable: "Sim", specificScope: "", notes: "" },

@@ -2,6 +2,18 @@
 
 As versões seguem o campo `version` de `plugin/caido.config.ts`. Datas em DD/MM/AAAA. Até a 0.3.0, várias entregas saíram sem trocar o número da versão. Cada uma aparece na primeira versão numerada publicada depois dela.
 
+## 0.4.5 · 23/12/2026
+
+Correção de limites conhecidos, sem função nova.
+
+- Remover endpoint, item da fila, evidência ou vulnerabilidade pede um segundo clique. O botão passa a mostrar "Confirmar" por 4 segundos.
+- Backup importado passa de novo pelo sanitizador: texto, título e legenda de cada evidência. Um arquivo editado à mão não traz mais segredo em claro. Texto já sanitizado entra sem mudança.
+- Backup gerado por uma versão mais nova do plugin, ou de outra família de formato, é recusado com o motivo. Antes, entrava se passasse no esquema atual.
+- Uma leitura do histórico por vez. Duas chamadas ao mesmo tempo partiam do mesmo cursor e somavam as ocorrências duas vezes.
+- Classificação de escopo do endpoint e dados da fila conferidos antes de gravar. Valor fora da lista é recusado.
+- A aba da checklist na planilha segue as checklists do trabalho: Checklist Web, Checklist API ou Checklist Web e API.
+- Linha nova de host, e o host do cadastro inicial, vêm com o ambiente em branco. Antes vinham com HML, que muitas vezes ficava errado no relatório.
+
 ## 0.4.4 · 23/12/2026
 
 Correção do banco no Windows e compatibilidade com o Caido 0.58.3, a versão homologada no banco.

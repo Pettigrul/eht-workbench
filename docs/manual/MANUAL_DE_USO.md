@@ -1,6 +1,6 @@
 # EHT Workbench: manual de uso
 
-Versão do plugin: 0.4.4. Caido homologado: 0.58.3 no Windows. O plugin também funciona no 0.60.0.
+Versão do plugin: 0.4.5. Caido homologado: 0.58.3 no Windows. O plugin também funciona no 0.60.0.
 
 Este manual descreve o plugin como ele é hoje. Os nomes de abas, botões e campos aparecem aqui com o mesmo texto da tela. Os exemplos usam dados fictícios (`app.exemplo.test`, `api.exemplo.test`).
 
@@ -49,7 +49,7 @@ Cada projeto do Caido tem os próprios dados no plugin: alvo, endpoints, fila, e
 |---|---|
 | Você troca de projeto no Caido | O plugin recarrega e mostra os dados do novo projeto |
 | Havia edição não salva na troca | A edição é descartada. Salve antes de trocar de projeto |
-| Você abre um projeto novo | O plugin cria um cadastro com valores iniciais: sistema com o nome do projeto, data de início de hoje, Graybox, CONFIDENCIAL, checklists Web e API, uma linha de host com ambiente HML e as superfícies Web e API como aplicáveis. Revise tudo antes de salvar |
+| Você abre um projeto novo | O plugin cria um cadastro com valores iniciais: sistema com o nome do projeto, data de início de hoje, Graybox, CONFIDENCIAL, checklists Web e API, uma linha de host com o ambiente em branco e as superfícies Web e API como aplicáveis. Revise tudo antes de salvar |
 
 ### 1.4 Seu nome de auditor
 
@@ -150,7 +150,7 @@ Clique em **Adicionar host** para cada ativo. O botão **×**, no fim da linha, 
 |---|---|
 | **Host / Ativo alvo** | Portal Web e API |
 | **IP / Domínio** | `app.exemplo.test` ou `*.exemplo.test` |
-| **Ambiente** | PRD. Linha nova vem preenchida com HML; troque pelo ambiente testado |
+| **Ambiente** | PRD. Linha nova vem em branco; preencha com o ambiente testado |
 | **Observações** | Backends, gateways ou restrições |
 
 Regras de correspondência do escopo declarado:
@@ -252,7 +252,7 @@ Com **Pelo escopo declarado**, o plugin usa a regra do cadastro do alvo. Um endp
 | **Hits** | Quantas vezes o endpoint apareceu no histórico |
 | **Escopo** | Seletor para mudar a classificação |
 | **Teste** | Seletor da situação do teste no endpoint |
-| **×** | Remove o endpoint do inventário, sem pedir confirmação |
+| **×** | Remove o endpoint do inventário. O botão vira **Confirmar**; clique de novo em até 4 segundos |
 
 Classificações de escopo:
 
@@ -304,7 +304,7 @@ Clique numa requisição para abrir o painel ao lado. Ele mostra a requisição 
 | **Transformar em evidência** | Abre a prévia da evidência sanitizada, já com perfil e anotações como legenda |
 | **Criar vulnerabilidade com esta requisição** | Abre a prévia. Ao salvar a evidência, marca a requisição como Analisada e abre uma vulnerabilidade nova já vinculada a ela |
 | **Abrir no Replay** | Cria uma sessão nova no Replay com a requisição e leva você até ela |
-| **Remover da fila** | Tira a requisição da fila |
+| **Remover da fila** | Tira a requisição da fila. Pede um segundo clique em **Confirmar remoção** |
 
 Se você abrir outra requisição com anotações não salvas, o plugin salva as anotações antes de trocar.
 
@@ -324,7 +324,7 @@ Cada evidência mostra título, perfil, quantidade de passos (quando há mais de
 | **Criar vulnerabilidade com esta evidência** | Abre uma vulnerabilidade nova já vinculada |
 | **Copiar texto sanitizado** | Copia título, legenda e texto sanitizado, para colar num chamado ou e-mail. O original nunca é copiado |
 | **Abrir no Replay** | Aparece em evidência capturada do histórico. Em evidência em cadeia, abre o passo 1 |
-| **Remover** | Apaga a evidência. Fica bloqueado enquanto houver vínculo com item da checklist ou vulnerabilidade |
+| **Remover** | Apaga a evidência. Pede um segundo clique em **Confirmar remoção**. Fica bloqueado enquanto houver vínculo com item da checklist ou vulnerabilidade |
 
 #### Marcar no HTTP History
 
@@ -580,7 +580,7 @@ Faixas usadas: abaixo de 4,0 Baixa; de 4,0 a 6,9 Média; de 7,0 a 8,9 Alta; 9,0 
 |---|---|---|
 | **Marcar nos Findings do Caido** | Vulnerabilidade salva, com evidência capturada do histórico e ainda não marcada | Cria um finding nativo no Caido com o título `[Criticidade] Nome`, ligado à requisição da primeira evidência vinculada |
 | **Abrir no Replay** | Há evidência vinculada capturada do histórico | Abre a requisição da primeira evidência vinculada numa sessão nova do Replay |
-| **Remover** | Vulnerabilidade já salva | Apaga a vulnerabilidade, sem pedir confirmação |
+| **Remover** | Vulnerabilidade já salva | Apaga a vulnerabilidade. Pede um segundo clique em **Confirmar remoção** |
 | **Salvar vulnerabilidade** | Sempre | Grava o formulário |
 
 O finding nativo é criado uma vez só. Ele leva a classificação OWASP, o CWE e a descrição técnica.
@@ -648,7 +648,7 @@ A situação do relatório é diferente da situação de cada vulnerabilidade. V
 
 | Entregável | Botão | Conteúdo |
 |---|---|---|
-| Planilha de auditoria (.xlsx) | **Exportar planilha Excel** | Quatro abas: Dados do Alvo, Checklist Web, Hosts e Endpoints e Vulnerabilidades. A aba da checklist se chama Checklist Web mesmo num trabalho só de API; o título dentro dela segue as checklists escolhidas |
+| Planilha de auditoria (.xlsx) | **Exportar planilha Excel** | Quatro abas: Dados do Alvo, checklist, Hosts e Endpoints e Vulnerabilidades. A aba da checklist se chama Checklist Web, Checklist API ou Checklist Web e API, conforme as checklists do trabalho |
 | Relatório editável (.docx) | **Exportar relatório Word** | Identificação do alvo, resumo de criticidades, detalhamento dos apontamentos, evidências sanitizadas e cobertura |
 | Relatório de leitura (.html) | **Exportar HTML** | Arquivo único para leitura e impressão em PDF pelo navegador |
 | Pacote de revisão (.zip) | **Exportar pacote ZIP** | Planilha, Word, HTML, evidências sanitizadas, dados estruturados, manifesto e arquivo de checksums SHA-256 |
@@ -725,6 +725,8 @@ Cuidados:
 - Se o projeto de origem está no mesmo Caido, importar o mesmo arquivo duas vezes cria cópias repetidas. Em outro Caido, os identificadores se mantêm e a segunda importação atualiza os registros em vez de duplicar.
 - Depois da importação, o relatório volta para Rascunho.
 - A importação é feita de uma vez. Se falhar, nada é gravado.
+- O texto, o título e a legenda das evidências passam de novo pelo sanitizador. O que já veio sanitizado não muda.
+- Arquivo gerado por uma versão mais nova do plugin é recusado. Atualize o plugin antes de importar.
 - O arquivo traz evidências sanitizadas, nomes de perfis e usuários de teste. Guarde-o com a mesma classificação do trabalho.
 
 Para continuar em outra máquina: exporte aqui, abra ou crie um projeto no outro Caido, vá à mesma aba e importe.

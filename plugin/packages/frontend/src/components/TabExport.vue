@@ -264,7 +264,7 @@ async function onVerifyZip(event: Event): Promise<void> {
         <div class="eht-section" style="margin: 0;">
           <strong style="display: block; margin-bottom: 4px;">Planilha de auditoria (.xlsx)</strong>
           <p class="eht-note" style="margin: 0 0 12px 0;">
-            Quatro abas estruturadas (Dados do Alvo, Checklist Web, Hosts e Endpoints e Vulnerabilidades), prontas para edição no Excel.
+            Quatro abas estruturadas (Dados do Alvo, Checklist, Hosts e Endpoints e Vulnerabilidades), prontas para edição no Excel.
           </p>
           <button class="eht-btn eht-btn--primary" :disabled="busy" @click="exportXlsx">Exportar planilha Excel</button>
         </div>

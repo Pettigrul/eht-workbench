@@ -95,7 +95,7 @@ function addHost(): void {
     id: `host-${Date.now()}`,
     asset: "",
     domainOrIp: "",
-    environment: "HML",
+    environment: "",
     notes: "",
   });
 }

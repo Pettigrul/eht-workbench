@@ -8,6 +8,20 @@ Registro curto para retomar o trabalho em outra sessão ou ferramenta. O estado 
 
 Fases 1 a 6 do roteiro implementadas no ramo `fix/estabilizacao-p0-p1` e levadas à `main`, agora na versão 0.4.3. **Aguardam uma conferência única no Caido 0.60.0 do Windows** (lista na seção "Fases 3 a 6"). A matriz de autorização por perfil saiu do plano desta etapa. O S07 passou em 14/12: o SYNAPSE chamou uma função do plugin de fora do Caido. A 0.4.0 trouxe a operação direta (contrato 2.0, seção 11). A 0.4.1 ajustou o cadastro do alvo, e a documentação do produto foi reescrita em 15/12 (`README.md`, `docs/README.md`). A 0.4.2 (21/12) fez o acabamento visual, revisado com o plugin aberto no Caido. A 0.4.3 (21/12) trouxe a evidência em cadeia, a situação do teste por endpoint e o Caido em dia com Finding e cor, sem tela nova; a aba Inteligência saiu. O próximo passo é o SYNAPSE implementar o pedido PS-12 e rodar o teste S08 (seção "Operação direta").
 
+## Limites conhecidos corrigidos (23/12), versão 0.4.5
+
+| Mudança | Onde |
+|---|---|
+| Confirmação em dois cliques ao remover endpoint, item da fila, evidência e vulnerabilidade. Sem `window.confirm`, que a janela do Caido pode não mostrar | `frontend/src/composables/useConfirmClick.ts`, `TabSurfaceQueue.vue`, `TabFindings.vue` |
+| Backup sanitizado de novo na importação (texto, título e legenda), com contagem no registro do Caido | `backend/src/importer.ts`, `backend/src/index.ts` |
+| Versão do backup conferida: mesma família e até a versão atual | `shared/src/index.ts` (`snapshotVersionProblem`) |
+| Trava na leitura do histórico | `backend/src/index.ts` (`syncSurfaceFromHistory`) |
+| `updateEndpointScope` e `updateQueueItem` com zod | `backend/src/index.ts`, `shared/src/index.ts` (`QueueItemUpdateSchema`) |
+| Nome da aba da checklist conforme as checklists do trabalho | `shared/src/index.ts` (`checklistSheetName`), `renderer/xlsx.ts` |
+| Ambiente em branco na linha nova de host e no cadastro inicial | `TabEngagement.vue`, `backend/src/db.ts` |
+
+Conferido: 132 testes, checagem de tipos contra os SDKs 0.58.3 e 0.60.0 sem erro, `npm run verify` com a aba "Checklist Web e API" na planilha de amostra. A confirmação em dois cliques e as mensagens novas aguardam conferência visual no Windows.
+
 ## Banco no Windows e Caido 0.58.3 (23/12), versão 0.4.4
 
 | Mudança | Onde |

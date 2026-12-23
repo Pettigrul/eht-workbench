@@ -28,6 +28,7 @@ import HttpPairView from "./HttpPairView.vue";
 import JsAnalysisPanel from "./JsAnalysisPanel.vue";
 import HistoryAnalysisPanel from "./HistoryAnalysisPanel.vue";
 import { useSDK } from "../plugins/sdk.ts";
+import { useConfirmClick } from "../composables/useConfirmClick.ts";
 
 const props = defineProps<{
   endpoints: EndpointRecord[];
@@ -45,6 +46,7 @@ const emit = defineEmits<{
 }>();
 
 const sdk = useSDK();
+const { confirmClick, isPending } = useConfirmClick();
 const subTab = ref<"endpoints" | "queue" | "evidences" | "javascript" | "history">("endpoints");
 const syncing = ref(false);
 const search = ref("");
@@ -663,7 +665,13 @@ async function removeEvidence(id: string): Promise<void> {
                 </select>
               </td>
               <td>
-                <button class="eht-btn eht-btn--danger eht-btn--icon" title="Remover endpoint" aria-label="Remover endpoint" @click="removeEndpoint(ep.id)">×</button>
+                <button
+                  class="eht-btn eht-btn--danger"
+                  :class="isPending(`ep:${ep.id}`) ? 'eht-btn--sm' : 'eht-btn--icon'"
+                  :title="isPending(`ep:${ep.id}`) ? 'Clique de novo para remover' : 'Remover endpoint'"
+                  :aria-label="isPending(`ep:${ep.id}`) ? 'Confirmar remoção do endpoint' : 'Remover endpoint'"
+                  @click="confirmClick(`ep:${ep.id}`, () => removeEndpoint(ep.id))"
+                >{{ isPending(`ep:${ep.id}`) ? "Confirmar" : "×" }}</button>
               </td>
             </tr>
           </tbody>
@@ -734,7 +742,9 @@ async function removeEvidence(id: string): Promise<void> {
             <div class="eht-mono" style="word-break: break-all;">
               <strong>{{ selectedQueue.method }}</strong> {{ selectedQueue.host }}{{ selectedQueue.path }}
             </div>
-            <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeQueueRow(selectedQueue.id)">Remover da fila</button>
+            <button class="eht-btn eht-btn--sm eht-btn--danger" @click="confirmClick(`rq:${selectedQueue.id}`, () => removeQueueRow(selectedQueue!.id))">
+              {{ isPending(`rq:${selectedQueue.id}`) ? "Confirmar remoção" : "Remover da fila" }}
+            </button>
           </div>
 
           <div class="eht-grid-3" style="margin-bottom: 10px; align-items: end;">
@@ -854,7 +864,9 @@ async function removeEvidence(id: string): Promise<void> {
               {{ ev.redactionsCount === 1 ? "1 trecho ocultado" : `${ev.redactionsCount} trechos ocultados` }}.
             </span>
           </div>
-          <button class="eht-btn eht-btn--sm eht-btn--danger" @click="removeEvidence(ev.id)">Remover</button>
+          <button class="eht-btn eht-btn--sm eht-btn--danger" @click="confirmClick(`ev:${ev.id}`, () => removeEvidence(ev.id))">
+            {{ isPending(`ev:${ev.id}`) ? "Confirmar remoção" : "Remover" }}
+          </button>
         </div>
         <div class="eht-note" style="margin-top: 0;">
           SHA-256: <span class="eht-mono">{{ ev.sanitizedSha256.slice(0, 24) }}…</span>

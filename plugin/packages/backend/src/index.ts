@@ -30,6 +30,9 @@ import {
   type EvidenceChainPreview,
   type EndpointTestStatus,
   EndpointTestStatusSchema,
+  QueueItemUpdateSchema,
+  ScopeClassSchema,
+  snapshotVersionProblem,
   type EvidencePreview,
   type ImportInspection,
   type EndpointRecord,
@@ -261,9 +264,24 @@ export async function init(sdk: BackendSDK): Promise<void> {
     return ok(eng);
   });
 
+  let syncInFlight = false;
   sdk.api.register(
     "syncSurfaceFromHistory",
     async (_sdk, options?: { maxPages?: number; restart?: boolean }): Promise<Result<SyncSurfaceResult>> => {
+      if (!activeProjectId) return err("Selecione um projeto no Caido antes de sincronizar o histórico.");
+      // Uma leitura por vez. Duas leituras ao mesmo tempo partiriam do mesmo cursor e
+      // somariam as ocorrências duas vezes.
+      if (syncInFlight) return err("Já há uma leitura do histórico em andamento. Espere terminar e tente de novo.");
+      syncInFlight = true;
+      try {
+        return await syncSurfaceOnce(options);
+      } finally {
+        syncInFlight = false;
+      }
+    },
+  );
+
+  async function syncSurfaceOnce(options?: { maxPages?: number; restart?: boolean }): Promise<Result<SyncSurfaceResult>> {
       if (!activeProjectId) return err("Selecione um projeto no Caido antes de sincronizar o histórico.");
       const started = Date.now();
       const db = await getDb(sdk);
@@ -452,8 +470,7 @@ export async function init(sdk: BackendSDK): Promise<void> {
         declaredHosts: (await loadDeclaredScope(db, projectId)).length,
         durationMs: Date.now() - started,
       });
-    },
-  );
+  }
 
   sdk.api.register("addManualEndpoint", async (_sdk, input): Promise<Result<EndpointRecord>> => {
     if (!activeProjectId) return err("Selecione um projeto no Caido.");
@@ -665,10 +682,12 @@ export async function init(sdk: BackendSDK): Promise<void> {
 
   sdk.api.register("updateEndpointScope", async (_sdk, endpointId: string, scopeClass: ScopeClass): Promise<Result<boolean>> => {
     if (!activeProjectId) return err("Nenhum projeto ativo.");
+    const parsed = ScopeClassSchema.safeParse(scopeClass);
+    if (!parsed.success) return err("Classificação de escopo inválida.");
     const db = await getDb(sdk);
     await withSerializedWrite(async () => {
       const stmt = await db.prepare("UPDATE endpoints SET scope_class = ? WHERE id = ? AND caido_project_id = ?;");
-      await stmt.run(scopeClass, endpointId, activeProjectId!);
+      await stmt.run(parsed.data, String(endpointId), activeProjectId!);
     });
     return ok(true);
   });
@@ -736,12 +755,15 @@ export async function init(sdk: BackendSDK): Promise<void> {
     "updateQueueItem",
     async (_sdk, input: { id: string; queueStatus: QueueStatus; profileName: string; notes: string }): Promise<Result<boolean>> => {
       if (!activeProjectId) return err("Nenhum projeto ativo.");
+      const parsed = QueueItemUpdateSchema.safeParse(input);
+      if (!parsed.success) return err("Dados da fila inválidos.");
+      const item = parsed.data;
       const db = await getDb(sdk);
       await withSerializedWrite(async () => {
         const stmt = await db.prepare(
           "UPDATE request_queue SET queue_status = ?, profile_name = ?, notes = ? WHERE id = ? AND caido_project_id = ?;",
         );
-        await stmt.run(input.queueStatus, input.profileName, input.notes, input.id, activeProjectId!);
+        await stmt.run(item.queueStatus, item.profileName, item.notes, item.id, activeProjectId!);
       });
       return ok(true);
     },
@@ -1245,6 +1267,8 @@ export async function init(sdk: BackendSDK): Promise<void> {
     }
     const parsed = WorkspaceSnapshotSchema.safeParse(parsedRaw);
     if (!parsed.success) return err(`Estrutura de backup incompatível: ${parsed.error.message}`);
+    const versionProblem = snapshotVersionProblem(parsed.data.schemaVersion);
+    if (versionProblem) return err(versionProblem);
     return ok(parsed.data);
   };
 
@@ -1291,11 +1315,15 @@ export async function init(sdk: BackendSDK): Promise<void> {
               projectName,
               nowIso: new Date().toISOString(),
               newId: makeId,
+              sanitize: (text) => {
+                const r = sanitizeHttpText(text, projectId);
+                return { text: r.sanitized, added: r.redactionsCount };
+              },
             }),
           ),
         );
         sdk.console.log(
-          `EHT Workbench: importação concluída (itens: ${report.executions}, vulnerabilidades: ${report.findings}, evidências: ${report.evidences}, endpoints: ${report.endpoints}, fila: ${report.queue}, identificadores renovados: ${report.remappedIds}).`,
+          `EHT Workbench: importação concluída (itens: ${report.executions}, vulnerabilidades: ${report.findings}, evidências: ${report.evidences}, endpoints: ${report.endpoints}, fila: ${report.queue}, identificadores renovados: ${report.remappedIds}, evidências com texto ocultado de novo: ${report.resanitized}).`,
         );
       } catch (e) {
         return err(`A importação foi desfeita e nada foi gravado: ${e instanceof Error ? e.message : String(e)}`);

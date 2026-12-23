@@ -25,6 +25,9 @@ export type ImportContext = {
   projectName: string | null;
   nowIso: string;
   newId: (prefix: string) => string;
+  // Sanitizador do plugin. O texto do backup passa de novo por ele: um arquivo editado à mão
+  // pode trazer segredo sem ocultar. Em texto já sanitizado, não muda nada.
+  sanitize?: (text: string) => { text: string; added: number };
 };
 
 export type ImportReport = {
@@ -34,6 +37,7 @@ export type ImportReport = {
   endpoints: number;
   queue: number;
   remappedIds: number;
+  resanitized: number;
 };
 
 async function ownerOf(db: MiniDb, table: "evidences" | "findings", id: string): Promise<string | null> {
@@ -120,26 +124,36 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
   `);
   let evidences = 0;
+  let resanitized = 0;
+  const clean = (text: string): { text: string; added: number } =>
+    ctx.sanitize ? ctx.sanitize(String(text ?? "")) : { text: String(text ?? ""), added: 0 };
   for (const ev of snap.evidences) {
     // O backup só carrega o texto sanitizado; ele ocupa também o lugar do original.
+    const body = clean(ev.sanitizedText);
+    const title = clean(ev.title);
+    const caption = clean(ev.caption);
+    const added = body.added + title.added + caption.added;
+    const sha =
+      body.text === ev.sanitizedText ? ev.sanitizedSha256 : crypto.createHash("sha256").update(body.text).digest("hex");
     const res = await evStmt.run(
       evMap.get(ev.id),
       projectId,
-      ev.title,
-      ev.caption,
+      title.text,
+      caption.text,
       ev.originType,
       ev.caidoRequestId,
       JSON.stringify(ev.caidoRequestIds ?? (ev.caidoRequestId ? [ev.caidoRequestId] : [])),
       ev.profileName,
-      ev.sanitizedText,
-      ev.sanitizedText,
-      ev.sanitizedSha256,
-      ev.redactionsCount,
+      body.text,
+      body.text,
+      sha,
+      ev.redactionsCount + added,
       ev.capturedBy,
       ev.capturedAt,
       ev.agentOrigin ?? "",
     );
     evidences += res.changes;
+    if (res.changes > 0 && added > 0) resanitized++;
   }
 
   const exStmt = await db.prepare(`
@@ -306,5 +320,5 @@ export async function writeImportedSnapshot(db: MiniDb, snap: WorkspaceSnapshot,
     queue += res.changes;
   }
 
-  return { executions: snap.executions.length, findings, evidences, endpoints, queue, remappedIds };
+  return { executions: snap.executions.length, findings, evidences, endpoints, queue, remappedIds, resanitized };
 }

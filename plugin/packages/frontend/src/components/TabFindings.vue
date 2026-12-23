@@ -16,6 +16,7 @@ import { useDirty } from "../composables/useDirty.ts";
 import { openInReplay } from "../plugins/replay.ts";
 import { syncCaidoFinding } from "../plugins/caidoSync.ts";
 import { useSDK } from "../plugins/sdk.ts";
+import { useConfirmClick } from "../composables/useConfirmClick.ts";
 
 const props = defineProps<{
   projectId: string;
@@ -31,6 +32,7 @@ const emit = defineEmits<{
 }>();
 
 const sdk = useSDK();
+const { confirmClick, isPending } = useConfirmClick();
 const selectedId = ref<string>("");
 const saving = ref(false);
 const creatingNative = ref(false);
@@ -357,7 +359,9 @@ async function pushToNativeFindings(): Promise<void> {
             >
               Abrir no Replay
             </button>
-            <button v-if="form.id" class="eht-btn eht-btn--sm eht-btn--danger" @click="removeCurrent">Remover</button>
+            <button v-if="form.id" class="eht-btn eht-btn--sm eht-btn--danger" @click="confirmClick(`fnd:${form.id}`, removeCurrent)">
+              {{ isPending(`fnd:${form.id}`) ? "Confirmar remoção" : "Remover" }}
+            </button>
             <button class="eht-btn eht-btn--primary" :disabled="saving" @click="save">
               {{ saving ? "Salvando..." : "Salvar vulnerabilidade" }}
             </button>

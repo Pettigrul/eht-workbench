@@ -1,6 +1,6 @@
 # Arquitetura do EHT Workbench, como construído
 
-**Versão do plugin:** 0.4.4
+**Versão do plugin:** 0.4.5
 **Data:** 21/12/2026
 **Base:** código em `plugin/` (o que está aqui foi conferido no código, não em documento anterior)
 
@@ -369,7 +369,7 @@ O gancho `onInterceptResponse` faz só três coisas: confere a chave automática
 
 `sanitizeHttpText` (`plugin/packages/shared/src/sanitize.ts`, `SANITIZER_VERSION` `2.1`) é função pura. Ela roda:
 
-- no backend, em toda gravação de evidência nova: captura do histórico, texto colado e evidência do SYNAPSE. Na importação de backup, o texto não passa de novo pelo sanitizador: o plugin confia no texto sanitizado do arquivo, que ocupa também a coluna `raw_text`;
+- no backend, em toda gravação de evidência nova: captura do histórico, texto colado e evidência do SYNAPSE. Na importação de backup, o texto, o título e a legenda passam de novo pelo sanitizador, com o sal do projeto de destino. Em texto já sanitizado, nada muda. O resultado ocupa também a coluna `raw_text`;
 - de novo no backend, sobre o texto que o auditor revisou na prévia. O que já foi ocultado não é reprocessado;
 - de novo na montagem do bundle do SYNAPSE, sobre texto, título, legenda, perfil e sinais;
 - na base de conhecimento, sobre o texto das evidências, quando incluído;
@@ -414,7 +414,7 @@ Os arquivos são montados no frontend e baixados pelo navegador do Caido, com `B
 
 | Saída | Gerador | Como é feito |
 |---|---|---|
-| Planilha `.xlsx` | `renderer/xlsx.ts` | OOXML montado à mão e compactado com `fflate`. Quatro abas: "Dados do Alvo", "Checklist Web", "Hosts e Endpoints" e "Vulnerabilidades". Painéis congelados, filtro automático e proteção contra fórmula |
+| Planilha `.xlsx` | `renderer/xlsx.ts` | OOXML montado à mão e compactado com `fflate`. Quatro abas: "Dados do Alvo", a checklist ("Checklist Web", "Checklist API" ou "Checklist Web e API", por `checklistSheetName`), "Hosts e Endpoints" e "Vulnerabilidades". Painéis congelados, filtro automático e proteção contra fórmula |
 | Relatório `.docx` | `renderer/docx.ts` | Biblioteca `docx`. Cabeçalho, rodapé com classificação, numeração de página e trecho das evidências (até 2.200 caracteres cada) |
 | Relatório `.html` | `renderer/html.ts` | Arquivo único, sem script, com CSP no próprio documento e estilo para impressão |
 | Pacote de revisão `.zip` | `renderer/package.ts` | Ver 7.2 |
@@ -514,15 +514,15 @@ O validador do arquivo de propostas está pronto em `synapseProposals.ts`, com e
 
 ### 9.1 Testes automatizados
 
-`npm test`, a partir de `plugin/`, roda os testes com `node --experimental-strip-types --test`. Os testes de banco usam o `node:sqlite` do Node 22 com o mesmo SQL do plugin. Todos os dados são sintéticos. Em 23/12/2026 são 127 testes, todos passando.
+`npm test`, a partir de `plugin/`, roda os testes com `node --experimental-strip-types --test`. Os testes de banco usam o `node:sqlite` do Node 22 com o mesmo SQL do plugin. Todos os dados são sintéticos. Em 23/12/2026 são 132 testes, todos passando.
 
 | Arquivo | Testes | O que cobre |
 |---|---|---|
-| `tests/shared.test.ts` | 34 | Sanitização, escopo, OpenAPI, leitura de JavaScript, situação da checklist, coerência, conferência pré-entrega, passos da evidência em cadeia e cobertura do teste |
+| `tests/shared.test.ts` | 37 | Sanitização, escopo, OpenAPI, leitura de JavaScript, situação da checklist, coerência, conferência pré-entrega, passos da evidência em cadeia, cobertura do teste, versão do backup, nome da aba e dados da fila |
 | `tests/agent.test.ts` | 22 | Operação direta: envelope, idempotência, chave por projeto, autorização, marcas e desfazer |
 | `tests/synapse.test.ts` | 21 | Montagem do bundle (escopo, curingas, hosts internos, limites e determinismo do hash) e exportação para a base de conhecimento |
 | `tests/synapseProposals.test.ts` | 11 | Esquemas do bundle, exemplos publicados e validador de propostas |
-| `tests/importer.test.ts` | 15 | Importação entre projetos, migrações, transação e reparo do esquema |
+| `tests/importer.test.ts` | 17 | Importação entre projetos, nova sanitização do backup, migrações, transação e reparo do esquema |
 | `tests/jsclient.test.ts` | 7 | Leitura do lado do cliente no JavaScript |
 | `tests/passive.test.ts` | 6 | Análise passiva |
 | `tests/cvss.test.ts` | 4 | Notas conhecidas do CVSS 3.1 |
@@ -567,12 +567,7 @@ Em relação à proposta de [`TARGET_ARCHITECTURE.md`](TARGET_ARCHITECTURE.md): 
 - **Texto original no banco.** `evidences.raw_text` guarda a captura sem sanitização. Não sai do banco, mas fica no disco da estação enquanto a evidência existir.
 - **Fila de JavaScript em memória.** Itens pendentes se perdem ao fechar o Caido. O botão **Procurar no histórico**, na sub-aba JavaScript, recupera.
 - **Análise passiva limitada** às 10 mil requisições mais recentes por execução.
-- **Backup importado sem nova sanitização.** O texto das evidências do arquivo entra como veio. Um arquivo editado à mão pode trazer segredo sem ocultar.
-- **Sincronização sem trava no backend.** A tela desabilita o botão durante a leitura, mas duas chamadas simultâneas pela API leriam o mesmo cursor e somariam as ocorrências duas vezes.
-- **Valores de enumeração sem conferência em duas funções.** `updateEndpointScope` e `updateQueueItem` gravam `scopeClass` e `queueStatus` como chegam, sem passar pelo esquema zod.
-- **Versão do backup não conferida.** A importação aceita qualquer `schemaVersion` que passe no esquema atual.
 - **Alternativa `sdk.meta.db()` sem transação.** Uma falha no meio de uma importação pode deixar gravação parcial. O console avisa quando isso acontece.
-- **Aba da planilha.** A aba se chama "Checklist Web" mesmo quando o trabalho inclui a checklist de API ou só ela.
 - **Aba Inteligência retirada (0.4.3).** Era só um lugar reservado para ASM e CMDB. Volta quando houver formato de importação.
 - **Finding e cor dependem do GraphQL do Caido.** `updateFinding` e `updateRequestMetadata` estão nos tipos do SDK 0.58.3 e do 0.60.0, mas ainda não foram testados no Caido homologado do Windows.
 - **Bundle do SYNAPSE leva só a primeira requisição da evidência em cadeia.** O texto traz todos os passos, mas o índice de evidências tem só `caidoRequestId`. Incluir a lista `caidoRequestIds` depende de combinar com o SYNAPSE.

@@ -424,3 +424,51 @@ test("conferência do esquema cobre as tabelas e as colunas das migrações", ()
   for (const t of ["engagements", "endpoints", "evidences", "findings", "agent_changes", "settings"]) assert.ok(e.tables.includes(t), t);
   assert.ok(e.columns.some((c) => c.table === "evidences" && c.column === "caido_request_ids_json"));
 });
+
+test("backup editado à mão tem o texto da evidência sanitizado de novo na importação", async () => {
+  const { sanitizeHttpText } = await import("../packages/shared/src/index.ts");
+  const { raw, db } = await freshDb();
+  const snap = snapshotFrom("A");
+  const ev = snap.evidences[0]!;
+  ev.sanitizedText = "GET /perfil HTTP/1.1\r\nHost: app.exemplo.test\r\nCookie: session=abcdef1234567890abcdef\r\n\r\n";
+  ev.title = "Perfil de ana@exemplo.test";
+  const report = await withTransaction(db, () =>
+    writeImportedSnapshot(db, snap, {
+      ...ctx("B"),
+      sanitize: (t: string) => {
+        const r = sanitizeHttpText(t, "B");
+        return { text: r.sanitized, added: r.redactionsCount };
+      },
+    }),
+  );
+  assert.equal(report.resanitized, 1);
+  const row = raw
+    .prepare("SELECT title, sanitized_text, raw_text, sanitized_sha256, redactions_count FROM evidences WHERE caido_project_id = 'B';")
+    .get() as { title: string; sanitized_text: string; raw_text: string; sanitized_sha256: string; redactions_count: number };
+  assert.doesNotMatch(row.sanitized_text, /abcdef1234567890abcdef/);
+  assert.doesNotMatch(row.raw_text, /abcdef1234567890abcdef/);
+  assert.doesNotMatch(row.title, /ana@exemplo\.test/);
+  assert.ok(row.redactions_count >= 2);
+  assert.notEqual(row.sanitized_sha256, "h");
+});
+
+test("backup já sanitizado entra sem mudança na importação", async () => {
+  const { sanitizeHttpText } = await import("../packages/shared/src/index.ts");
+  const { raw, db } = await freshDb();
+  const report = await withTransaction(db, () =>
+    writeImportedSnapshot(db, snapshotFrom("A"), {
+      ...ctx("B"),
+      sanitize: (t: string) => {
+        const r = sanitizeHttpText(t, "B");
+        return { text: r.sanitized, added: r.redactionsCount };
+      },
+    }),
+  );
+  assert.equal(report.resanitized, 0);
+  const row = raw.prepare("SELECT sanitized_text, sanitized_sha256 FROM evidences WHERE caido_project_id = 'B';").get() as {
+    sanitized_text: string;
+    sanitized_sha256: string;
+  };
+  assert.equal(row.sanitized_text, "texto");
+  assert.equal(row.sanitized_sha256, "h");
+});

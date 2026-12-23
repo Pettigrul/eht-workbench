@@ -556,3 +556,27 @@ test("cobertura do teste conta só endpoints autorizados e funcionais", () => {
   ]);
   assert.deepEqual(c, { tested: 1, testing: 1, total: 3 });
 });
+
+import { checklistSheetName, QueueItemUpdateSchema, snapshotVersionProblem, SNAPSHOT_SCHEMA_VERSION } from "../packages/shared/src/index.ts";
+
+test("backup de versão anterior ou atual é aceito; mais nova ou de outra família, recusada", () => {
+  for (const v of ["1.0", "1.1", "1.3", SNAPSHOT_SCHEMA_VERSION]) assert.equal(snapshotVersionProblem(v), null, v);
+  assert.match(snapshotVersionProblem("1.9") ?? "", /versão mais nova do plugin/);
+  assert.match(snapshotVersionProblem("2.0") ?? "", /formato 2\.x/);
+  assert.match(snapshotVersionProblem("abc") ?? "", /não reconhecida/);
+});
+
+test("nome da aba da checklist segue as checklists do trabalho e cabe no limite do Excel", () => {
+  assert.equal(checklistSheetName(["web"]), "Checklist Web");
+  assert.equal(checklistSheetName(["api"]), "Checklist API");
+  assert.equal(checklistSheetName(["web", "api"]), "Checklist Web e API");
+  assert.equal(checklistSheetName(undefined), "Checklist Web e API");
+  for (const k of [["web"], ["api"], ["web", "api"]] as const) assert.ok(checklistSheetName(k).length <= 31);
+});
+
+test("alteração da fila recusa situação fora da lista e campos de outro tipo", () => {
+  assert.ok(QueueItemUpdateSchema.safeParse({ id: "rq-1", queueStatus: "analyzed", profileName: "", notes: "" }).success);
+  assert.ok(!QueueItemUpdateSchema.safeParse({ id: "rq-1", queueStatus: "feito", profileName: "", notes: "" }).success);
+  assert.ok(!QueueItemUpdateSchema.safeParse({ id: "rq-1", queueStatus: "queued", profileName: 3, notes: "" }).success);
+  assert.ok(!QueueItemUpdateSchema.safeParse({ id: "", queueStatus: "queued", profileName: "", notes: "" }).success);
+});

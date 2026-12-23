@@ -19,7 +19,7 @@ export * from "./cvss.ts";
 export * from "./evidenceSteps.ts";
 
 // Versão do plugin; acompanha caido.config.ts.
-export const PLUGIN_VERSION = "0.4.4";
+export const PLUGIN_VERSION = "0.4.5";
 
 export type Result<T> = { kind: "Ok"; value: T } | { kind: "Error"; error: string };
 export const ok = <T>(value: T): Result<T> => ({ kind: "Ok", value });
@@ -132,6 +132,13 @@ export function checklistLabel(kinds: readonly ChecklistKind[] | undefined | nul
   const k = kinds && kinds.length > 0 ? kinds : ["web", "api"];
   if (k.includes("web") && k.includes("api")) return "OWASP WSTG v4.2 e API";
   return k.includes("api") ? "API (OWASP API Top 10:2023 e WSTG)" : "OWASP WSTG v4.2";
+}
+
+// Nome da aba da checklist na planilha. O Excel aceita até 31 caracteres.
+export function checklistSheetName(kinds: readonly ChecklistKind[] | undefined | null): string {
+  const k = kinds && kinds.length > 0 ? kinds : ["web", "api"];
+  if (k.includes("web") && k.includes("api")) return "Checklist Web e API";
+  return k.includes("api") ? "Checklist API" : "Checklist Web";
 }
 
 export function catalogItemsFor(kinds: readonly ChecklistKind[] | undefined | null): CatalogItem[] {
@@ -249,6 +256,14 @@ export function endpointCoverage(endpoints: EndpointRecord[]): { tested: number;
 
 export const QueueStatusSchema = z.enum(["queued", "in_analysis", "analyzed", "archived"]);
 export type QueueStatus = z.infer<typeof QueueStatusSchema>;
+
+// Alteração de um item da fila vinda da tela ou da API. Perfil e notas têm limite de tamanho.
+export const QueueItemUpdateSchema = z.object({
+  id: z.string().min(1).max(200),
+  queueStatus: QueueStatusSchema,
+  profileName: z.string().max(200),
+  notes: z.string().max(20000),
+});
 
 export const RequestQueueItemSchema = z.object({
   id: z.string(),
@@ -390,6 +405,22 @@ export const SyncStatusSchema = z.object({
 export type SyncStatus = z.infer<typeof SyncStatusSchema>;
 
 export const SNAPSHOT_SCHEMA_VERSION = "1.4";
+
+// Confere se um backup pode ser importado por esta versão do plugin. Aceita a mesma versão
+// principal e versões menores até a atual. Retorna o motivo da recusa, ou null.
+export function snapshotVersionProblem(version: string): string | null {
+  const parse = (v: string) => /^(\d+)\.(\d+)$/.exec(String(v).trim());
+  const got = parse(version);
+  const cur = parse(SNAPSHOT_SCHEMA_VERSION)!;
+  if (!got) return `Versão de backup não reconhecida: "${String(version).slice(0, 20)}".`;
+  if (got[1] !== cur[1]) {
+    return `Este backup usa o formato ${got[1]}.x, e esta versão do plugin lê só o formato ${cur[1]}.x.`;
+  }
+  if (Number(got[2]) > Number(cur[2])) {
+    return `Este backup foi gerado por uma versão mais nova do plugin (formato ${version}). Atualize o plugin antes de importar. Esta versão lê até o formato ${SNAPSHOT_SCHEMA_VERSION}.`;
+  }
+  return null;
+}
 
 export const WorkspaceSnapshotSchema = z.object({
   schemaVersion: z.string(),

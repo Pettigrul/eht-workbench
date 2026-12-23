@@ -2,6 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import {
   catalogItemsFor,
   checklistLabel,
+  checklistSheetName,
   deriveSpreadsheetStatus,
   ENDPOINT_TEST_LABELS,
   endpointCoverage,
@@ -754,7 +755,7 @@ export function generateAuditWorkbookXlsx(snapshot: WorkspaceSnapshot): Uint8Arr
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
   <sheets>
     <sheet name="Dados do Alvo" sheetId="1" r:id="rId1"/>
-    <sheet name="Checklist Web" sheetId="2" r:id="rId2"/>
+    <sheet name="${checklistSheetName(snapshot.engagement?.checklists)}" sheetId="2" r:id="rId2"/>
     <sheet name="Hosts e Endpoints" sheetId="3" r:id="rId3"/>
     <sheet name="Vulnerabilidades" sheetId="4" r:id="rId4"/>
   </sheets>
